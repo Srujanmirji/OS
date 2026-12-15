@@ -127,20 +127,24 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 
 ## 07 Content
 - [x] P7-01 Source-check project facts and links for the review draft
-- [ ] P7-02 Add approved resume and contact
-- [ ] P7-03 Review achievements and experience
-- [ ] P7-04 Owner content signoff
+- [x] P7-02 Approve the HTML resume and public social links
+- [x] P7-03 Review achievements and experience for inclusion
+- [x] P7-04 Owner content signoff
 
 ### Phase 7 local content review
 - Added a local draft with SRUJAN OS, Vision3D, Trust Analyzer, and Tanvo case studies, a short profile, a skills list, and public GitHub and LinkedIn links. The direct pages and desktop apps share the same content.
 - Three external project landing pages and four GitHub repositories returned HTTP 200. The LinkedIn URL is corroborated by the owner profile README. Its crawler request was refused. Backend demo functionality and ownership claims beyond the source documents were not asserted.
 - PASS: 32 Playwright tests ran successfully, with a follow-up four-test focused run after an image markup cleanup. Content validation, typecheck, lint, build, and kit validation passed. Chrome checks at 375 px and 1280 px found zero axe issues or horizontal overflow in Projects, the SRUJAN OS case study, Resume, and Contact.
-- Open: owner approval of the draft, a public-ready resume PDF or acceptance of the HTML profile, direct contact approval, and any education, experience, or achievements to include. See docs/reviews/phase-7-content.md. Phase 8 has not started.
+- Owner approved the current draft for release with the HTML resume and public GitHub and LinkedIn links. The approved scope omits a resume PDF, direct email, and unverified education, experience, and achievements. See docs/reviews/phase-7-content.md.
 
 ## 08 Release
-- [ ] P8-01 Run all automated tests
+- [x] P8-01 Run all automated tests
 - [ ] P8-02 Manual browser/device accessibility pass
 - [ ] P8-03 Deploy preview and check headers/routes
 - [ ] P8-04 Resolve P0/P1 findings
 - [ ] P8-05 Owner approval and production release
 - [ ] P8-06 Document rollback
+
+### Phase 8 verification
+- PASS: Clean npm install with strict peer resolution, npm audit (zero advisories), TypeScript, lint, production build, kit validation (16 skills and 19 required docs), both project 3D validators, and 33 Playwright tests in desktop Chrome. The production CSP test exercised Rapier WebAssembly and all seven GLBs.
+- PASS: Gitleaks found zero findings in Git history and the production output.

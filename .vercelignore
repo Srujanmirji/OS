@@ -1,0 +1,16 @@
+.agents/
+.github/
+art/source/
+art/previews/
+art/review/
+art/private/
+docs/
+prompts/
+templates/
+playwright-report/
+test-results/
+SRUJAN-OS-Complete-Development-Kit.zip
+dist/
+.env
+.env.*
+.vercel/

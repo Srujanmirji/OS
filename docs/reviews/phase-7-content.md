@@ -1,6 +1,6 @@
 # Phase 7 content review
 
-**Status:** Local preview for owner review.
+**Status:** Owner approved the current content for release.
 
 The data source in src/content/portfolio.json serves the direct pages and desktop windows. The project notes describe visible features and technical constraints. They omit employment history, formal titles, awards, and attribution that the owner has not confirmed for this portfolio.
 
@@ -14,6 +14,4 @@ The data source in src/content/portfolio.json serves the direct pages and deskto
 
 ## Owner decisions
 
-Review the four project descriptions, the short bio, and both contact links in the local preview. Supply a public-ready resume PDF by local path and the exact public email to show, or confirm that the site should use the HTML profile and social links alone. If FRAME 01, education, experience, or hackathon achievements should appear, supply the wording and a source or an explicit verification.
-
-No resume PDF was located in this repository. The HTML resume remains available. Contact and portfolio pages do not require the 3D experience.
+The release uses the HTML resume and the public GitHub and LinkedIn links. The approved scope omits a resume PDF, direct email, and unverified education, work history, and achievements. The portfolio and contact pages are accessible without the 3D experience.

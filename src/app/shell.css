@@ -145,7 +145,13 @@ p { max-inline-size: 65ch; margin-block: var(--space-sm) 0; overflow-wrap: anywh
   transform: translateY(-200%);
 }
 
-.skip-link:focus { transform: none; }
+.skip-link:focus {
+  position: static;
+  display: inline-flex;
+  align-items: center;
+  margin-block-start: var(--space-xs);
+  transform: none;
+}
 
 @media (min-width: 48rem) {
   .portfolio-grid { grid-template-columns: minmax(0, 1fr) minmax(16rem, 24rem); }

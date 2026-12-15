@@ -31,12 +31,19 @@ for (const width of [375, 1280]) {
     await page.goto('/');
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
 
+    const skip = page.getByRole('link', { name: 'Skip to content' });
     const stops = [
-      page.getByRole('link', { name: 'Skip to content' }),
       page.getByRole('link', { name: 'SRUJAN OS home' }),
       page.getByRole('banner').getByRole('link', { name: 'Resume' }),
       page.getByRole('link', { name: 'Browse the portfolio' }),
     ];
+
+    await page.keyboard.press('Tab');
+    await expect(skip).toBeFocused();
+    await expect(skip).toHaveCSS('outline-style', 'solid');
+    const skipLink = await skip.boundingBox();
+    const header = await page.getByRole('banner').boundingBox();
+    expect(skipLink && header && skipLink.y + skipLink.height <= header.y).toBe(true);
 
     for (const stop of stops) {
       await page.keyboard.press('Tab');

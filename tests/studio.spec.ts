@@ -49,7 +49,11 @@ test.describe('touch controls', () => {
     const studio = page.getByRole('region', { name: 'Studio', exact: true });
     const enable = studio.getByRole('button', { name: 'Enable movement' });
     await expect(enable).toBeVisible({ timeout: 15000 });
+    await expect(enable).toBeInViewport({ ratio: 1 });
+    const useComputer = studio.getByRole('button', { name: 'Use computer' });
+    await expect(useComputer).toBeInViewport({ ratio: 1 });
     await enable.tap();
+    await expect(useComputer).toBeInViewport({ ratio: 1 });
     const pad = studio.getByRole('button', { name: 'Move with touch pad' });
     await expect(pad).toBeVisible();
     await pad.scrollIntoViewIfNeeded();

@@ -9,11 +9,13 @@
     {
       "id": "studio-room",
       "glbPath": "art/exports/studio/room.glb",
-      "previewPath": "art/previews/review/furnished-studio.png",
+      "previewPath": "docs/reviews/phase-9/after-hours/studio-1280.jpg",
       "anchors": ["Spawn_Player", "PC_Interact", "Seat_Approach", "Seat_Root", "Seat_Exit", "Monitor_Surface", "Camera_Desktop", "Power_Button"],
       "clips": [],
-      "bytes": 214076,
-      "triangles": 5784,
+      "origin": "Studio floor centre, Y=0",
+      "dimensions": [6.28, 3.1, 7.34],
+      "bytes": 737428,
+      "triangles": 23208,
       "meshDraws": 33,
       "textureMaxPx": 0
     },

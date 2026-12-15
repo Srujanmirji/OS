@@ -164,7 +164,14 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 ## 09 Studio visual refinement
 
 - [x] P9-01 Audit production framing and record the [Phase 9 baseline](docs/reviews/phase-9/README.md). Chrome captured 11 frames across four viewports. Landing loaded no GLBs, studio loaded seven, and the desktop opened after keyboard movement and E. Phone controls extend below the initial viewport and the avatar obscures the PC on approach.
-- [ ] P9-02 Confirm the After hours direction and review the revised room framing.
-- [ ] P9-03 Fit primary actions on phones and test shoulder framing without changing collision or interaction anchors.
-- [ ] P9-04 Review the lamp, walnut materials, contact shading and boot lighting in both quality tiers.
+- [x] P9-02 Owner approved After Hours. Reviewed the first room framing in Chrome.
+- [x] P9-03 Fit primary actions on phones and test shoulder framing without changing collision or interaction anchors.
+- [x] P9-04 Review the lamp, walnut materials, contact shading and boot lighting in both quality tiers.
 - [ ] P9-05 Recheck keyboard, touch, motion preferences, handoff, asset budgets and hardware performance before merge.
+
+### Phase 9 first playable review
+
+- PASS: Blender room export, both project 3D checks, all seven Khronos validations, kit check, TypeScript, lint, content and production build. Vite still warns about the lazy studio chunk.
+- PASS: An early run missed the 3D computer click. After revising the camera, the click passed in two complete runs. All 33 Chrome tests passed on the final build, including touch action visibility, reduced motion, keyboard and pointer handoffs. The Strict Mode playback fix also passed a separate development movement check.
+- PASS: Four entry widths had no axe violations. Apple M5 movement profiling measured 9.2 ms p95 on both tiers and no offscreen draws. See [the captures and measurements](docs/reviews/phase-9/after-hours/README.md).
+- OPEN: Physical phone performance, Safari zoom, camera review near the window and final owner art signoff before merge. No public deployment.

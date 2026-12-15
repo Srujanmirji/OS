@@ -7,6 +7,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { anchors } from '../src/world/room.ts';
 import { avatarSeatOffset } from '../src/world/avatar-fit.ts';
 
+const { assets } = JSON.parse(await readFile(new URL('../art/studio-manifest.json', import.meta.url), 'utf8'));
+const spec = assets.find(({ id }) => id === 'studio-room');
+
 const loader = new GLTFLoader();
 
 async function readModel(id) {
@@ -20,10 +23,24 @@ async function readModel(id) {
     triangles += (node.geometry.index?.count ?? node.geometry.attributes.position.count) / 3;
   });
   console.log(`${id}: ${file.length} bytes, ${triangles} triangles, ${meshes} meshes`);
+  if (id === 'room') {
+    assert.equal(file.length, spec.bytes);
+    assert.equal(triangles, spec.triangles);
+    assert.equal(meshes, spec.meshDraws);
+  }
   return model;
 }
 
 const room = await readModel('room');
+const extent = new Box3().setFromObject(room.scene);
+assert.ok(extent.getSize(new Vector3()).distanceTo(new Vector3(...spec.dimensions)) < 1e-4);
+assert.ok(Math.abs(extent.min.y) < 1e-4, 'Floor must be at Y=0');
+assert.ok(room.scene.getObjectByName('Floor')?.geometry.hasAttribute('color'), 'Missing baked floor shading');
+const lamp = room.scene.getObjectByName('Task_lamp');
+assert.ok(lamp, 'Missing task lamp');
+const lampBounds = new Box3().setFromObject(lamp);
+assert.ok(Math.abs(lampBounds.min.y - 0.76) < 1e-4, 'Task lamp must rest on the desk');
+assert.ok(lampBounds.max.x < -0.37, 'Lamp overlaps monitor');
 for (const [name, position] of Object.entries(anchors)) {
   const node = room.scene.getObjectByName(name);
   assert.ok(node, `Missing room anchor: ${name}`);

@@ -1,0 +1,8 @@
+# Character and avatar pipeline
+Owner supplies 6–10 consenting reference photos: front, sides, 3/4, full body, neutral lighting, outfit. Keep originals outside public and Git. Obtain explicit approval before external upload. Strip metadata for shared copies. Design a semi-realistic, recognizable avatar; no promise of photorealism. Generated concept images are references, not mesh.
+## Pipeline
+Approve front/side/back turnaround; use licensed human base or image-to-mesh service; retopologize and UV in Blender; refine face/hair/clothes; rig humanoid skeleton; normalize scale and rest pose; skin and inspect deformation; import licensed Mixamo/custom clips; retarget; export GLB. Hair cards or simplified mesh, avoid expensive transparent layers. Keep source .blend and license info private or in art source.
+## Clip contract
+Idle, Walk, Run (optional), TurnLeft/Right (optional), SitDown, SeatedIdle, PowerOn, Typing (optional), StandUp. Use consistent skeleton, names, loop flags, forward axis; locomotion in-place; extract or remove unwanted root motion. Preserve root trajectory for authored sit clip only if controller uses matching transform; otherwise in-place plus scripted alignment. Freeze capsule motion during choreography. Crossfade locomotion ~0.15–0.25s; avoid foot sliding by matching gait speed. Test hand/seat contact across camera angles. IK or authored adjustment for seat and button.
+## Acceptance
+Correct likeness approved by owner; no texture loss, flipped normals, T-pose or severe skin clipping. 20 repeated walk/sit/stand cycles, no drift or stuck transitions. Exported clips inspected in glTF viewer and actual Three.js runtime. Target budget in performance doc. Placeholder allowed through core loop gate only; disclose status.

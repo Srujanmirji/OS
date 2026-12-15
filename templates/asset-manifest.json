@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "units": "m",
+  "upAxis": "Y",
+  "assets": [
+    {
+      "id": "room-placeholder",
+      "status": "planned",
+      "sourcePath": null,
+      "glbPath": null,
+      "previewPath": null,
+      "license": null,
+      "sourceUrl": null,
+      "triangles": null,
+      "bytes": null,
+      "textureMaxPx": null,
+      "anchors": [
+        "Spawn_Player",
+        "PC_Interact",
+        "Seat_Approach",
+        "Seat_Root",
+        "Seat_Exit",
+        "Monitor_Surface",
+        "Camera_Desktop",
+        "Power_Button"
+      ],
+      "clips": []
+    }
+  ]
+}

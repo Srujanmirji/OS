@@ -1,0 +1,8 @@
+# Controls, physics and camera
+Keyboard WASD/arrows, optional Shift run, E interact; mouse drag camera; Escape releases focus or exits appropriate mode. Touch joystick plus interact button and drag camera zone. Gamepad optional. DOM focus prevents movement while typing; reset keys on blur, tab hide, mode switch. No preventDefault outside active game scope. Game is usable with click/tap PC and accessible quick action.
+## Controller
+Use kinematic capsule + Rapier character controller or verified ecctrl sample. Choose one and document. Fixed timestep ~1/60 with bounded substeps, clamp long frame delta. Convert input to camera-relative XZ, normalize diagonal, accelerate/decelerate, turn avatar towards travel direction. Start walk 1.7m/s, run 3m/s, radius ~0.25m; tune based on asset. Gravity and floor contact handled by physics. Prevent input during sit/desktop. Don't move visual mesh independently of capsule. For scripted alignment use collision-checked path and timeout; no teleport through geometry except documented safe recovery.
+## Camera
+Third-person follow target at chest height, offset ~3m back and 1.4m up, smooth damping frame-rate independent. Ray/sphere cast from target to desired position, shorten on obstacles and recover smoothly. Limit pitch and distance; avoid clipping into avatar. GSAP controls camera only in non-explore transitions; kill tween on cancel, restore controller target on exit.
+## Tests
+Forward/back/diagonal normalization; wall corners, chair legs, table, collision after long frame, 30/60fps consistency; key blur reset; input typing isolation; touch scroll outside game; camera obstruction; no pointer capture leak; keyboard-only path and fallback.

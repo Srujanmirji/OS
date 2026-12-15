@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "items": [
+    {
+      "id": "pc",
+      "anchor": "PC_Interact",
+      "enterRadiusM": 1.5,
+      "exitRadiusM": 1.7,
+      "requiresLineOfSight": true,
+      "allowedModes": [
+        "EXPLORE"
+      ],
+      "action": "ENTER_DESKTOP",
+      "label": "Use computer"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+# Technical stack and dependency policy
+Use Vite + React + TypeScript, Three.js, React Three Fiber, Drei, @react-three/rapier, Zustand, GSAP/ScrollTrigger, CSS/Tailwind (choose one styling strategy with tokens), Lucide, optional Motion for DOM only and Howler for audio. Vitest, Testing Library, Playwright, axe-core, ESLint, Prettier. Vercel static deployment. Node active LTS, npm lockfile, Git. No database for MVP.
+## Compatibility gate
+Start with compatible React 19 / R3F 9 / Rapier 2 family; inspect published peer ranges for Drei, Three, Vite and optional ecctrl before choosing exact versions. ecctrl is an evaluated accelerator, not required; default to custom capsule controller if sample fails. Never use --force or --legacy-peer-deps to hide conflict. Record exact versions and Node engine in ADR; commit lockfile. `npm view <package> peerDependencies engines --json`, `npm ls`, `npm ci`, build. Verify GSAP license and plugin availability against current official docs. Do not install all optional dependencies blindly.
+## Install plan (after approval)
+`npm create vite@latest . -- --template react-ts` only in an appropriate empty app directory; preserve this kit. Add selected versions of `three @react-three/fiber @react-three/drei @react-three/rapier zustand gsap lucide-react`. Add `@types/three vitest @testing-library/react @testing-library/jest-dom @playwright/test eslint prettier` as needed. Choose router and styling after baseline. Set scripts dev/build/preview/typecheck/lint/test/test:e2e. Use npm audit as one signal, not security proof.
+## Art tools
+Blender + Python bpy, optional Blender MCP, Sculta CLI/MCP for hard surfaces, Mixamo or licensed rig/animation source, optional photo-to-mesh service with consent, glTF Transform CLI and Khronos validator. Use local generation pipeline; do not ship Sculta runtime by default. Git LFS for large editable source art if required, public CDN assets only when needed.
+## References
+See 19-SOURCES.md. Versions are intentionally not pinned until tested on target machine.

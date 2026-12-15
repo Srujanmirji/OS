@@ -1,0 +1,6 @@
+# Deployment and operations
+Vercel static Vite build: install `npm ci`, build `npm run build`, output `dist`. Configure SPA fallback for direct routes using platform-tested rewrite; preserve static assets and API paths if added. Validate preview direct route reload, assets MIME, cache, compression, CORS for external CDN, decoder/worker paths, HTTPS and headers. Configure custom domain only after owner approval; do not change DNS blindly. Build metadata version/commit, error boundary with recovery. No production secrets in VITE_ variables. Environment example only for public base URLs; optional backend secrets server-side.
+## CI
+PR workflow Node chosen version, npm ci, lint/typecheck/test/build, e2e browser install; cache npm not node_modules; upload evidence, artifacts; no deploy from untrusted PR secrets. Preview on branch, production only approved main. Verify deployed resume links, contact, no 404, fallback, mobile, accessibility and network. Record release commit and previous known good deployment; rollback via Vercel deployment promotion if regression. Do not publish until owner approves.
+## Maintenance
+Monthly dependency/license review and content refresh, monitor privacy-safe errors if opted in, keep source assets backed up, retest after graphics dependency upgrades. No scheduled or external service actions automatically configured.

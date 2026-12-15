@@ -150,3 +150,75 @@ p { max-inline-size: 65ch; margin-block: var(--space-sm) 0; overflow-wrap: anywh
 @media (min-width: 48rem) {
   .portfolio-grid { grid-template-columns: minmax(0, 1fr) minmax(16rem, 24rem); }
 }
+
+[data-page="landing"] { min-block-size: calc(100svh - 4.75rem); }
+
+.landing-actions { display: flex; gap: var(--space-md); flex-wrap: wrap; }
+
+.studio {
+  position: relative;
+  padding-block: var(--space-md) var(--space-lg);
+  border-block-start: 1px solid var(--graphite);
+}
+
+.studio-header, .studio-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.studio-header h2 { font-size: var(--heading); margin: 0; }
+
+.studio-stage {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  min-block-size: clamp(20rem, 67svh, 48rem);
+  margin-block-start: var(--space-sm);
+  padding: var(--space-sm);
+  background: var(--charcoal);
+}
+
+.studio-stage > p { z-index: 1; color: var(--porcelain); background: var(--charcoal); padding: var(--space-xs); }
+
+.studio-view { position: absolute; inset: 0; min-block-size: 100%; }
+.studio-view.is-active { touch-action: none; cursor: grab; }
+.studio-view.is-active:active { cursor: grabbing; }
+.studio-view:focus-visible { outline-offset: -3px; }
+
+.studio-toolbar { flex-wrap: wrap; padding-block: var(--space-xs); }
+.studio-toolbar p { color: var(--ash); margin: 0; }
+
+.studio-button, .studio-stick {
+  min-block-size: var(--tap);
+  padding-inline: var(--space-sm);
+  background: var(--charcoal);
+  color: var(--porcelain);
+  border: 1px solid var(--ash);
+  font: inherit;
+}
+
+.studio-button { cursor: pointer; }
+
+.studio-stick { display: none; }
+
+@media (pointer: coarse) {
+  .studio-stick {
+    display: block;
+    position: absolute;
+    inset: auto auto var(--space-md) var(--space-md);
+    inline-size: 5rem;
+    block-size: 5rem;
+    border-radius: 50%;
+    touch-action: none;
+  }
+}
+
+.studio-touch-hint { display: none; }
+
+@media (pointer: coarse) {
+  .studio-keyboard-hint { display: none; }
+  .studio-touch-hint { display: inline; }
+}

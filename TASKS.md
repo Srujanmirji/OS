@@ -44,11 +44,18 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - Phase 1 local gate passed. Owner-approved portfolio details and a PDF are still pending. Production host rewrites, CSP, and the full release accessibility and device matrix remain later release checks.
 
 ## 02 Greybox
-- [ ] P2-01 Build room and anchor manifest
-- [ ] P2-02 Add capsule controller and collision
-- [ ] P2-03 Add keyboard and touch controls
-- [ ] P2-04 Add follow camera collision
-- [ ] P2-05 Test ten traversals
+- [x] P2-01 Build room and anchor manifest
+- [x] P2-02 Add capsule controller and collision
+- [x] P2-03 Add keyboard and touch controls
+- [x] P2-04 Add follow camera collision
+- [x] P2-05 Test ten traversals
+
+### Phase 2 verification — 2026-12-15
+- PASS: TypeScript, ESLint, production build, kit validation, and 12 Playwright tests in Chrome. Studio coverage includes lazy scroll entry, focused keyboard movement and Escape, emulated touch movement and release, and direct studio entry with WebGL unavailable.
+- PASS: Ten deterministic Rapier traversals used both aisles to reach the desk, stopped at furniture, and retreated. A separate test checked diagonal normalization and corner containment.
+- Inspected the animated greybox from two desktop angles and at 375 px. The mobile polish pass moved the joystick inside the viewport and aligned its accessible name with its visible label. The final axe scan reported zero violations at 375 px and 1280 px.
+- Landing JavaScript was 72.88 kB gzip. The lazy studio chunk was 1.095 MB gzip. Vite warned about its minified size. Hardware frame rates, final GLB export, model likeness, and cinematic PC interaction remain later-phase checks.
+- Phase 2 gate passed. See `docs/decisions/0003-greybox-movement.md` for the controller and camera decisions.
 
 ## 03 Interaction
 - [ ] P3-01 Implement state machine and cancellation

@@ -1,3 +1,4 @@
+import { StudioEntry } from '../experience/StudioEntry';
 import { portfolio } from '../content/portfolio';
 import { resolveRoute } from './routes';
 import type { Route } from './routes';
@@ -55,7 +56,10 @@ function Page({ route }: { route: Route }) {
         <>
           <h1>{portfolio.name}</h1>
           {portfolio.role && <p>{portfolio.role}</p>}
-          <a className="text-action" href="#quick-access">Browse the portfolio</a>
+          <div className="landing-actions">
+            <a className="text-action" href="#quick-access">Browse the portfolio</a>
+            <a className="text-action" href="#studio">Explore the studio</a>
+          </div>
         </>
       );
     case 'about':
@@ -131,6 +135,7 @@ export function PortfolioApp({ route = resolveRoute(window.location.pathname) }:
         </main>
         <QuickAccess route={route} />
       </div>
+      {route.page === 'landing' && <StudioEntry />}
     </div>
   );
 }

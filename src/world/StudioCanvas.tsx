@@ -55,7 +55,7 @@ function Room({ interaction, onPropFailure }: { interaction: Interaction; onProp
     if (paintState.current !== painting) {
       paintState.current = painting;
       monitor.paint(painting);
-      if (spill.current) spill.current.intensity = painting === 'off' ? 0 : 0.68;
+      if (spill.current) spill.current.intensity = painting === 'off' ? 0 : 1.08;
       if (painting === 'boot') interaction.powerCue();
     }
     if (caseMaterial.current) caseMaterial.current.emissiveIntensity = interaction.isEligible() ? 0.32 : 0;
@@ -437,11 +437,14 @@ export default function StudioCanvas({
       camera={{ near: 0.025, far: 30, fov: 53, position: [0, 2.5, 4.7] }}
     >
       <color attach="background" args={['#161719']} />
-      <hemisphereLight args={['#c7d8ed', '#a28c82', 1.55]} />
-      <pointLight position={[-0.53, 1.27, -1.64]} color="#ffb462" intensity={2.45} distance={3.15} />
+      <hemisphereLight args={['#c7d8ed', '#aa8e79', 1.38]} />
+      <pointLight position={[-0.53, 1.27, -1.64]} color="#ffc17d" intensity={2.15} distance={3.15} />
+      {[-0.79, 0.79].map((x) => (
+        <pointLight key={x} position={[x, 2.6, -1.86]} color="#ffb474" intensity={1.45} distance={3.4} />
+      ))}
       <directionalLight
-        position={[2.8, 3.4, -1.2]} color="#d6e5ff" intensity={1.4}
-        castShadow={high} shadow-mapSize={[512, 512]} shadow-normalBias={0.025}
+        position={[3, 2.8, 1.5]} color="#cfdeff" intensity={1.65}
+        castShadow={high} shadow-mapSize={[512, 512]} shadow-normalBias={0.015} shadow-radius={3}
         shadow-camera-near={0.3} shadow-camera-far={10}
         shadow-camera-left={-4} shadow-camera-right={4} shadow-camera-top={4} shadow-camera-bottom={-4}
       />

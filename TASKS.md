@@ -175,3 +175,12 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - PASS: An early run missed the 3D computer click. After revising the camera, the click passed in two complete runs. All 33 Chrome tests passed on the final build, including touch action visibility, reduced motion, keyboard and pointer handoffs. The Strict Mode playback fix also passed a separate development movement check.
 - PASS: Four entry widths had no axe violations. Apple M5 movement profiling measured 9.2 ms p95 on both tiers and no offscreen draws. See [the captures and measurements](docs/reviews/phase-9/after-hours/README.md).
 - OPEN: Physical phone performance, Safari zoom, camera review near the window and final owner art signoff before merge. No public deployment.
+
+### Phase 9 workstation and character refinement
+
+- [x] P9-06 Refine the workstation, wheeled chair, wall finishes, artwork, skyline and warm lighting. Preserve the physical layout and the monitor transition.
+- [x] P9-07 Refine the original avatar, retain the skeleton and six clips, and capture a [turnaround and in-engine review](docs/reviews/phase-9/refinement/README.md).
+- PASS: Blender and Sculta asset validators, all seven Khronos validations, TypeScript, lint, content, kit and production build. Chair bounds and speaker clearance initially failed and were corrected in Blender. The armature-parent export warning and Vite size warning are recorded in the review.
+- PASS: Apple M5 desktop moving p95 was 9.1 ms low and 9.0 ms high. Seven GLBs transferred 1,515,408 bytes. Axe found no issues on entry at 375, 390 and 1440 px. An early isolated page error at 375 px did not recur in the final emulated runs.
+- PASS: All 33 Playwright tests passed in Chrome on the final build. The pointer handoff also passed three focused repeats after improving the test surface probe.
+- OPEN: P9-05 still requires physical phone profiling, Safari zoom and review of the refined art. Production is unchanged.

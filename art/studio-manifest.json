@@ -9,26 +9,26 @@
     {
       "id": "studio-room",
       "glbPath": "art/exports/studio/room.glb",
-      "previewPath": "docs/reviews/phase-9/after-hours/studio-1280.jpg",
+      "previewPath": "docs/reviews/phase-9/refinement/entry.jpg",
       "anchors": ["Spawn_Player", "PC_Interact", "Seat_Approach", "Seat_Root", "Seat_Exit", "Monitor_Surface", "Camera_Desktop", "Power_Button"],
       "clips": [],
       "origin": "Studio floor centre, Y=0",
       "dimensions": [6.28, 3.1, 7.34],
-      "bytes": 737428,
-      "triangles": 23208,
-      "meshDraws": 33,
+      "bytes": 966452,
+      "triangles": 29272,
+      "meshDraws": 42,
       "textureMaxPx": 0
     },
     {
       "id": "studio-avatar",
       "glbPath": "art/exports/studio/avatar.glb",
-      "previewPath": "art/previews/review/avatar-turnaround.png",
+      "previewPath": "docs/reviews/phase-9/refinement/avatar.png",
       "origin": "Standing soles, Y=0",
       "standingHeight": 1.7525,
       "anchors": [],
       "clips": ["Idle", "Walk", "SitDown", "SeatedIdle", "PowerOn", "StandUp"],
-      "bytes": 338116,
-      "triangles": 7344,
+      "bytes": 468772,
+      "triangles": 11120,
       "meshDraws": 9,
       "textureMaxPx": 0
     }

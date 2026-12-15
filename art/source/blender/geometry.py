@@ -68,3 +68,30 @@ def world_point(value):
 def world_box(name, position, size, surface, target, bevel=0.0):
     width, height, depth = size
     return box(name, world_point(position), (width, depth, height), surface, target, bevel)
+
+
+def garment(name, center_x, rings, surface, target):
+    """Loft fabric cross-sections specified as (height, half width, half depth, depth offset)."""
+    from math import cos, sin, tau
+
+    sides = 20
+    vertices = []
+    faces = []
+    for level, (height, width, depth, offset) in enumerate(rings):
+        for i in range(sides):
+            angle = tau * i / sides
+            vertices.append((center_x + width * cos(angle), offset + depth * sin(angle), height))
+            if level:
+                a = (level - 1) * sides + i
+                b = (level - 1) * sides + (i + 1) % sides
+                faces.append((a, b, b + sides, a + sides))
+    faces.extend([tuple(reversed(range(sides))), tuple(range(len(vertices) - sides, len(vertices)))])
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(vertices, [], faces)
+    mesh.update()
+    for face in mesh.polygons:
+        face.use_smooth = len(face.vertices) == 4
+    obj = bpy.data.objects.new(name, mesh)
+    target.objects.link(obj)
+    mesh.materials.append(surface)
+    return obj

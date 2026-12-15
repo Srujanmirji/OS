@@ -4,6 +4,7 @@ import json
 import bpy
 
 from after_hours import foliage, join_parts, parquet, task_lamp, window_recess
+from studio_details import architecture, camera_wall, chair_details, workstation
 from geometry import collection, material, move_to, world_box, world_point
 
 
@@ -48,20 +49,21 @@ def build_room(project, anchors, blocks):
                        (0.061, 2.05, 0.055), wood, environment, 0.003) for i in range(26)]
     join_parts(slats, "Walnut acoustic slats")
 
-    world_box("Left running light", (-1.85, 2.78, -2.46), (0.66, 0.018, 0.027), amber, environment, 0.004)
-    world_box("Right running light", (1.85, 2.78, -2.46), (0.66, 0.018, 0.027), amber, environment, 0.004)
+    camera_wall(environment)
+    architecture(environment, graphite, wood, amber, paper)
+    workstation(furniture, graphite, wood, cloth, paper, amber)
+    chair_details(furniture, graphite, cloth)
 
     world_box("Chair cushion", (0, 0.423, -0.66), (0.48, 0.074, 0.46), cloth, furniture, 0.029)
     world_box("Chair backrest", (0, 0.692, -0.43), (0.46, 0.399, 0.086), cloth, furniture, 0.034)
     world_box("Chair support", (0, 0.23, -0.65), (0.063, 0.3, 0.063), graphite, furniture, 0.01)
     world_box("Chair rear link", (0, 0.47, -0.445), (0.08, 0.26, 0.052), graphite, furniture, 0.008)
-    for angle in (0, 1):
-        size = (0.42, 0.036, 0.064) if angle == 0 else (0.064, 0.036, 0.42)
-        world_box(f"Chair base {angle}", (0, 0.074, -0.66), size, graphite, furniture, 0.013)
-
     world_box("Low walnut credenza", (-2.2, 0.53, -1.35), (0.84, 1.06, 0.58), wood, furniture, 0.022)
     for height in (0.36, 0.69):
-        world_box("Credenza handle " + str(height), (-2.2, height, -1.052), (0.22, 0.028, 0.023), graphite, furniture, 0.006)
+        join_parts([
+            world_box("Handle", (-2.2, height, -1.052), (.22, .028, .023), graphite, furniture, .006),
+            world_box("Reveal", (-2.2, height + .054, -1.059), (.8, .008, .004), graphite, furniture),
+        ], f"Credenza drawer {height}")
 
     for side in (-1, 1):
         world_box(f"Bookcase side {side}", (2.17 + side * 0.291, 0.89, -1.45),

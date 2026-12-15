@@ -13,7 +13,7 @@ export function BlenderRoom() {
       if (!(node instanceof Mesh)) return;
       node.receiveShadow = true;
       // GLTFLoader replaces spaces with underscores and groups multi-material parts.
-      const caster = /^(Chair_|Bookcase_|Low_walnut|Credenza_plant|Task_lamp)/;
+      const caster = /^(Chair_|Bookcase_|Low_walnut|Credenza_plant|Task_lamp|Desk_accessories)/;
       node.castShadow = caster.test(node.name) || caster.test(node.parent?.name ?? '');
     });
     // The editable GLB contains checked reference anchors. Live anchors and

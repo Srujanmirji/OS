@@ -110,10 +110,20 @@ def parquet(target):
 
 def window_recess(target, frame):
     """Inset a blue-hour skyline into the right wall without changing the collision plane."""
-    sky = material("Blue hour", (0.085, 0.155, 0.31), emission=0.82)
+    sky = material("Blue hour", (1, 1, 1), 1)
+    sky.node_tree.nodes["Principled BSDF"].inputs["Emission Color"].default_value = (.008, .018, .052, 1)
+    sky.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = 1
     glass = material("Office light", (0.86, 0.55, 0.27), emission=1.1)
     tower = material("Distant facades", (0.024, 0.055, 0.105), emission=0.45)
-    parts = [world_box("Recess", (2.993, 1.69, 0.32), (0.01, 1.64, 2.58), sky, target)]
+    # Separate vertex-painted horizon so window trim keeps its own materials.
+    panel = world_box("Dusk", (2.993, 1.69, .32), (.01, 1.64, 2.58), sky, target)
+    gradient = panel.data.color_attributes.new(name="Sky", type="BYTE_COLOR", domain="POINT")
+    for point, vertex in zip(gradient.data, panel.data.vertices):
+        point.color = (.64, .34, .29, 1) if vertex.co.z < 0 else (.018, .043, .14, 1)
+    pigment = sky.node_tree.nodes.new("ShaderNodeVertexColor")
+    pigment.layer_name = gradient.name
+    sky.node_tree.links.new(pigment.outputs["Color"], sky.node_tree.nodes["Principled BSDF"].inputs["Base Color"])
+    parts = []
     rng = Random(27)
     for i in range(10):
         z = -0.85 + i * 0.26
@@ -121,9 +131,11 @@ def window_recess(target, frame):
         parts.append(world_box("Tower", (2.979, 0.87 + levels * 0.055, z),
                                (0.012, levels * 0.11, 0.25), tower, target))
         for level in range(levels):
-            if rng.random() < 0.4:
-                parts.append(world_box("Window", (2.968, 0.92 + level * 0.11, z + 0.04),
-                                       (0.005, 0.024, 0.065), glass, target))
+            for column in range(3):
+                if rng.random() > .34:
+                    continue
+                parts.append(world_box("Window", (2.968, 0.92 + level * 0.11, z + (column - 1) * .069),
+                                       (0.005, 0.032, 0.034), glass, target))
     for i in range(5):
         parts.append(world_box("Mullion", (2.942, 1.69, -0.98 + i * 0.65),
                                (0.042, 1.66, 0.042), frame, target))

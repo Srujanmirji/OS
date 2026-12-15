@@ -4,7 +4,7 @@ import math
 import bpy
 from mathutils import Quaternion, Vector
 
-from geometry import box, collection, ellipsoid, material, move_to
+from geometry import box, collection, ellipsoid, garment, material, move_to
 
 
 def build_avatar():
@@ -60,31 +60,80 @@ def build_avatar():
     def block(name, joint, at, size, surface, bevel=0.02):
         bind(box(name, at, size, surface, target, bevel), joint)
 
-    block("Jacket", "Spine", (0, 0, 1.25), (0.42, 0.246, 0.424), coat, 0.062)
-    block("Denim hips", "Hips", (0, 0, 0.959), (0.341, 0.204, 0.147), trousers, 0.045)
-    block("Ribbed lower hem", "Spine", (0, 0, 1.06), (0.38, 0.224, 0.055), seams, 0.02)
-    block("Cotton placket", "Spine", (0, 0.122, 1.283), (0.079, 0.012, 0.33), shirt, 0.005)
-    block("Zipper edge", "Spine", (0.04, 0.13, 1.262), (0.011, 0.009, 0.343), seams, 0.003)
-    block("Jacket pull tab", "Spine", (0.045, 0.137, 1.372), (0.016, 0.012, 0.032), thread, 0.004)
-    soft("Collar", "Spine", (0, 0.004, 1.45), (0.226, 0.178, 0.080), seams)
+    def tailor(name, joint, x, rings, surface):
+        bind(garment(name, x, rings, surface, target), joint)
+
+    tailor("Flight jacket", "Spine", 0, [
+        (1.043, .155, .103, 0), (1.078, .174, .119, 0), (1.091, .185, .123, 0),
+        (1.114, .177, .117, 0), (1.15, .177, .121, 0), (1.28, .207, .133, 0),
+        (1.36, .221, .135, 0), (1.413, .236, .115, 0), (1.443, .194, .093, 0),
+        (1.469, .096, .075, 0),
+    ], coat)
+    tailor("Denim hips", "Hips", 0, [
+        (.891, .148, .078, 0), (.929, .196, .108, -.004),
+        (.964, .194, .113, -.005), (1.019, .163, .101, 0),
+    ], trousers)
+    tailor("Ribbed waist", "Spine", 0, [(1.014, .158, .105, 0), (1.026, .169, .113, 0),
+                                      (1.071, .172, .118, 0)], seams)
+    tailor("Shoulder yoke", "Spine", 0, [(1.355, .222, .138, 0), (1.409, .239, .12, 0),
+                                       (1.446, .199, .097, 0), (1.47, .097, .078, 0)], seams)
+    tailor("Stand collar", "Spine", 0, [(1.443, .105, .087, 0), (1.478, .102, .088, 0),
+                                      (1.496, .095, .082, 0)], coat)
+    block("Locker loop", "Spine", (0, -.122, 1.393), (.021, .025, .052), thread, .004)
+    block("Zipper", "Spine", (0, .123, 1.238), (.016, .027, .322), seams, .005)
+    block("Zip pull", "Spine", (0, .143, 1.364), (.014, .008, .045), thread, .003)
+    block("Chest label", "Spine", (-.096, .119, 1.329), (.061, .008, .021), shirt, .003)
     soft("Neck", "Head", (0, 0.012, 1.475), (0.111, 0.103, 0.15), skin)
     soft("Sculpted head", "Head", (0, 0.008, 1.609), (0.267, 0.242, 0.267), skin)
-    soft("Hair crown", "Head", (0, -0.031, 1.68), (0.278, 0.234, 0.145), hair)
-    soft("Hair nape", "Head", (0, -0.061, 1.593), (0.261, 0.149, 0.155), hair)
-    soft("Side swept fringe", "Head", (0.054, 0.078, 1.701), (0.176, 0.104, 0.053), hair)
+    soft("Hair crown", "Head", (0, -.018, 1.664), (.277, .254, .177), hair)
+    tailor("Hair nape", "Head", 0, [
+        (1.523, .076, .033, -.079), (1.55, .104, .053, -.074),
+        (1.607, .129, .076, -.063), (1.66, .136, .089, -.051),
+        (1.695, .113, .081, -.042),
+    ], hair)
+    for i in range(5):
+        x = (i - 2) * .043
+        lock = ellipsoid("Swept lock", (x, .073, 1.709 - .01 * abs(i - 2)),
+                         (.092, .133, .076), hair, target)
+        lock.rotation_euler = (.26, -.35, -.52)
+        bind(lock, "Head")
     soft("Nose", "Head", (0, 0.131, 1.598), (0.034, 0.045, 0.049), skin)
     soft("Mouth line", "Head", (0, 0.12, 1.556), (0.041, 0.007, 0.012), hair)
     for side, sign in (("L", -1), ("R", 1)):
         soft("Ear " + side, "Head", (0.135 * sign, 0.008, 1.605), (0.038, 0.048, 0.069), skin)
         soft("Eye " + side, "Head", (0.050 * sign, 0.119, 1.628), (0.022, 0.015, 0.021), eyes)
         soft("Brow " + side, "Head", (0.051 * sign, 0.108, 1.65), (0.040, 0.013, 0.011), hair)
-        soft("Jacket shoulder " + side, "Arm." + side, (0.25 * sign, 0, 1.375), (0.157, 0.166, 0.184), coat)
-        block("Upper sleeve " + side, "Arm." + side, (0.255 * sign, 0, 1.283), (0.132, 0.139, 0.278), coat, 0.04)
-        block("Lower sleeve " + side, "Forearm." + side, (0.255 * sign, 0, 1.032), (0.117, 0.118, 0.256), coat, 0.032)
-        block("Cuff " + side, "Forearm." + side, (0.255 * sign, 0, 0.929), (0.104, 0.106, 0.063), seams, 0.021)
-        soft("Hand " + side, "Hand." + side, (0.255 * sign, 0, 0.881), (0.081, 0.091, 0.117), skin)
-        block("Upper denim " + side, "Thigh." + side, (0.11 * sign, 0, 0.739), (0.169, 0.176, 0.453), trousers, 0.045)
-        block("Lower denim " + side, "Shin." + side, (0.11 * sign, 0, 0.31), (0.145, 0.154, 0.451), trousers, 0.04)
+        arm, elbow = "Arm." + side, "Forearm." + side
+        x = .255 * sign
+        tailor("Jacket sleeve", arm, x, [
+            (1.105, .05, .06, 0), (1.148, .069, .074, 0), (1.186, .074, .08, -.005),
+            (1.21, .068, .075, 0), (1.316, .077, .087, 0), (1.374, .083, .092, 0),
+            (1.418, .065, .071, 0), (1.437, .032, .042, 0),
+        ], coat)
+        tailor("Lower sleeve", elbow, x, [
+            (.935, .048, .051, 0), (.968, .062, .067, 0), (1.003, .055, .061, .003),
+            (1.087, .068, .073, 0), (1.137, .07, .073, 0), (1.166, .054, .056, 0),
+        ], coat)
+        tailor("Cuff", elbow, x, [(.901, .045, .049, 0), (.956, .054, .056, 0)], seams)
+        soft("Hand " + side, "Hand." + side, (x, 0, .867), (.067, .089, .139), skin)
+        soft("Thumb " + side, "Hand." + side, (x - sign * .022, .039, .876), (.032, .044, .065), skin)
+        if side == "L":
+            block("Utility pocket", arm, (-.325, 0, 1.293), (.025, .105, .122), seams, .012)
+            block("Pocket tape", arm, (-.339, -.023, 1.295), (.005, .014, .086), thread, .002)
+        leg = .11 * sign
+        tailor("Jeans", "Thigh." + side, leg, [
+            (.485, .061, .064, 0), (.526, .075, .087, .008), (.586, .074, .08, 0),
+            (.78, .094, .099, 0), (.922, .099, .104, 0), (.975, .074, .081, 0),
+        ], trousers)
+        tailor("Tapered denim", "Shin." + side, leg, [
+            (.084, .058, .059, 0), (.133, .061, .063, 0), (.146, .07, .067, 0),
+            (.164, .06, .063, 0), (.36, .077, .085, -.01), (.49, .072, .074, 0),
+            (.539, .07, .079, .005),
+        ], trousers)
+        block("Heel counter", "Foot." + side, (leg, -.067, .076), (.11, .021, .059), seams, .01)
+        for row in range(3):
+            block("Lace", "Foot." + side, (leg, .041 + row * .023, .119),
+                  (.086, .008, .006), sole, .002)
         block("Sneaker " + side, "Foot." + side, (0.11 * sign, 0.046, 0.069), (0.144, 0.239, 0.1), shirt, 0.035)
         block("Sole " + side, "Foot." + side, (0.11 * sign, 0.046, 0.02), (0.155, 0.249, 0.036), sole, 0.014)
 

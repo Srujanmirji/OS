@@ -139,9 +139,9 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 
 ## 08 Release
 - [x] P8-01 Run all automated tests
-- [ ] P8-02 Manual browser/device accessibility pass
+- [x] P8-02 Manual browser/device accessibility review (spoken VoiceOver skipped at owner request)
 - [x] P8-03 Deploy a protected staging build and check headers/routes
-- [ ] P8-04 Resolve P0/P1 findings
+- [x] P8-04 Resolve P0/P1 findings (none identified in tested scope)
 - [ ] P8-05 Owner approval and production release
 - [x] P8-06 Document rollback
 
@@ -154,8 +154,9 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - PASS: The protected hosted staging build is ready at https://srujan-92npz3gn2-srujan-mirjis-projects.vercel.app. Six routes returned HTTP 200 with the expected security headers when authenticated. Build revision, PNG MIME, missing-asset 404, metadata cache policy, and immutable caching for all seven GLBs passed. Hosted Chrome completed the studio-to-OS handoff, opened Resume, and returned focus on exit. The direct resume passed at 375px.
 - PASS: Signed-out checks on the deployment returned HTTP 302. Vercel reports authentication for all deployments, automatic domain assignment disabled, and zero automation credentials. The configured production domain returned HTTP 404.
 - PASS for visual rendering: Native iOS Safari loaded the direct resume and rendered the 3D studio on the compact iPhone SE simulator.
-- PARTIAL: With VoiceOver enabled, native macOS Safari passed skip-link focus, Quick Access navigation, and the named Contact links. Spoken output could not be observed from the session. Restored and verified the prior VoiceOver setting.
+- PARTIAL: With VoiceOver enabled, native macOS Safari passed skip-link focus, Quick Access navigation, and the named Contact links. The audio retry captured unrelated speech and silence, so the page announcements remain unverified. Restored and verified the prior VoiceOver setting.
 - PASS: Native Firefox completed the studio-to-desktop journey, Resume app, Escape and focus restoration, and direct Resume-to-Contact navigation. Safari at 200% page zoom passed keyboard navigation from Resume to Contact and Back with focus restoration.
 - PASS within remotely testable scope: Fresh typecheck, lint, build, kit and asset checks, 33 Chrome tests, npm audit, and both secret scans passed. No P0/P1 findings in this scope. Eight public links returned HTTP 200. LinkedIn still returned HTTP 999 to the automated checker. The staged runtime matches the current application files and remains access-protected.
 - PASS: Physical iPhone 14 Pro Max Safari on iOS 27.2.1 passed direct Resume, landing and scroll entry, touch movement, and the computer-to-desktop handoff. The guest desktop Resume app displayed its content, and Exit to studio completed the return animation and restored the studio controls.
-- OPEN: Spoken VoiceOver output, any follow-up from that check, and owner approval for public release. See docs/reviews/phase-8-release.md for the publication and rollback sequence.
+- SKIPPED at owner request: Spoken VoiceOver announcements remain unverified. QA is closed for the tested scope.
+- OPEN: Owner approval, release from main, and public verification on `srujan-os-beta.vercel.app`. See docs/reviews/phase-8-release.md for the publication and rollback sequence.

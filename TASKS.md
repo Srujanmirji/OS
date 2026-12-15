@@ -184,3 +184,9 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - PASS: Apple M5 desktop moving p95 was 9.1 ms low and 9.0 ms high. Seven GLBs transferred 1,515,408 bytes. Axe found no issues on entry at 375, 390 and 1440 px. An early isolated page error at 375 px did not recur in the final emulated runs.
 - PASS: All 33 Playwright tests passed in Chrome on the final build. The pointer handoff also passed three focused repeats after improving the test surface probe.
 - OPEN: P9-05 still requires physical phone profiling, Safari zoom and review of the refined art. Production is unchanged.
+
+### Phase 9 avatar redesign from the owner's concept
+- [x] P9-08 Rebuild the avatar as a black S/OS hoodie, cargo pants, original high-top sneakers, headphones with orange light rings, watch, stubble and swept hair. Same skeleton and six clips. Decision: [0008](docs/decisions/0008-avatar-hoodie-redesign.md). Review: [turnaround](docs/reviews/phase-9/hoodie/turnaround.jpg).
+- PASS: Blender export, `scripts/check-blender-studio.mjs` (12 meshes, 18,580 triangles, 755,244 bytes, 0.96 mm walk drift, seat clearance and power reach), Khronos validator 2.0.0-dev.3.10 reported zero errors and zero warnings on avatar.glb, TypeScript, lint, kit check and production build. All 33 Chrome Playwright tests passed again on the final export, after the headphone-glow colour change.
+- PASS: Owner approved the redesigned avatar on 2026-12-16.
+- OPEN: An in-studio look at the seated pose against the chair, and the P9-05 items. The concept's gaming chair is not built. Committed on its own; concurrent room and studio edits from another session were left uncommitted.

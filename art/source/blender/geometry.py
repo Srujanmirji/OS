@@ -95,3 +95,40 @@ def garment(name, center_x, rings, surface, target):
     target.objects.link(obj)
     mesh.materials.append(surface)
     return obj
+
+
+def torus(name, location, major, minor, surface, target, rotation=(0, 0, 0), scale=(1, 1, 1), cut=None):
+    """Low-poly ring. `cut` drops every vertex in front of that local Y, leaving an open arc."""
+    import bmesh
+
+    bpy.ops.mesh.primitive_torus_add(
+        major_radius=major, minor_radius=minor, major_segments=20, minor_segments=6,
+        location=location, rotation=rotation,
+    )
+    obj = bpy.context.object
+    obj.scale = scale
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    if cut is not None:
+        bm = bmesh.new()
+        bm.from_mesh(obj.data)
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.y > cut], context="VERTS")
+        bm.to_mesh(obj.data)
+        bm.free()
+    for polygon in obj.data.polygons:
+        polygon.use_smooth = True
+    return finish(obj, name, surface, target)
+
+
+def lettering(name, text, size, thickness, surface, target):
+    """Glyph mesh centred on the origin, facing +Z with the text running along +X."""
+    bpy.ops.object.text_add(location=(0, 0, 0))
+    obj = bpy.context.object
+    curve = obj.data
+    curve.body = text
+    curve.size = size
+    curve.extrude = thickness / 2
+    curve.align_x = "CENTER"
+    curve.align_y = "CENTER"
+    curve.resolution_u = 2
+    bpy.ops.object.convert(target="MESH")
+    return finish(bpy.context.object, name, surface, target)

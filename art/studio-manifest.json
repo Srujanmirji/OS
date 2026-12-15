@@ -22,14 +22,14 @@
     {
       "id": "studio-avatar",
       "glbPath": "art/exports/studio/avatar.glb",
-      "previewPath": "docs/reviews/phase-9/refinement/avatar.png",
+      "previewPath": "docs/reviews/phase-9/hoodie/turnaround.jpg",
       "origin": "Standing soles, Y=0",
-      "standingHeight": 1.7525,
+      "standingHeight": 1.7552,
       "anchors": [],
       "clips": ["Idle", "Walk", "SitDown", "SeatedIdle", "PowerOn", "StandUp"],
-      "bytes": 468772,
-      "triangles": 11120,
-      "meshDraws": 9,
+      "bytes": 755244,
+      "triangles": 18580,
+      "meshDraws": 12,
       "textureMaxPx": 0
     }
   ]

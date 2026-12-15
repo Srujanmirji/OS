@@ -1,6 +1,6 @@
 # ADR 0006 — Authored studio art and original avatar
 
-**Status:** Implemented. In-engine art review pending.
+**Status:** Implemented. Owner approved continuing after the in-engine art review.
 
 The approved character direction is an original low-poly figure with a teal studio jacket, charcoal trousers, and cream shoes. The figure uses an authored armature and local clips. No human likeness references or imported motions are required.
 

@@ -98,3 +98,41 @@ test('studio art is lazy and a failed prop export preserves greybox movement', a
   await studio.getByRole('button', { name: 'Use computer' }).click();
   await expect(studio.getByRole('status')).toContainText('Move closer');
 });
+
+test.describe('studio graphics and notes', () => {
+  test.use({ deviceScaleFactor: 2 });
+
+  test('graphics selection changes canvas resolution and survives reload', async ({ page }) => {
+    await page.goto('/#studio');
+    const studio = page.getByRole('region', { name: 'Studio', exact: true });
+    const quality = studio.getByLabel('Graphics quality');
+    await expect(quality).toBeVisible({ timeout: 15000 });
+    await expect(quality).toHaveValue('auto');
+
+    const density = () => studio.locator('canvas').evaluate((canvas: HTMLCanvasElement) =>
+      Math.round(canvas.width / canvas.clientWidth),
+    );
+    await quality.selectOption('low');
+    await expect.poll(density).toBe(1);
+    await quality.selectOption('high');
+    await expect.poll(density).toBe(2);
+    await page.reload();
+    await expect(quality).toHaveValue('high');
+    await expect.poll(density).toBe(2);
+  });
+
+  test('studio notes can be opened and closed from the keyboard and sound starts muted', async ({ page }) => {
+    await page.goto('/#studio');
+    const studio = page.getByRole('region', { name: 'Studio', exact: true });
+    const toggle = studio.getByRole('button', { name: 'Studio notes' });
+    await expect(toggle).toBeVisible({ timeout: 15000 });
+    await expect(studio.getByRole('button', { name: 'Studio sound' })).toHaveAttribute('aria-pressed', 'false');
+    await toggle.press('Enter');
+    const notes = studio.getByRole('complementary', { name: 'Studio notes' });
+    await expect(notes).toBeFocused();
+    await expect(notes).toContainText('Sculta');
+    await page.keyboard.press('Escape');
+    await expect(notes).toBeHidden();
+    await expect(toggle).toBeFocused();
+  });
+});

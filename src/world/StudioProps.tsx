@@ -26,6 +26,11 @@ function LoadedProps({ interaction }: { interaction: Interaction }) {
   const props = useMemo(() => assets.map(({ id, position }, index) => {
     const scene = loaded[index]?.scene.clone();
     if (!scene) throw new Error(`Could not read the ${id} prop.`);
+    scene.traverse((node) => {
+      if (!(node instanceof Mesh)) return;
+      node.receiveShadow = true;
+      node.castShadow = id === 'desk' || id === 'monitor' || id === 'pc';
+    });
     // Only these two materials are changed at runtime. Geometry and other materials
     // remain shared with the loader cache across studio remounts.
     const materials = ['PC_Enclosure', 'Power_Button'].map((name) => {

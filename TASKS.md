@@ -90,7 +90,7 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - [x] P5-03 Refine Blender environment
 - [x] P5-04 Rig and retarget avatar
 - [x] P5-05 Optimize and validate GLB
-- [ ] P5-06 Approve in-engine visuals
+- [x] P5-06 Approve in-engine visuals
 
 ### Phase 5 prop review
 - PASS: five Sculta-authored prop candidates exported in strict mode with watertight source parts. Editable sources, named GLBs, four-view PNGs, and the Three.js review are under art/. No third-party models or textures were used.
@@ -111,13 +111,19 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - PASS: Khronos validation for the room and avatar reported zero errors and zero warnings. Three.js checked all eight anchor transforms, skin and clip presence, floor clearance during sit/stand, and wrist reach within 4.5 cm of the PC button. Room plus avatar are 552,192 bytes.
 - PASS: 25 Playwright tests, production build, typecheck, lint, kit checks, and axe at 375 px and 1280 px. See art/previews/review/avatar-turnaround.png, furnished-studio.png, and avatar-at-console.png for visual review.
 - PASS: 20 consecutive full-motion Chrome cycles walked or repositioned, sat, powered on, entered the desktop, stood, and regained movement. The regular suite also covered 20 reduced-motion cycles.
-- Final owner review of the room and stylized avatar is pending (P5-06). Physical device frame rates remain a later phase.
+- The owner approved continuing after the in-engine room and avatar review. Phase 5 gate passed.
 
 ## 06 Polish
-- [ ] P6-01 Add optional hotspots and sound
-- [ ] P6-02 Implement quality tiers
-- [ ] P6-03 Measure real device performance
-- [ ] P6-04 Fix regressions
+- [x] P6-01 Add optional hotspots and sound
+- [x] P6-02 Implement quality tiers
+- [x] P6-03 Measure real device performance
+- [x] P6-04 Fix regressions
+
+### Phase 6 verification
+- PASS: optional bookshelf and keyboard notes, opt-in original startup cue, and saved Auto/Low/High graphics controls. Audio starts muted and closes when the tab is hidden. Rendering stops offscreen, on hidden tabs, and behind the desktop.
+- PASS: hardware-accelerated Chrome on the Apple M5 MacBook Pro. While walking, p95 frame intervals were 9.0 ms on Low and 8.9 ms on High. WebGL recorded 67 and 92 draws per frame respectively, with zero offscreen draws. A 390 px mobile emulation on the same Mac measured 10.1 ms p95 and observed startup in 971 ms at simulated 40 Mbps / 60 ms.
+- PASS: 29 Playwright tests, TypeScript, lint, production build, and kit validation. The responsive polish pass and axe scans at 375 px and 1280 px found no violations or horizontal overflow. The startup test also verified audio opt-in and mute on reload.
+- Phase 6 gate passed on the physical Mac. Launching Safari on the paired iPhone timed out, so physical mobile performance remains unverified. See docs/decisions/0007-studio-quality-and-sound.md for reproducible profiling steps and limits.
 
 ## 07 Content
 - [ ] P7-01 Verify all project facts and links

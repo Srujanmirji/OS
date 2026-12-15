@@ -1,6 +1,6 @@
 import { useFrame, useLoader } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
-import { AnimationMixer, MathUtils } from 'three';
+import { AnimationMixer, MathUtils, Mesh } from 'three';
 import type { AnimationAction } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
@@ -34,7 +34,11 @@ function sampleClip(pose: AvatarSample): { name: Clip; sample: number; loop: boo
 
 export function AnimatedAvatar({ pose }: { pose: AvatarSample }) {
   const { scene, animations } = useLoader(GLTFLoader, avatarUrl);
-  const avatar = useMemo(() => clone(scene), [scene]);
+  const avatar = useMemo(() => {
+    const result = clone(scene);
+    result.traverse((node) => { if (node instanceof Mesh) node.castShadow = true; });
+    return result;
+  }, [scene]);
   const mixer = useMemo(() => new AnimationMixer(avatar), [avatar]);
   const actions = useMemo(() => new Map(clips.map((name) => {
     const clip = animations.find((candidate) => candidate.name === name);

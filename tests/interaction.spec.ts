@@ -231,3 +231,27 @@ test('clicking the 3D computer initiates the handoff', async ({ page }) => {
   await page.mouse.click(target.x, target.y);
   await expect(studio.getByRole('button', { name: 'Exit to studio' })).toBeFocused();
 });
+
+test('opting in to sound plays the startup cue and stays muted after reload', async ({ page }) => {
+  await page.addInitScript(() => {
+    const original = AudioContext.prototype.createOscillator;
+    AudioContext.prototype.createOscillator = function () {
+      document.documentElement.dataset.oscillators = String(Number(document.documentElement.dataset.oscillators ?? '0') + 1);
+      return original.call(this);
+    };
+  });
+
+  const { studio, viewport } = await approachComputer(page);
+  const toggle = studio.getByRole('button', { name: 'Studio sound' });
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('html')).not.toHaveAttribute('data-oscillators', /./);
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await studio.getByRole('button', { name: 'Enable movement' }).click();
+  await expect(viewport).toBeFocused();
+  await page.keyboard.press('e');
+  await expect(studio.getByRole('button', { name: 'Exit to studio' })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-oscillators', '2');
+  await page.reload();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+});

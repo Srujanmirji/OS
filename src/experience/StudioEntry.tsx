@@ -5,6 +5,9 @@ import { transition } from '../interactions/sequence';
 import type { Advance, Phase, Sequence } from '../interactions/sequence';
 import type { Interaction } from '../world/StudioCanvas';
 import { GuestDesktop } from './GuestDesktop';
+import { useStudioQuality } from '../preferences/useStudioQuality';
+import { parseQuality } from '../preferences/quality';
+import { useStudioSound } from './useStudioSound';
 
 const StudioCanvas = lazy(() => import('../world/StudioCanvas'));
 const moveKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight']);
@@ -26,6 +29,13 @@ const phaseMessages: Partial<Record<Phase, string>> = {
 
 export function StudioEntry() {
   const section = useRef<HTMLElement>(null);
+  const notesButton = useRef<HTMLButtonElement>(null);
+  const notesPanel = useRef<HTMLElement>(null);
+  const [notes, setNotes] = useState(false);
+  const [inView, setInView] = useState(false);
+  const [hidden, setHidden] = useState(() => document.hidden);
+  const { mode, quality, chooseQuality, reportSample } = useStudioQuality();
+  const { enabled: sound, toggle: toggleSound, boot } = useStudioSound();
   const viewport = useRef<HTMLDivElement>(null);
   const activate = useRef<HTMLButtonElement>(null);
   const drag = useRef<{ id: number; x: number; owner: HTMLElement } | null>(null);
@@ -66,11 +76,24 @@ export function StudioEntry() {
     if (event.type === 'start') {
       restoreControls.current = true;
       setHint('');
+      setNotes(false);
       release();
       viewport.current?.focus({ preventScroll: true });
     }
     setStage(next.phase);
   }, [release]);
+
+  const showNotes = useCallback(() => {
+    if (sequence.current.phase !== 'explore') return;
+    release();
+    setNotes(true);
+    requestAnimationFrame(() => notesPanel.current?.focus());
+  }, [release]);
+
+  function closeNotes() {
+    setNotes(false);
+    notesButton.current?.focus();
+  }
 
   const interaction = useMemo<Interaction>(() => ({
     read: () => sequence.current,
@@ -82,9 +105,11 @@ export function StudioEntry() {
     },
     isEligible: () => pcEligible.current,
     hint: setHint,
+    showNotes,
+    powerCue: boot,
     request: null,
     reducedMotion: () => reducedMotion.current,
-  }), [advance]);
+  }), [advance, boot, showNotes]);
 
   const fail = useCallback(() => {
     if (section.current?.contains(document.activeElement)) section.current.focus({ preventScroll: true });
@@ -98,7 +123,6 @@ export function StudioEntry() {
   const interrupt = useCallback(() => {
     release();
     restoreControls.current = false;
-    if (sequence.current.phase === 'exit') return;
     advance({ type: 'cancel' });
   }, [advance, release]);
 
@@ -128,23 +152,31 @@ export function StudioEntry() {
     if (!element) return;
     if (window.location.hash === '#studio') element.scrollIntoView();
     if (typeof window.IntersectionObserver !== 'function') {
-      const start = window.setTimeout(() => advance({ type: 'load' }), 0);
+      const start = window.setTimeout(() => {
+        setInView(true);
+        advance({ type: 'load' });
+      }, 0);
       return () => window.clearTimeout(start);
     }
 
     const observer = new IntersectionObserver(([entry]) => {
-      if (entry?.isIntersecting) {
+      const visible = Boolean(entry?.isIntersecting && entry.intersectionRatio >= 0.025);
+      setInView(visible);
+      if (visible) {
         advance({ type: 'load' });
       } else {
         interrupt();
       }
-    }, { threshold: 0.25 });
+    }, { threshold: [0, 0.025] });
     observer.observe(element);
     return () => observer.disconnect();
   }, [advance, interrupt]);
 
   useEffect(() => {
-    const onHidden = () => { if (document.hidden) interrupt(); };
+    const onHidden = () => {
+      setHidden(document.hidden);
+      if (document.hidden) interrupt();
+    };
     window.addEventListener('blur', interrupt);
     document.addEventListener('visibilitychange', onHidden);
     return () => {
@@ -154,10 +186,10 @@ export function StudioEntry() {
   }, [interrupt]);
 
   useEffect(() => {
-    if (stage === 'waiting' || stage === 'explore' || stage === 'fallback' || stage === 'desktop') return;
+    if (hidden || !inView || stage === 'waiting' || stage === 'explore' || stage === 'fallback' || stage === 'desktop') return;
     const timeout = window.setTimeout(fail, stage === 'loading' ? 12000 : 6000);
     return () => window.clearTimeout(timeout);
-  }, [stage, fail]);
+  }, [stage, fail, hidden, inView]);
 
   function activateControls() {
     input.current.active = true;
@@ -218,7 +250,9 @@ export function StudioEntry() {
       ref={section} id="studio" className="studio" aria-labelledby="studio-title" tabIndex={-1}
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return;
-        if (inDesktop) advance({ type: 'exit' });
+        if (notes && (event.target === notesButton.current || notesPanel.current?.contains(event.target as Node))) {
+          closeNotes();
+        } else if (inDesktop) advance({ type: 'exit' });
         else if (stage === 'explore' && input.current.active) {
           release();
           activate.current?.focus({ preventScroll: true });
@@ -230,7 +264,7 @@ export function StudioEntry() {
         <a className="header-link" href="#quick-access">Quick Access</a>
       </header>
       <div className="studio-stage">
-        {stage === 'waiting' && <p>Scroll here to load the greybox studio.</p>}
+        {stage === 'waiting' && <p>Scroll here to load the studio.</p>}
         {stage === 'loading' && <p role="status">Loading the studio…</p>}
         {stage === 'fallback' && <p role="status">The 3D studio is unavailable. <a href="#quick-access">Browse the portfolio</a>.</p>}
         {phaseMessages[stage] && <p className="studio-phase" role="status">{phaseMessages[stage]}</p>}
@@ -254,7 +288,12 @@ export function StudioEntry() {
           >
             <StudioBoundary onFailure={fail}>
               <Suspense fallback={null}>
-                <StudioCanvas input={input.current} interaction={interaction} paused={inDesktop} onReady={ready} onFailure={fail} onPropFailure={remindPropFallback} />
+                <StudioCanvas
+                  input={input.current} interaction={interaction} quality={quality}
+                  paused={inDesktop || hidden || !inView}
+                  adaptive={mode === 'auto' && stage === 'explore'} reportQuality={reportSample}
+                  onReady={ready} onFailure={fail} onPropFailure={remindPropFallback}
+                />
               </Suspense>
             </StudioBoundary>
           </div>
@@ -318,10 +357,35 @@ export function StudioEntry() {
           >
             Use computer
           </button>
+          <button
+            ref={notesButton} type="button" className="studio-button"
+            aria-expanded={notes} aria-controls="studio-notes"
+            onClick={() => { if (notes) closeNotes(); else showNotes(); }}
+          >Studio notes</button>
           </div>
         )}
       </div>
-      {stage === 'explore' && <p className="studio-feedback" role="status">{hint || (eligible ? 'Computer in reach.' : '')}</p>}
+      {stage === 'explore' && (
+        <>
+          <div className="studio-preferences" aria-label="Studio settings">
+            <label htmlFor="studio-quality">Graphics quality</label>
+            <select id="studio-quality" value={mode} onChange={(event) => chooseQuality(parseQuality(event.target.value))}>
+              <option value="auto">Auto</option>
+              <option value="low">Low</option>
+              <option value="high">High</option>
+            </select>
+            <button type="button" className="studio-button" aria-pressed={sound} onClick={() => { void toggleSound(); }}>
+              Studio sound
+            </button>
+          </div>
+          <p className="studio-feedback" role="status">{hint || (eligible ? 'Computer in reach.' : '')}</p>
+          <aside className="studio-notes" id="studio-notes" ref={notesPanel} tabIndex={-1} hidden={!notes} aria-labelledby="studio-notes-title">
+            <h3 id="studio-notes-title">Studio notes</h3>
+            <p>The walnut shelves and chair were built in Blender. The desk setup was modeled in Sculta. The monitor switches from a Three.js display to the interactive portfolio desktop when the computer starts.</p>
+            <button type="button" className="studio-button" onClick={closeNotes}>Close notes</button>
+          </aside>
+        </>
+      )}
     </section>
   );
 }

@@ -430,3 +430,34 @@ p { max-inline-size: 65ch; margin-block: var(--space-sm) 0; overflow-wrap: anywh
   .guest-desktop { animation: guest-arrival 180ms ease-out both; }
   @keyframes guest-arrival { from { opacity: 0; } to { opacity: 1; } }
 }
+
+.studio-preferences {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs);
+  padding-block: var(--space-xs);
+}
+
+.studio-preferences label { color: var(--ash); font-size: var(--small); }
+
+.studio-preferences select {
+  font: inherit;
+  min-block-size: var(--tap);
+  padding-inline: var(--space-xs);
+  color: var(--porcelain);
+  background: var(--charcoal);
+  border: 1px solid var(--ash);
+}
+
+.studio-button[aria-pressed="true"] { border-color: var(--signal); }
+
+.studio-notes {
+  max-inline-size: 42rem;
+  padding: var(--space-md);
+  border-block-start: 1px solid var(--graphite);
+  background: var(--charcoal);
+}
+
+.studio-notes h3 { margin: 0; }
+.studio-notes .studio-button { margin-block-start: var(--space-md); }

@@ -16,6 +16,8 @@ import type { Point } from './room';
 import { makeMonitor } from './monitor';
 import { StudioProps } from './StudioProps';
 import { StudioAsset } from './StudioAsset';
+import { StudioQuality } from './StudioQuality';
+import type { Quality } from '../preferences/quality';
 import { BlenderRoom } from './BlenderRoom';
 import { AnimatedAvatar } from './AnimatedAvatar';
 import type { AvatarSample } from './AnimatedAvatar';
@@ -30,6 +32,8 @@ export type Interaction = {
   eligibility: (eligible: boolean) => void;
   isEligible: () => boolean;
   hint: (message: string) => void;
+  showNotes: () => void;
+  powerCue: () => void;
   request: (() => void) | null;
   reducedMotion: () => boolean;
 };
@@ -50,6 +54,7 @@ function Room({ interaction, onPropFailure }: { interaction: Interaction; onProp
     if (paintState.current !== painting) {
       paintState.current = painting;
       monitor.paint(painting);
+      if (painting === 'boot') interaction.powerCue();
     }
     if (caseMaterial.current) caseMaterial.current.emissiveIntensity = interaction.isEligible() ? 0.32 : 0;
     if (phase !== 'explore' && canvas.style.cursor === 'pointer') canvas.style.removeProperty('cursor');
@@ -80,6 +85,18 @@ function Room({ interaction, onPropFailure }: { interaction: Interaction; onProp
       <StudioAsset fallback={blocks.filter(({ reviewProp }) => !reviewProp).map(renderBlock)} onFailure={onPropFailure}>
         <BlenderRoom />
       </StudioAsset>
+      <mesh
+        name="StudioNotes" position={[2.39, 1.48, -1.195]}
+        onClick={(event) => {
+          event.stopPropagation();
+          if (event.delta < 6) interaction.showNotes();
+        }}
+        onPointerOver={() => { if (interaction.read().phase === 'explore') canvas.style.cursor = 'pointer'; }}
+        onPointerOut={() => canvas.style.removeProperty('cursor')}
+      >
+        <ringGeometry args={[0.028, 0.061, 20]} />
+        <meshBasicMaterial color="#ff7829" toneMapped={false} />
+      </mesh>
       <StudioProps interaction={interaction} fallback={blocks.filter(({ reviewProp }) => reviewProp).map(renderBlock)} onFailure={onPropFailure} />
       <RigidBody type="fixed" colliders={false}>
         {colliders.map(({ name, position, size: [x, y, z] }) => (
@@ -391,19 +408,34 @@ function CanvasStatus({ onReady, onFailure }: { onReady: () => void; onFailure: 
   return null;
 }
 
-export default function StudioCanvas({ input, interaction, paused, onReady, onFailure, onPropFailure }: {
+export default function StudioCanvas({
+  input, interaction, paused, quality, adaptive, reportQuality, onReady, onFailure, onPropFailure,
+}: {
   input: Input;
   interaction: Interaction;
   paused: boolean;
+  quality: Quality;
+  adaptive: boolean;
+  reportQuality: (p90: number) => void;
   onReady: () => void;
   onFailure: () => void;
   onPropFailure: () => void;
 }) {
+  const high = quality === 'high';
   return (
-    <Canvas frameloop={paused ? 'never' : 'always'} dpr={[1, 1.5]} camera={{ near: 0.025, far: 30, fov: 53, position: [0, 2.5, 4.7] }}>
+    <Canvas
+      frameloop={paused ? 'never' : 'always'} dpr={high ? [1, 2] : 1} shadows={high}
+      camera={{ near: 0.025, far: 30, fov: 53, position: [0, 2.5, 4.7] }}
+    >
       <color attach="background" args={['#161719']} />
       <hemisphereLight args={['#dfe7ef', '#827366', 2]} />
-      <directionalLight position={[1.9, 3.4, 1.8]} color="#ffe0b8" intensity={2} />
+      <directionalLight
+        position={[1.9, 3.4, 1.8]} color="#ffe0b8" intensity={2}
+        castShadow={high} shadow-mapSize={[512, 512]} shadow-normalBias={0.025}
+        shadow-camera-near={0.3} shadow-camera-far={10}
+        shadow-camera-left={-4} shadow-camera-right={4} shadow-camera-top={4} shadow-camera-bottom={-4}
+      />
+      <StudioQuality active={adaptive && !paused} report={reportQuality} />
       <Suspense fallback={null}>
         <Physics timeStep={STEP} colliders={false}>
           <Room interaction={interaction} onPropFailure={onPropFailure} />

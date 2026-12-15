@@ -1,10 +1,14 @@
 # Phase 8 release evidence
 
-The release candidate is on the local `codex/release-preview` branch. The approved content uses the HTML resume and the public GitHub and LinkedIn profiles. The staged build is ready on a Vercel deployment URL with authentication required. Vercel verified `srujan-os-beta.vercel.app`. The project has no production target and requires authentication on all deployments.
+[Public production site](https://srujan-os-beta.vercel.app) · Owner approved publication of the HTML resume and public profiles as part of the release. Spoken VoiceOver verification was skipped at owner request. No P0/P1 findings in tested scope.
 
-QA is closed for the tested scope with no known P0/P1 findings. The owner requested skipping the remaining spoken VoiceOver check. Public release requires separate approval.
+## First production release
 
-## Checks
+GitHub main advanced by fast-forward to `ccbcaed`. Only release documentation differed from the tested build. Vercel promoted `dpl_BuANL9AY3xfky6UyKhFxj1kpMe4L` while protected. After confirming the hostname mapped to that deployment, we enabled Standard Protection. The generated deployment URL redirected signed-out requests to Vercel (302). No previous production target existed.
+
+Signed-out production checks passed on all six routes (200 with all five configured security headers), the project PNG, seven immutable GLBs with binary glTF MIME, a missing asset (404) and uncached version metadata (`198767408e5d044fdfe6f5b8b1031c7b818a3fd5`). Chrome loaded seven GLBs, reached the guest desktop through movement and computer interaction, opened Resume and restored movement focus after Exit to studio. Direct Resume fit a 375 px viewport.
+
+## Prelaunch checks
 
 | Check | Result |
 | --- | --- |
@@ -30,7 +34,7 @@ QA is closed for the tested scope with no known P0/P1 findings. The owner reques
 
 The lazy studio bundle is approximately 1.11 MB gzip. Vite emits a size warning for that chunk. The initial portfolio entry bundle is approximately 79 KB gzip. Locally the essential portfolio routes and desktop remained usable when WebGL was disabled or lost.
 
-## Publication and rollback
+## Publication and rollback procedure
 
 1. After owner approval, fast-forward main to the reviewed release branch and verify the remote commit. Confirm only release documentation differs from staged revision `1987674`. Keep the tested revision recorded in `/version.json`. Vercel has no Git repository connected, so pushing main alone will not publish this deployment.
 2. After the QA gate passes and the owner authorizes public release, confirm the production hostname. Promote the recorded staged build with All Deployments authentication enabled, then verify the assigned domain, direct routes, security headers, MIME, cache controls, and revision while it is protected. For the authorized public launch, switch to Standard Protection so the production domain serves signed-out traffic and the generated deployment URL still requires sign-in. Repeat the signed-out checks on both hosts. [Vercel deployment promotion](https://vercel.com/docs/deployments/promoting-a-deployment) · [Vercel deployment protection](https://vercel.com/docs/deployment-protection)

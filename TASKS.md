@@ -142,7 +142,7 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - [x] P8-02 Manual browser/device accessibility review (spoken VoiceOver skipped at owner request)
 - [x] P8-03 Deploy a protected staging build and check headers/routes
 - [x] P8-04 Resolve P0/P1 findings (none identified in tested scope)
-- [ ] P8-05 Owner approval and production release
+- [x] P8-05 Owner approval and production release
 - [x] P8-06 Document rollback
 
 ### Phase 8 verification
@@ -159,4 +159,4 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - PASS within remotely testable scope: Fresh typecheck, lint, build, kit and asset checks, 33 Chrome tests, npm audit, and both secret scans passed. No P0/P1 findings in this scope. Eight public links returned HTTP 200. LinkedIn still returned HTTP 999 to the automated checker. The staged runtime matches the current application files and remains access-protected.
 - PASS: Physical iPhone 14 Pro Max Safari on iOS 27.2.1 passed direct Resume, landing and scroll entry, touch movement, and the computer-to-desktop handoff. The guest desktop Resume app displayed its content, and Exit to studio completed the return animation and restored the studio controls.
 - SKIPPED at owner request: Spoken VoiceOver announcements remain unverified. QA is closed for the tested scope.
-- OPEN: Owner approval, release from main, and public verification on `srujan-os-beta.vercel.app`. See docs/reviews/phase-8-release.md for the publication and rollback sequence.
+- PASS: Owner approved launch. Pushed main at `ccbcaed`, promoted tested revision `1987674` to https://srujan-os-beta.vercel.app and verified public routes, headers, assets, studio handoff, Resume and exit focus. The generated URL remains protected. See docs/reviews/phase-8-release.md for the publication and rollback sequence.

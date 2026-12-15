@@ -160,3 +160,11 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - PASS: Physical iPhone 14 Pro Max Safari on iOS 27.2.1 passed direct Resume, landing and scroll entry, touch movement, and the computer-to-desktop handoff. The guest desktop Resume app displayed its content, and Exit to studio completed the return animation and restored the studio controls.
 - SKIPPED at owner request: Spoken VoiceOver announcements remain unverified. QA is closed for the tested scope.
 - PASS: Owner approved launch. Pushed main at `ccbcaed`, promoted tested revision `1987674` to https://srujan-os-beta.vercel.app and verified public routes, headers, assets, studio handoff, Resume and exit focus. The generated URL remains protected. See docs/reviews/phase-8-release.md for the publication and rollback sequence.
+
+## 09 Studio visual refinement
+
+- [x] P9-01 Audit production framing and record the [Phase 9 baseline](docs/reviews/phase-9/README.md). Chrome captured 11 frames across four viewports. Landing loaded no GLBs, studio loaded seven, and the desktop opened after keyboard movement and E. Phone controls extend below the initial viewport and the avatar obscures the PC on approach.
+- [ ] P9-02 Confirm the After hours direction and review the revised room framing.
+- [ ] P9-03 Fit primary actions on phones and test shoulder framing without changing collision or interaction anchors.
+- [ ] P9-04 Review the lamp, walnut materials, contact shading and boot lighting in both quality tiers.
+- [ ] P9-05 Recheck keyboard, touch, motion preferences, handoff, asset budgets and hardware performance before merge.

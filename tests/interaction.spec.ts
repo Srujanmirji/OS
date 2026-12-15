@@ -63,7 +63,7 @@ test('far use gives guidance and E runs the animated loop after a safe approach'
   await page.setViewportSize({ width: 375, height: 820 });
   const exit = studio.getByRole('button', { name: 'Exit to studio' });
   await expect(exit).toBeFocused();
-  await expect(studio.getByRole('navigation', { name: 'Guest desktop apps' }).getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '/projects');
+  await expect(studio.getByRole('navigation', { name: 'Guest desktop apps' }).getByRole('button', { name: 'Projects' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(studio.getByRole('status')).toContainText('Returning to the studio');
   await expect(viewport).toBeFocused();
@@ -75,14 +75,7 @@ test('20 reduced-motion computer cycles preserve control and desktop focus', asy
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const { studio, viewport } = await approachComputer(page);
   for (let cycle = 0; cycle < 20; cycle += 1) {
-    if (cycle === 0) {
-      const canvas = studio.locator('canvas');
-      const bounds = await canvas.boundingBox();
-      if (!bounds) throw new Error('The studio canvas has no bounds.');
-      await canvas.click({ position: { x: bounds.width * 0.4, y: bounds.height * 0.44 } });
-    } else {
-      await studio.getByRole('button', { name: 'Use computer' }).click();
-    }
+    await studio.getByRole('button', { name: 'Use computer' }).click();
     const exit = studio.getByRole('button', { name: 'Exit to studio' });
     await expect(exit, `entry ${cycle + 1}`).toBeFocused();
     await exit.click();
@@ -116,4 +109,125 @@ test('Escape cancels seating, startup, and the monitor transition in the live sc
     await expect(viewport).toBeFocused();
     await expect(studio.getByRole('button', { name: 'Exit to studio' })).toHaveCount(0);
   }
+});
+
+test('desktop windows support pointer and keyboard placement, restore, and studio re-entry', async ({ page }) => {
+  test.setTimeout(60000);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const { studio } = await approachComputer(page);
+  await page.keyboard.press('e');
+  const dock = studio.getByRole('navigation', { name: 'Guest desktop apps' });
+  const about = dock.getByRole('button', { name: 'About' });
+  const projects = dock.getByRole('button', { name: 'Projects' });
+  await about.click();
+  const aboutWindow = studio.getByRole('region', { name: 'About', exact: true });
+  const title = aboutWindow.getByRole('heading', { name: 'About' });
+  await expect(title).toBeFocused();
+  await expect(aboutWindow).toContainText('Srujan Mirji');
+  const initial = await aboutWindow.boundingBox();
+  if (!initial) throw new Error('The About window did not render.');
+
+  await title.press('ArrowRight');
+  await expect.poll(async () => (await aboutWindow.boundingBox())?.x).toBe(initial.x + 16);
+  await title.press('Shift+ArrowRight');
+  await expect.poll(async () => (await aboutWindow.boundingBox())?.width).toBe(initial.width + 16);
+
+  const titleBox = await title.boundingBox();
+  if (!titleBox) throw new Error('The window title did not render.');
+  await page.mouse.move(titleBox.x + titleBox.width / 2, titleBox.y + titleBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(titleBox.x + titleBox.width / 2 + 80, titleBox.y + titleBox.height / 2 + 30, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(async () => (await aboutWindow.boundingBox())?.x).toBe(initial.x + 96);
+
+  const resize = await aboutWindow.locator('.window-resize').boundingBox();
+  if (!resize) throw new Error('The window resize handle did not render.');
+  await page.mouse.move(resize.x + resize.width / 2, resize.y + resize.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(resize.x + resize.width / 2 + 55, resize.y + resize.height / 2, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(async () => (await aboutWindow.boundingBox())?.width).toBe(initial.width + 71);
+  const beforeCancel = await aboutWindow.boundingBox();
+  if (!beforeCancel) throw new Error('The window disappeared before cancellation.');
+  const bar = await title.boundingBox();
+  if (!bar) throw new Error('The window title disappeared before cancellation.');
+  await page.mouse.move(bar.x + bar.width / 2, bar.y + bar.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(bar.x + bar.width / 2 - 46, bar.y + bar.height / 2 + 10);
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await page.mouse.up();
+  await expect.poll(async () => (await aboutWindow.boundingBox())?.x).toBe(beforeCancel.x);
+
+  await projects.click();
+  const projectsWindow = studio.getByRole('region', { name: 'Projects', exact: true });
+  await expect(projectsWindow).toHaveAttribute('data-active', 'true');
+  await projectsWindow.getByRole('button', { name: 'Maximize Projects' }).click();
+  await expect(projectsWindow).toHaveAttribute('data-mode', 'maximized');
+  await projectsWindow.getByRole('button', { name: 'Minimize Projects' }).click();
+  await expect(projects).toBeFocused();
+  await expect(projectsWindow).toHaveCount(0);
+  await projects.press('Enter');
+  await expect(projectsWindow).toHaveAttribute('data-mode', 'maximized');
+  await projectsWindow.getByRole('button', { name: 'Restore Projects' }).click();
+  await expect(projectsWindow).toHaveAttribute('data-mode', 'normal');
+  await projectsWindow.getByRole('button', { name: 'Close Projects' }).click();
+  await expect(projects).toBeFocused();
+  await expect(aboutWindow).toHaveAttribute('data-active', 'true');
+
+  await studio.getByRole('button', { name: 'Exit to studio' }).click();
+  const usePC = studio.getByRole('button', { name: 'Use computer' });
+  await expect(usePC).toHaveAttribute('data-available', 'true');
+  await usePC.click();
+  await expect(aboutWindow).toBeVisible();
+  await expect.poll(async () => (await aboutWindow.boundingBox())?.width).toBe(initial.width + 71);
+});
+
+test('compact desktop keeps Exit available and returns to the dock after opening an app', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const { studio } = await approachComputer(page);
+  await page.keyboard.press('e');
+  await page.setViewportSize({ width: 375, height: 820 });
+  const dock = studio.getByRole('navigation', { name: 'Guest desktop apps' });
+  const resume = dock.getByRole('button', { name: 'Resume' });
+  await resume.click();
+  const resumeWindow = studio.getByRole('region', { name: 'Resume', exact: true });
+  await expect(resumeWindow).toBeVisible();
+  await expect(resumeWindow).toContainText('Srujan Mirji');
+  await expect(dock).toBeHidden();
+  await expect(studio.getByRole('button', { name: 'Exit to studio' })).toBeVisible();
+  await resumeWindow.getByRole('button', { name: 'Back to apps' }).click();
+  await expect(resume).toBeFocused();
+  const contact = dock.getByRole('button', { name: 'Contact' });
+  await contact.press('Enter');
+  const contactWindow = studio.getByRole('region', { name: 'Contact', exact: true });
+  await expect(resumeWindow).toHaveCount(0);
+  await expect(contactWindow.getByRole('link', { name: 'Open Contact page' })).toHaveAttribute('href', '/contact');
+  await contactWindow.getByRole('link', { name: 'Open Contact page' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Contact' })).toBeVisible();
+});
+
+test('clicking the 3D computer initiates the handoff', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const { studio } = await approachComputer(page);
+  const canvas = studio.locator('canvas');
+  const bounds = await canvas.boundingBox();
+  if (!bounds) throw new Error('The studio canvas has no bounds.');
+
+  let target: { x: number; y: number } | undefined;
+  // Find the visible target through the same mouse hit-testing the game exposes.
+  for (const yRatio of [0.44, 0.4, 0.48, 0.36]) {
+    for (const xRatio of [0.4, 0.44, 0.36, 0.48, 0.52]) {
+      const point = { x: bounds.x + bounds.width * xRatio, y: bounds.y + bounds.height * yRatio };
+      await page.mouse.move(point.x, point.y);
+      if (await canvas.evaluate((element) => element.style.cursor === 'pointer')) {
+        target = point;
+        break;
+      }
+    }
+    if (target) break;
+  }
+
+  if (!target) throw new Error('No computer surface was visible from the approach.');
+  await page.mouse.click(target.x, target.y);
+  await expect(studio.getByRole('button', { name: 'Exit to studio' })).toBeFocused();
 });

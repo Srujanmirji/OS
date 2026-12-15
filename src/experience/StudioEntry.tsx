@@ -257,7 +257,7 @@ export function StudioEntry() {
             </StudioBoundary>
           </div>
         )}
-        {inDesktop && <GuestDesktop exit={() => advance({ type: 'exit' })} />}
+        {hasWorld && <GuestDesktop visible={inDesktop} exit={() => advance({ type: 'exit' })} />}
         {active && stage === 'explore' && (
           <button
             type="button"

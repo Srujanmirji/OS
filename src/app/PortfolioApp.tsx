@@ -1,3 +1,4 @@
+import { PortfolioContent } from '../apps/PortfolioContent';
 import { StudioEntry } from '../experience/StudioEntry';
 import { portfolio } from '../content/portfolio';
 import { resolveRoute } from './routes';
@@ -29,16 +30,6 @@ function QuickAccess({ route }: { route: Route }) {
   );
 }
 
-function Profile() {
-  return (
-    <>
-      <p className="nameplate">{portfolio.name}</p>
-      {portfolio.role && <p>{portfolio.role}</p>}
-      {portfolio.bio && <p>{portfolio.bio}</p>}
-    </>
-  );
-}
-
 function NotFound() {
   return (
     <>
@@ -63,50 +54,16 @@ function Page({ route }: { route: Route }) {
         </>
       );
     case 'about':
-      return <><h1>About</h1><Profile /></>;
     case 'resume':
-      return (
-        <>
-          <h1>Resume</h1>
-          <Profile />
-          {portfolio.resumePdf
-            ? <a className="text-action" href={portfolio.resumePdf} download>Download resume PDF</a>
-            : <p className="muted">A downloadable resume is currently unavailable.</p>}
-        </>
-      );
     case 'projects':
-      return (
-        <>
-          <h1>Projects</h1>
-          {portfolio.projects.length === 0
-            ? <p className="muted">No projects have been published yet.</p>
-            : <ul className="content-list">{portfolio.projects.map((project) => (
-              <li key={project.slug}>
-                <a className="text-action" href={`/projects/${project.slug}`}>{project.title}</a>
-                <p>{project.summary}</p>
-              </li>
-            ))}</ul>}
-        </>
-      );
+    case 'contact':
+      return <><h1>{pageTitle(route)}</h1><PortfolioContent app={route.page} /></>;
     case 'project': {
       const project = portfolio.projects.find(({ slug }) => slug === route.slug);
       return project
         ? <><h1>{project.title}</h1><p>{project.summary}</p><a className="text-action" href="/projects">All projects</a></>
         : <NotFound />;
     }
-    case 'contact':
-      return (
-        <>
-          <h1>Contact</h1>
-          {portfolio.email && <a className="text-action" href={`mailto:${portfolio.email}`}>{portfolio.email}</a>}
-          {portfolio.links.length > 0 && (
-            <ul className="content-list">{portfolio.links.map(({ href, label }) => (
-              <li key={href}><a className="text-action" href={href}>{label}</a></li>
-            ))}</ul>
-          )}
-          {!portfolio.email && !portfolio.links.length && <p className="muted">Contact details are currently unavailable.</p>}
-        </>
-      );
     case 'not-found':
       return <NotFound />;
   }

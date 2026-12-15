@@ -72,11 +72,17 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - Phase 3 gate passed in the local browser. The guest panel uses real links and a working exit; the dock, windows, app registry, and finished character art are later work.
 
 ## 04 Desktop
-- [ ] P4-01 Create app registry and dock
-- [ ] P4-02 Build window reducers and pointer controls
-- [ ] P4-03 Build About/Projects/Resume/Contact
-- [ ] P4-04 Mobile full-screen apps and keyboard focus
-- [ ] P4-05 Test persistence and direct routes
+- [x] P4-01 Create app registry and dock
+- [x] P4-02 Build window reducers and pointer controls
+- [x] P4-03 Build About/Projects/Resume/Contact
+- [x] P4-04 Mobile full-screen apps and keyboard focus
+- [x] P4-05 Test persistence and direct routes
+
+### Phase 4 verification
+- The dock opens About, Projects, Resume, and Contact using the same content views as the direct routes. Windows support stacking, minimize, maximize, restore, close, drag, and resize. Keyboard controls provide the same placement operations, and closing a window returns focus to its launcher.
+- PASS: TypeScript, lint, production build, kit validation, and all 24 Playwright tests in Chrome. Verified drag and resize, changes cancelled on blur, maximize/minimize/reopen, viewport clamping, focus return, workspace preservation on studio exit and re-entry, and direct route navigation. The 20-cycle handoff and real scene click regression tests also passed.
+- PASS: polished at 375 px and 1280 px in local Chrome, including a tap through the compact launcher. Axe 4.14.1 reported zero violations at both widths. The first-run pixel-target handoff test was separated from the repeated cycle and now locates the target using pointer hit-testing.
+- Phase 4 local gate passed. Only approved content is shown. A supplied resume PDF, published projects, and verified contact information are still pending. The lazy studio bundle retains its existing Vite size notice.
 
 ## 05 Final art
 - [ ] P5-01 Approve avatar references

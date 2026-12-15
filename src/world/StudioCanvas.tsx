@@ -29,6 +29,7 @@ export type Interaction = {
 };
 
 function Room({ interaction }: { interaction: Interaction }) {
+  const canvas = useThree(({ gl }) => gl.domElement);
   const monitor = useMemo(makeMonitor, []);
   const paintState = useRef<'off' | 'boot' | 'guest'>('off');
   const bootTime = useRef(0);
@@ -47,16 +48,23 @@ function Room({ interaction }: { interaction: Interaction }) {
     }
     if (power.current) power.current.emissiveIntensity = painting !== 'off' ? 1.6 : interaction.isEligible() ? 2.1 : 0;
     if (caseMaterial.current) caseMaterial.current.emissiveIntensity = interaction.isEligible() ? 0.32 : 0;
+    if (phase !== 'explore' && canvas.style.cursor === 'pointer') canvas.style.removeProperty('cursor');
   });
 
-  const usePC = (event: { stopPropagation(): void; delta: number }) => {
-    event.stopPropagation();
-    if (event.delta < 6) interaction.request?.();
+  const pcEvents = {
+    onClick(event: { stopPropagation(): void; delta: number }) {
+      event.stopPropagation();
+      if (event.delta < 6) interaction.request?.();
+    },
+    onPointerOver() {
+      if (interaction.read().phase === 'explore') canvas.style.cursor = 'pointer';
+    },
+    onPointerOut() { canvas.style.removeProperty('cursor'); },
   };
   return (
     <>
       {blocks.map(({ name, material, position, size }) => material && (
-        <mesh key={name} name={name} position={position} onClick={name === 'PC case' ? usePC : undefined}>
+        <mesh key={name} name={name} position={position} {...(name === 'PC case' ? pcEvents : {})}>
           <boxGeometry args={size} />
           <meshStandardMaterial
             ref={name === 'PC case' ? caseMaterial : undefined}
@@ -73,7 +81,7 @@ function Room({ interaction }: { interaction: Interaction }) {
         ))}
       </RigidBody>
       {Object.entries(anchors).map(([name, position]) => name === 'Monitor_Surface' ? (
-        <mesh key={name} name={name} position={position} onClick={usePC}>
+        <mesh key={name} name={name} position={position} {...pcEvents}>
           <planeGeometry args={[0.68, 0.38]} />
           <meshBasicMaterial map={monitor.texture} toneMapped={false} />
         </mesh>

@@ -1,4 +1,5 @@
 import { PortfolioContent } from '../apps/PortfolioContent';
+import { ProjectDetail } from '../apps/ProjectDetail';
 import { StudioEntry } from '../experience/StudioEntry';
 import { portfolio } from '../content/portfolio';
 import { resolveRoute } from './routes';
@@ -60,9 +61,7 @@ function Page({ route }: { route: Route }) {
       return <><h1>{pageTitle(route)}</h1><PortfolioContent app={route.page} /></>;
     case 'project': {
       const project = portfolio.projects.find(({ slug }) => slug === route.slug);
-      return project
-        ? <><h1>{project.title}</h1><p>{project.summary}</p><a className="text-action" href="/projects">All projects</a></>
-        : <NotFound />;
+      return project ? <ProjectDetail project={project} /> : <NotFound />;
     }
     case 'not-found':
       return <NotFound />;

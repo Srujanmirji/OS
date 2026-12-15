@@ -10,3 +10,21 @@ test('content accepts empty optional fields and rejects unsafe paths and duplica
   const project = { slug: 'example', title: 'Example', summary: 'A test fixture.' };
   expect(() => parsePortfolio({ ...minimal, projects: [project, project] })).toThrow(/duplicate/);
 });
+
+test('case study metadata validates readable sections, safe links, and accessible local images', () => {
+  const image = { src: '/projects/example.png', alt: 'Example project overview', width: 600, height: 400 };
+  const project = {
+    slug: 'example',
+    title: 'Example',
+    summary: 'A test fixture.',
+    stack: ['TypeScript'],
+    sections: [{ title: 'Architecture', body: 'Uses a single data source.' }],
+    links: [{ label: 'Repository', href: 'https://example.org/project' }],
+    image,
+  };
+  const withProject = (value: unknown) => parsePortfolio({ schemaVersion: 1, name: 'Example Author', projects: [value] });
+  expect(withProject(project).projects[0]).toMatchObject({ image, stack: ['TypeScript'] });
+  expect(() => withProject({ ...project, image: { ...image, src: '/projects/../resume.png' } })).toThrow(/local PNG/);
+  expect(() => withProject({ ...project, image: { ...image, alt: '' } })).toThrow(/description/);
+  expect(() => withProject({ ...project, links: [{ label: 'Repo', href: 'https://name:secret@example.org' }] })).toThrow(/credentials/);
+});

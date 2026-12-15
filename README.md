@@ -30,6 +30,6 @@ Run `bash scripts/preflight.sh` for read-only local tool checks; `python3 script
 ## Non-negotiable experience
 Scroll enters game mode; the visitor controls the character; approach PC and click or press E; character automatically aligns and sits; PC boots; camera enters monitor; real interactive OS appears. Exit returns to exploration. Quick access bypasses 3D at any time. No mandatory authentication, no fake desktop screenshots.
 
-The supplied design is a proposed baseline; approve the likeness and art direction before final production. No real photos, credentials, models, resume, or paid assets are bundled. See TASKS.md for current environment and validation evidence.
+The studio uses original models authored in Blender and Sculta. See art/README.md for the asset workflow, docs/reviews/phase-7-content.md for portfolio sources, and TASKS.md for validation evidence.
 
 # OS

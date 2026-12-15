@@ -21,12 +21,55 @@ function list(value: unknown, field: string): unknown[] {
   return value;
 }
 
-function externalLink(value: unknown, field: string) {
-  const url = new URL(requiredText(value, field));
-  if (url.protocol !== 'https:' || url.username || url.password) {
-    throw new Error(`${field} must be an HTTPS link without credentials.`);
+function optionalList(value: unknown, field: string) {
+  return value == null ? [] : list(value, field);
+}
+
+function textList(value: unknown, field: string) {
+  return optionalList(value, field).map((item) => requiredText(item, field));
+}
+
+function profileEntries(value: unknown, field: string) {
+  return optionalList(value, field).map((item) => {
+    const entry = record(item, field);
+    return {
+      title: requiredText(entry.title, `${field} title`),
+      period: optionalText(entry.period, `${field} period`),
+      detail: optionalText(entry.detail, `${field} detail`),
+    };
+  });
+}
+
+function parseLinks(value: unknown, field: string) {
+  const seen = new Set<string>();
+  return optionalList(value, field).map((item) => {
+    const link = record(item, field);
+    const url = new URL(requiredText(link.href, `${field} URL`));
+    if (url.protocol !== 'https:' || url.username || url.password || seen.has(url.href)) {
+      throw new Error(`${field} must contain unique HTTPS links without credentials.`);
+    }
+    seen.add(url.href);
+    return {
+      label: requiredText(link.label, `${field} label`),
+      href: url.href,
+    };
+  });
+}
+
+function projectImage(value: unknown) {
+  if (value == null) return null;
+  const image = record(value, 'Project image');
+  const src = requiredText(image.src, 'Project image path');
+  if (!/^\/projects\/[a-z0-9][a-z0-9-]*\.png$/.test(src)) {
+    throw new Error('Project images must be local PNG files under /projects/.');
   }
-  return url.href;
+  function dimension(n: unknown) {
+    if (typeof n !== 'number' || !Number.isInteger(n) || n < 1 || n > 4000) {
+      throw new Error('Project image dimensions must be positive pixel counts up to 4000.');
+    }
+    return n;
+  }
+  return { src, alt: requiredText(image.alt, 'Project image description'), width: dimension(image.width), height: dimension(image.height) };
 }
 
 export function parsePortfolio(value: unknown) {
@@ -55,14 +98,16 @@ export function parsePortfolio(value: unknown) {
       slug,
       title: requiredText(project.title, 'Project title'),
       summary: requiredText(project.summary, 'Project summary'),
-    };
-  });
-
-  const links = list(data.links, 'links').map((item) => {
-    const link = record(item, 'Profile link');
-    return {
-      label: requiredText(link.label, 'Link label'),
-      href: externalLink(link.href, 'Link URL'),
+      stack: textList(project.stack, 'Project stack'),
+      links: parseLinks(project.links, 'Project links'),
+      sections: optionalList(project.sections, 'Project sections').map((item) => {
+        const section = record(item, 'Project section');
+        return {
+          title: requiredText(section.title, 'Section title'),
+          body: requiredText(section.body, 'Section body'),
+        };
+      }),
+      image: projectImage(project.image),
     };
   });
 
@@ -73,6 +118,13 @@ export function parsePortfolio(value: unknown) {
     email,
     resumePdf,
     projects,
-    links,
+    links: parseLinks(data.links, 'Profile links'),
+    skills: textList(data.skills, 'Skills'),
+    education: profileEntries(data.education, 'Education'),
+    experience: profileEntries(data.experience, 'Experience'),
+    achievements: profileEntries(data.achievements, 'Achievements'),
   };
 }
+
+export type Portfolio = ReturnType<typeof parsePortfolio>;
+export type PortfolioProject = Portfolio['projects'][number];

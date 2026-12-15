@@ -1,14 +1,99 @@
 {
   "schemaVersion": 1,
   "name": "Srujan Mirji",
-  "role": null,
-  "bio": null,
+  "role": "Creative developer",
+  "bio": "I build interactive web experiences. My work includes a playable 3D portfolio, a browser tool for viewing photo-based 3D models, and interfaces that make technical information easier to explore.",
   "email": null,
-  "links": [],
+  "links": [
+    { "label": "GitHub", "href": "https://github.com/Srujanmirji" },
+    { "label": "LinkedIn", "href": "https://www.linkedin.com/in/srujanmirji" }
+  ],
   "resumePdf": null,
   "education": [],
-  "projects": [],
   "experience": [],
   "achievements": [],
-  "skills": []
+  "skills": ["TypeScript", "React", "Three.js", "Next.js", "Python", "FastAPI", "Blender"],
+  "projects": [
+    {
+      "slug": "srujan-os",
+      "title": "SRUJAN OS",
+      "summary": "A portfolio you can explore through a third-person studio and a desktop with working app windows.",
+      "stack": ["TypeScript", "React", "Three.js", "Rapier", "Blender"],
+      "links": [
+        { "label": "GitHub repository", "href": "https://github.com/Srujanmirji/OS" }
+      ],
+      "sections": [
+        {
+          "title": "Studio and desktop",
+          "body": "Walk to the computer, sit down, and power it on. The camera moves into the monitor and hands off to a React desktop with About, Projects, Resume, and Contact."
+        },
+        {
+          "title": "Direct access",
+          "body": "The portfolio pages also work without the 3D scene. The studio uses a Rapier character controller and an original room and avatar built in Blender, with props modeled in Sculta."
+        }
+      ],
+      "image": {
+        "src": "/projects/srujan-os.png",
+        "alt": "The stylized avatar stands beside a desk and monitor in the SRUJAN OS studio.",
+        "width": 1152,
+        "height": 802
+      }
+    },
+    {
+      "slug": "vision3d",
+      "title": "Vision3D",
+      "summary": "A browser app for turning a photo of a single object into an interactive 3D model.",
+      "stack": ["Next.js", "TypeScript", "FastAPI", "SQLite", "TripoSR"],
+      "links": [
+        { "label": "GitHub repository", "href": "https://github.com/Srujanmirji/Vision3D" },
+        { "label": "Open Vision3D", "href": "https://vision3d-sigma.vercel.app" }
+      ],
+      "sections": [
+        {
+          "title": "Model viewer and export",
+          "body": "The viewer supports inspecting generated models, downloading GLB or USDZ, and opening a model on a phone through a QR code."
+        },
+        {
+          "title": "Reconstruction limits",
+          "body": "Hidden surfaces and scale are estimates. Model generation on the hosted site depends on the backend being online."
+        }
+      ]
+    },
+    {
+      "slug": "trust-analyzer",
+      "title": "Trust Analyzer",
+      "summary": "A dashboard that presents evidence about a website’s transport, public policies, and identity signals.",
+      "stack": ["React", "TypeScript", "Vite", "Python", "FastAPI"],
+      "links": [
+        { "label": "GitHub repository", "href": "https://github.com/Srujanmirji/ai-assignment" },
+        { "label": "Open Trust Analyzer", "href": "https://trust-analyzer.vercel.app" }
+      ],
+      "sections": [
+        {
+          "title": "Evidence and coverage",
+          "body": "The interface pairs each finding with the observation that produced it and shows which checks were unavailable."
+        },
+        {
+          "title": "Scan history",
+          "body": "The dashboard includes local scan history, evidence export, and a rules-based assistant for asking about the last scan."
+        }
+      ]
+    },
+    {
+      "slug": "tanvo",
+      "title": "Tanvo",
+      "summary": "A public website for a web development agency in Hubli–Dharwad.",
+      "stack": ["HTML", "CSS", "JavaScript"],
+      "links": [
+        { "label": "GitHub repository", "href": "https://github.com/Srujanmirji/tanvo" },
+        { "label": "Visit Tanvo", "href": "https://www.tanvo.in/" }
+      ],
+      "sections": [
+        {
+          "title": "Service information",
+          "body": "The site presents the agency’s web development services and provides a contact path for prospective clients."
+        }
+      ]
+    }
+  ]
 }

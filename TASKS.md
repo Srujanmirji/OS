@@ -126,10 +126,16 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - Phase 6 gate passed on the physical Mac. Launching Safari on the paired iPhone timed out, so physical mobile performance remains unverified. See docs/decisions/0007-studio-quality-and-sound.md for reproducible profiling steps and limits.
 
 ## 07 Content
-- [ ] P7-01 Verify all project facts and links
+- [x] P7-01 Source-check project facts and links for the review draft
 - [ ] P7-02 Add approved resume and contact
 - [ ] P7-03 Review achievements and experience
 - [ ] P7-04 Owner content signoff
+
+### Phase 7 local content review
+- Added a local draft with SRUJAN OS, Vision3D, Trust Analyzer, and Tanvo case studies, a short profile, a skills list, and public GitHub and LinkedIn links. The direct pages and desktop apps share the same content.
+- Three external project landing pages and four GitHub repositories returned HTTP 200. The LinkedIn URL is corroborated by the owner profile README. Its crawler request was refused. Backend demo functionality and ownership claims beyond the source documents were not asserted.
+- PASS: 32 Playwright tests ran successfully, with a follow-up four-test focused run after an image markup cleanup. Content validation, typecheck, lint, build, and kit validation passed. Chrome checks at 375 px and 1280 px found zero axe issues or horizontal overflow in Projects, the SRUJAN OS case study, Resume, and Contact.
+- Open: owner approval of the draft, a public-ready resume PDF or acceptance of the HTML profile, direct contact approval, and any education, experience, or achievements to include. See docs/reviews/phase-7-content.md. Phase 8 has not started.
 
 ## 08 Release
 - [ ] P8-01 Run all automated tests

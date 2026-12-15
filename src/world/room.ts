@@ -3,9 +3,9 @@ export type Point = [number, number, number];
 export const anchors = {
   Spawn_Player: [0, 0, 2],
   PC_Interact: [0.62, 1.05, -1.55],
-  Seat_Approach: [0.65, 0, 0.12],
+  Seat_Approach: [0.64, 0, 0.12],
   Seat_Root: [0, 0.46, -0.66],
-  Seat_Exit: [0.65, 0, 0.12],
+  Seat_Exit: [0.64, 0, -0.66],
   Monitor_Surface: [0, 1.11, -1.53],
   Camera_Desktop: [0, 1.11, -0.8],
   Power_Button: [0.68, 0.95, -1.25],

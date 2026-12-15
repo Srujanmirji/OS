@@ -5,21 +5,63 @@ import {
 import type { RapierCollider, RapierRigidBody } from '@react-three/rapier';
 import { Suspense, useEffect, useMemo, useRef } from 'react';
 import { MathUtils, Vector3 } from 'three';
-import type { Group } from 'three';
+import type { Group, MeshStandardMaterial, PerspectiveCamera } from 'three';
+import type { Advance, Sequence } from '../interactions/sequence';
+import { canReachPC, timing } from '../interactions/sequence';
+import { seatWaypoints } from '../interactions/seat';
 import { createMotionState, stepCapsule } from '../character/movement';
 import type { Input } from '../character/movement';
 import { anchors, blocks, CAPSULE_CENTER, CAPSULE_HALF_SEGMENT, CAPSULE_RADIUS, colliders, STEP } from './room';
+import type { Point } from './room';
+import { makeMonitor } from './monitor';
 
 const colors = { floor: '#504840', wall: '#383738', wood: '#976745', equipment: '#24252a' };
 const frontCameraGroups = interactionGroups(0, [0]);
 
-function Room() {
+export type Interaction = {
+  read: () => Sequence;
+  advance: Advance;
+  eligibility: (eligible: boolean) => void;
+  isEligible: () => boolean;
+  hint: (message: string) => void;
+  request: (() => void) | null;
+  reducedMotion: () => boolean;
+};
+
+function Room({ interaction }: { interaction: Interaction }) {
+  const monitor = useMemo(makeMonitor, []);
+  const paintState = useRef<'off' | 'boot' | 'guest'>('off');
+  const bootTime = useRef(0);
+  const power = useRef<MeshStandardMaterial>(null);
+  const caseMaterial = useRef<MeshStandardMaterial>(null);
+  useEffect(() => () => monitor.texture.dispose(), [monitor]);
+
+  useFrame((_, dt) => {
+    const { phase } = interaction.read();
+    bootTime.current = phase === 'boot' ? bootTime.current + Math.min(dt, 0.1) : 0;
+    const painting = phase === 'handoff' || phase === 'desktop' || phase === 'exit' ? 'guest'
+      : phase === 'boot' && (interaction.reducedMotion() || bootTime.current > timing.boot * 0.48) ? 'boot' : 'off';
+    if (paintState.current !== painting) {
+      paintState.current = painting;
+      monitor.paint(painting);
+    }
+    if (power.current) power.current.emissiveIntensity = painting !== 'off' ? 1.6 : interaction.isEligible() ? 2.1 : 0;
+    if (caseMaterial.current) caseMaterial.current.emissiveIntensity = interaction.isEligible() ? 0.32 : 0;
+  });
+
+  const usePC = (event: { stopPropagation(): void; delta: number }) => {
+    event.stopPropagation();
+    if (event.delta < 6) interaction.request?.();
+  };
   return (
     <>
       {blocks.map(({ name, material, position, size }) => material && (
-        <mesh key={name} name={name} position={position}>
+        <mesh key={name} name={name} position={position} onClick={name === 'PC case' ? usePC : undefined}>
           <boxGeometry args={size} />
-          <meshStandardMaterial color={colors[material]} roughness={0.88} />
+          <meshStandardMaterial
+            ref={name === 'PC case' ? caseMaterial : undefined}
+            color={colors[material]} roughness={0.88} emissive="#ad621e" emissiveIntensity={0}
+          />
         </mesh>
       ))}
       <RigidBody type="fixed" colliders={false}>
@@ -31,16 +73,16 @@ function Room() {
         ))}
       </RigidBody>
       {Object.entries(anchors).map(([name, position]) => name === 'Monitor_Surface' ? (
-        <mesh key={name} name={name} position={position}>
+        <mesh key={name} name={name} position={position} onClick={usePC}>
           <planeGeometry args={[0.68, 0.38]} />
-          <meshStandardMaterial color="#263036" roughness={0.7} />
+          <meshBasicMaterial map={monitor.texture} toneMapped={false} />
         </mesh>
       ) : <group key={name} name={name} position={position} />)}
     </>
   );
 }
 
-function Avatar({ input }: { input: Input }) {
+function Avatar({ input, interaction }: { input: Input; interaction: Interaction }) {
   const body = useRef<RapierRigidBody>(null);
   const capsule = useRef<RapierCollider>(null);
   const visual = useRef<Group>(null);
@@ -48,6 +90,21 @@ function Avatar({ input }: { input: Input }) {
   const rightLeg = useRef<Group>(null);
   const leftArm = useRef<Group>(null);
   const rightArm = useRef<Group>(null);
+  const leftShin = useRef<Group>(null);
+  const rightShin = useRef<Group>(null);
+  const eligible = useRef(false);
+  const path = useRef<Point[]>([]);
+  const alignAge = useRef(0);
+  const parked = useRef<Point>([0, 0, 0]);
+  const frameState = useRef({ phase: 'loading', time: 0 });
+  const cameraStart = useMemo(() => new Vector3(), []);
+  const lookStart = useMemo(() => new Vector3(), []);
+  const currentLook = useMemo(() => new Vector3(), []);
+  const cameraLook = useMemo(() => new Vector3(), []);
+  const screen = useMemo(() => new Vector3(...anchors.Monitor_Surface), []);
+  const screenCamera = useMemo(() => new Vector3(), []);
+  const armGoal = useMemo(() => new Vector3(), []);
+  const armDown = useMemo(() => new Vector3(0, -1, 0), []);
   const phase = useRef(0);
   const stride = useRef(0);
   const facing = useRef(0);
@@ -74,12 +131,106 @@ function Avatar({ input }: { input: Input }) {
     };
   }, [world]);
 
+  useEffect(() => {
+    interaction.request = () => {
+      const player = body.current;
+      const playerCollider = capsule.current;
+      if (!player || !playerCollider || interaction.read().phase !== 'explore') return;
+      if (!eligible.current) {
+        interaction.hint('Move closer to the computer and keep it in view.');
+        return;
+      }
+      const location = player.translation();
+      const waypoints = seatWaypoints([location.x, location.y, location.z]);
+      let previous = new Vector3(location.x, location.y + 0.05, location.z);
+      const shape = new rapier.Capsule(CAPSULE_HALF_SEGMENT, CAPSULE_RADIUS);
+      for (const [x, , z] of waypoints) {
+        const target = new Vector3(x, previous.y, z);
+        const direction = target.clone().sub(previous);
+        const distance = direction.length();
+        if (distance > 0.01 && world.castShape(
+          previous, { x: 0, y: 0, z: 0, w: 1 }, direction.normalize(), shape, 0, distance,
+          false, undefined, undefined, playerCollider, player,
+        )) {
+          interaction.hint('The path to the chair is blocked. Approach from the front of the desk.');
+          return;
+        }
+        previous = target;
+      }
+      path.current = waypoints;
+      alignAge.current = 0;
+      interaction.advance({ type: 'start' });
+    };
+    return () => { interaction.request = null; };
+  }, [interaction, rapier, world]);
+
   useBeforePhysicsStep(() => {
-    if (!body.current || !capsule.current || !controller.current) return;
-    const delta = stepCapsule(body.current, capsule.current, controller.current, state.current, input);
-    const speed = Math.hypot(delta.x, delta.z) / STEP;
-    stride.current = Math.min(1, speed / 1.7);
-    if (speed > 0.08) facing.current = Math.atan2(-delta.x, -delta.z);
+    const player = body.current;
+    const playerCollider = capsule.current;
+    const motor = controller.current;
+    if (!player || !playerCollider || !motor) return;
+    const sequence = interaction.read();
+    const pose = player.translation();
+
+    if (sequence.phase === 'explore') {
+      const position = new Vector3(pose.x, pose.y + 0.48, pose.z);
+      const target = new Vector3(...anchors.PC_Interact).sub(position);
+      const distance = Math.hypot(target.x, target.z);
+      const rayLength = target.length();
+      const visible = distance <= 1.7 && !world.castRay(
+        new rapier.Ray(position, target.normalize()), rayLength - 0.05, true,
+        undefined, undefined, playerCollider, player,
+      );
+      const inRange = canReachPC(eligible.current, distance, visible);
+      if (eligible.current !== inRange) {
+        eligible.current = inRange;
+        interaction.eligibility(inRange);
+      }
+      const delta = stepCapsule(player, playerCollider, motor, state.current, input);
+      const speed = Math.hypot(delta.x, delta.z) / STEP;
+      stride.current = Math.min(1, speed / 1.7);
+      if (speed > 0.08) facing.current = Math.atan2(-delta.x, -delta.z);
+      return;
+    }
+
+    if (eligible.current) {
+      eligible.current = false;
+      interaction.eligibility(false);
+    }
+    stride.current = 0;
+    if (sequence.phase !== 'align') return;
+
+    alignAge.current += STEP;
+    const waypoint = path.current[0];
+    if (!waypoint) {
+      parked.current = [pose.x, pose.y, pose.z];
+      facing.current = 0;
+      interaction.advance({ type: 'complete', ...sequence });
+      return;
+    }
+    if (alignAge.current > 3.5) {
+      interaction.advance({ type: 'cancel' });
+      interaction.hint('The seat could not be reached. Move and try again.');
+      return;
+    }
+    const x = waypoint[0] - pose.x;
+    const z = waypoint[2] - pose.z;
+    const remaining = Math.hypot(x, z);
+    if (remaining < 0.026) {
+      path.current.shift();
+      return;
+    }
+    if (interaction.reducedMotion()) {
+      player.setNextKinematicTranslation({ x: waypoint[0], y: pose.y, z: waypoint[2] });
+      path.current.shift();
+      return;
+    }
+    const scale = Math.min(1, STEP * 1.7 / remaining);
+    motor.computeColliderMovement(playerCollider, { x: x * scale, y: -0.008, z: z * scale });
+    const offset = motor.computedMovement();
+    player.setNextKinematicTranslation({ x: pose.x + offset.x, y: pose.y + offset.y, z: pose.z + offset.z });
+    stride.current = Math.min(1, Math.hypot(offset.x, offset.z) / (STEP * 1.7));
+    facing.current = Math.atan2(-x, -z);
   });
 
   useFrame(({ camera }, frameDelta) => {
@@ -98,18 +249,73 @@ function Avatar({ input }: { input: Input }) {
     const clearDistance = hit ? Math.max(0.035, hit.time_of_impact - 0.03) : 3.04;
     view.distance = Math.min(clearDistance, MathUtils.damp(view.distance, clearDistance, 10, dt));
     view.cameraPosition.copy(view.target).addScaledVector(view.direction, view.distance);
-    camera.position.copy(view.cameraPosition);
-    camera.lookAt(view.target);
+    const sequence = interaction.read();
+    const { phase: stage } = sequence;
+    const clock = frameState.current;
+    if (clock.phase !== stage) {
+      clock.phase = stage;
+      clock.time = 0;
+      cameraStart.copy(camera.position);
+      lookStart.copy(currentLook);
+    }
+    const reduced = interaction.reducedMotion();
+    clock.time += Math.min(frameDelta, 0.1);
+    let seating = 0;
+    cameraLook.copy(view.target);
 
+    if (stage === 'sit' || stage === 'boot' || stage === 'handoff' || stage === 'exit') {
+      const { sit, boot, handoff, exitCamera, stand } = timing;
+      if (stage === 'sit') seating = reduced ? 1 : MathUtils.smoothstep(clock.time, 0, sit);
+      if (stage === 'boot' || stage === 'handoff') seating = 1;
+      if (stage === 'exit') seating = reduced ? 0 : 1 - MathUtils.smoothstep(clock.time, exitCamera, exitCamera + stand);
+
+      if (stage === 'handoff') {
+        const perspective = camera as PerspectiveCamera;
+        const fitDistance = Math.min(0.38, 0.68 / perspective.aspect) / (2 * Math.tan(perspective.fov * Math.PI / 360));
+        const approach = reduced ? 1 : MathUtils.smoothstep(clock.time, 0, handoff);
+        screenCamera.set(screen.x, screen.y, screen.z + fitDistance * 0.97);
+        view.cameraPosition.lerpVectors(cameraStart, screenCamera, approach);
+        cameraLook.lerpVectors(lookStart, screen, approach);
+      }
+
+      if (stage === 'exit') {
+        const returning = reduced ? 1 : MathUtils.smoothstep(clock.time, 0, exitCamera);
+        view.cameraPosition.lerpVectors(cameraStart, view.cameraPosition, returning);
+        cameraLook.lerpVectors(lookStart, cameraLook, returning);
+      }
+
+      const duration = { sit, boot, handoff, exit: exitCamera + stand }[stage];
+      if (reduced || clock.time >= duration) interaction.advance({ type: 'complete', ...sequence });
+    }
+
+    camera.position.copy(view.cameraPosition);
+    camera.lookAt(cameraLook);
+    currentLook.copy(cameraLook);
+
+    const seated = seating > 0;
+    const reach = stage === 'boot' && !reduced ? Math.sin(Math.min(1, clock.time / timing.boot) * Math.PI) : 0;
+    avatar.position.set(
+      seated ? MathUtils.lerp(parked.current[0], anchors.Seat_Root[0], seating) - p.x + reach * 0.12 : 0,
+      -CAPSULE_CENTER + seating * (anchors.Seat_Root[1] - 0.95),
+      seated ? MathUtils.lerp(parked.current[2], anchors.Seat_Root[2], seating) - p.z - reach * 0.13 : 0,
+    );
     const angle = MathUtils.euclideanModulo(facing.current - avatar.rotation.y + Math.PI, Math.PI * 2) - Math.PI;
     avatar.rotation.y += angle * (1 - Math.exp(-14 * dt));
     phase.current += dt * 9;
     const swing = Math.sin(phase.current) * 0.58 * stride.current;
-    if (leftLeg.current && rightLeg.current && leftArm.current && rightArm.current) {
-      leftLeg.current.rotation.x = swing;
-      rightLeg.current.rotation.x = -swing;
+    if (leftLeg.current && rightLeg.current && leftArm.current && rightArm.current && leftShin.current && rightShin.current) {
+      leftLeg.current.rotation.x = swing + seating * 1.52;
+      rightLeg.current.rotation.x = -swing + seating * 1.52;
+      leftShin.current.rotation.x = rightShin.current.rotation.x = -seating * 1.52;
       leftArm.current.rotation.x = -swing * 0.68;
-      rightArm.current.rotation.x = swing * 0.68;
+      if (reach > 0.01) {
+        armGoal.set(...anchors.Power_Button);
+        avatar.worldToLocal(armGoal);
+        armGoal.sub(rightArm.current.position).normalize().lerp(armDown, 1 - reach).normalize();
+        rightArm.current.quaternion.setFromUnitVectors(armDown, armGoal);
+      } else {
+        rightArm.current.rotation.set(swing * 0.68, 0, 0);
+      }
     }
   });
 
@@ -119,8 +325,14 @@ function Avatar({ input }: { input: Input }) {
       <group ref={visual} position={[0, -CAPSULE_CENTER, 0]}>
         <mesh position={[0, 1.19, 0]}><boxGeometry args={[0.42, 0.53, 0.25]} /><meshStandardMaterial color="#697d7d" /></mesh>
         <mesh position={[0, 1.59, 0]}><sphereGeometry args={[0.155, 16, 10]} /><meshStandardMaterial color="#b3a295" /></mesh>
-        <group ref={leftLeg} position={[-0.11, 0.95, 0]}><Limb size={[0.17, 0.86, 0.17]} color="#353944" /></group>
-        <group ref={rightLeg} position={[0.11, 0.95, 0]}><Limb size={[0.17, 0.86, 0.17]} color="#353944" /></group>
+        <group ref={leftLeg} position={[-0.11, 0.95, 0]}>
+          <Limb size={[0.17, 0.43, 0.17]} color="#353944" />
+          <group ref={leftShin} position={[0, -0.43, 0]}><Limb size={[0.15, 0.43, 0.15]} color="#353944" /></group>
+        </group>
+        <group ref={rightLeg} position={[0.11, 0.95, 0]}>
+          <Limb size={[0.17, 0.43, 0.17]} color="#353944" />
+          <group ref={rightShin} position={[0, -0.43, 0]}><Limb size={[0.15, 0.43, 0.15]} color="#353944" /></group>
+        </group>
         <group ref={leftArm} position={[-0.28, 1.43, 0]}><Limb size={[0.13, 0.56, 0.16]} color="#697d7d" /></group>
         <group ref={rightArm} position={[0.28, 1.43, 0]}><Limb size={[0.13, 0.56, 0.16]} color="#697d7d" /></group>
       </group>
@@ -147,20 +359,22 @@ function CanvasStatus({ onReady, onFailure }: { onReady: () => void; onFailure: 
   return null;
 }
 
-export default function StudioCanvas({ input, onReady, onFailure }: {
+export default function StudioCanvas({ input, interaction, paused, onReady, onFailure }: {
   input: Input;
+  interaction: Interaction;
+  paused: boolean;
   onReady: () => void;
   onFailure: () => void;
 }) {
   return (
-    <Canvas dpr={[1, 1.5]} camera={{ near: 0.025, far: 30, fov: 53, position: [0, 2.5, 4.7] }}>
+    <Canvas frameloop={paused ? 'never' : 'always'} dpr={[1, 1.5]} camera={{ near: 0.025, far: 30, fov: 53, position: [0, 2.5, 4.7] }}>
       <color attach="background" args={['#161719']} />
       <hemisphereLight args={['#dfe7ef', '#827366', 2]} />
       <directionalLight position={[1.9, 3.4, 1.8]} color="#ffe0b8" intensity={2} />
       <Suspense fallback={null}>
         <Physics timeStep={STEP} colliders={false}>
-          <Room />
-          <Avatar input={input} />
+          <Room interaction={interaction} />
+          <Avatar input={input} interaction={interaction} />
           <CanvasStatus onReady={onReady} onFailure={onFailure} />
         </Physics>
       </Suspense>

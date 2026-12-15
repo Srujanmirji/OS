@@ -58,12 +58,18 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - Phase 2 gate passed. See `docs/decisions/0003-greybox-movement.md` for the controller and camera decisions.
 
 ## 03 Interaction
-- [ ] P3-01 Implement state machine and cancellation
-- [ ] P3-02 Add PC selection and highlights
-- [ ] P3-03 Add align and sit clip
-- [ ] P3-04 Add boot and monitor handoff
-- [ ] P3-05 Implement exit/stand
-- [ ] P3-06 Test twenty cycles and interrupts
+- [x] P3-01 Implement state machine and cancellation
+- [x] P3-02 Add PC selection and highlights
+- [x] P3-03 Add align and sit clip
+- [x] P3-04 Add boot and monitor handoff
+- [x] P3-05 Implement exit/stand
+- [x] P3-06 Test twenty cycles and interrupts
+
+### Phase 3 verification — 2026-12-15
+- PASS: TypeScript, ESLint, production build, kit validation, and all 18 Playwright tests in Chrome. Browser coverage included a 3D monitor click, the E shortcut, far-range guidance, animated sit/boot/handoff/stand, resize during handoff, and simulated WebGL context loss.
+- PASS: 20 reduced-motion browser cycles completed with guest and exploration focus restored. Escape cancelled alignment, sitting, boot, and handoff in the live scene. State tests covered stale callbacks, duplicate requests, range hysteresis, and blocked line of sight.
+- PASS: Visual inspection and the polish detector at 375 px and 1280 px. Axe reported zero findings for the guest desktop at both widths. Recorded the animated loop to a local WebM. The lazy studio chunk was 1.097 MB gzip and still produces Vite's minified chunk-size notice.
+- Phase 3 gate passed in the local browser. The guest panel uses real links and a working exit; the dock, windows, app registry, and finished character art are later work.
 
 ## 04 Desktop
 - [ ] P4-01 Create app registry and dock

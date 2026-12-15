@@ -1,6 +1,10 @@
-import { Component, lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent, ReactNode } from 'react';
 import type { Input } from '../character/movement';
+import { transition } from '../interactions/sequence';
+import type { Advance, Phase, Sequence } from '../interactions/sequence';
+import type { Interaction } from '../world/StudioCanvas';
+import { GuestDesktop } from './GuestDesktop';
 
 const StudioCanvas = lazy(() => import('../world/StudioCanvas'));
 const moveKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight']);
@@ -12,7 +16,13 @@ class StudioBoundary extends Component<{ onFailure: () => void; children: ReactN
   render() { return this.state.failed ? null : this.props.children; }
 }
 
-type Stage = 'waiting' | 'loading' | 'ready' | 'fallback';
+const phaseMessages: Partial<Record<Phase, string>> = {
+  align: 'Moving to the chair…',
+  sit: 'Taking a seat…',
+  boot: 'Starting SRUJAN OS…',
+  handoff: 'Opening the guest desktop…',
+  exit: 'Returning to the studio…',
+};
 
 export function StudioEntry() {
   const section = useRef<HTMLElement>(null);
@@ -21,7 +31,13 @@ export function StudioEntry() {
   const drag = useRef<{ id: number; x: number; owner: HTMLElement } | null>(null);
   const joystick = useRef<{ id: number; owner: HTMLElement } | null>(null);
   const input = useRef<Input>({ active: false, keys: new Set(), stickX: 0, stickY: 0, yaw: 0 });
-  const [stage, setStage] = useState<Stage>('waiting');
+  const sequence = useRef<Sequence>({ phase: 'waiting', token: 0 });
+  const [stage, setStage] = useState<Phase>('waiting');
+  const pcEligible = useRef(false);
+  const [eligible, setEligible] = useState(false);
+  const [hint, setHint] = useState('');
+  const restoreControls = useRef(false);
+  const reducedMotion = useRef(false);
   const [active, setActive] = useState(false);
 
   const release = useCallback(() => {
@@ -40,49 +56,104 @@ export function StudioEntry() {
     setActive(false);
   }, []);
 
-  const fail = useCallback(() => {
-    if (input.current.active) section.current?.focus();
-    release();
-    setStage('fallback');
+  const advance = useCallback<Advance>((event) => {
+    const current = sequence.current;
+    const next = transition(current, event);
+    if (next === current) return;
+    sequence.current = next;
+    if (event.type === 'start') {
+      restoreControls.current = true;
+      setHint('');
+      release();
+      viewport.current?.focus({ preventScroll: true });
+    }
+    setStage(next.phase);
   }, [release]);
 
-  const ready = useCallback(() => {
-    setStage((current) => current === 'loading' ? 'ready' : current);
+  const interaction = useMemo<Interaction>(() => ({
+    read: () => sequence.current,
+    advance,
+    eligibility: (value) => {
+      pcEligible.current = value;
+      setEligible(value);
+      if (value) setHint('');
+    },
+    isEligible: () => pcEligible.current,
+    hint: setHint,
+    request: null,
+    reducedMotion: () => reducedMotion.current,
+  }), [advance]);
+
+  const fail = useCallback(() => {
+    if (section.current?.contains(document.activeElement)) section.current.focus({ preventScroll: true });
+    restoreControls.current = false;
+    release();
+    advance({ type: 'fail' });
+  }, [advance, release]);
+
+  const ready = useCallback(() => advance({ type: 'ready' }), [advance]);
+
+  const interrupt = useCallback(() => {
+    release();
+    restoreControls.current = false;
+    if (sequence.current.phase === 'exit') return;
+    advance({ type: 'cancel' });
+  }, [advance, release]);
+
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const sync = () => { reducedMotion.current = media.matches; };
+    sync();
+    media.addEventListener('change', sync);
+    return () => media.removeEventListener('change', sync);
   }, []);
+
+  useEffect(() => {
+    if (stage === 'exit') viewport.current?.focus({ preventScroll: true });
+    if (stage === 'explore' && restoreControls.current) {
+      restoreControls.current = false;
+      input.current.active = true;
+      const restoreFocus = requestAnimationFrame(() => {
+        setActive(input.current.active);
+        if (input.current.active) viewport.current?.focus({ preventScroll: true });
+      });
+      return () => cancelAnimationFrame(restoreFocus);
+    }
+  }, [stage]);
 
   useEffect(() => {
     const element = section.current;
     if (!element) return;
     if (window.location.hash === '#studio') element.scrollIntoView();
     if (typeof window.IntersectionObserver !== 'function') {
-      const start = window.setTimeout(() => setStage('loading'), 0);
+      const start = window.setTimeout(() => advance({ type: 'load' }), 0);
       return () => window.clearTimeout(start);
     }
 
     const observer = new IntersectionObserver(([entry]) => {
       if (entry?.isIntersecting) {
-        setStage((current) => current === 'waiting' ? 'loading' : current);
-      } else if (input.current.active) {
-        release();
+        advance({ type: 'load' });
+      } else {
+        interrupt();
       }
     }, { threshold: 0.25 });
     observer.observe(element);
     return () => observer.disconnect();
-  }, [release]);
+  }, [advance, interrupt]);
 
   useEffect(() => {
-    const onHidden = () => { if (document.hidden) release(); };
-    window.addEventListener('blur', release);
+    const onHidden = () => { if (document.hidden) interrupt(); };
+    window.addEventListener('blur', interrupt);
     document.addEventListener('visibilitychange', onHidden);
     return () => {
-      window.removeEventListener('blur', release);
+      window.removeEventListener('blur', interrupt);
       document.removeEventListener('visibilitychange', onHidden);
     };
-  }, [release]);
+  }, [interrupt]);
 
   useEffect(() => {
-    if (stage !== 'loading') return;
-    const timeout = window.setTimeout(fail, 12000);
+    if (stage === 'waiting' || stage === 'explore' || stage === 'fallback' || stage === 'desktop') return;
+    const timeout = window.setTimeout(fail, stage === 'loading' ? 12000 : 6000);
     return () => window.clearTimeout(timeout);
   }, [stage, fail]);
 
@@ -94,9 +165,9 @@ export function StudioEntry() {
 
   function handleKey(event: KeyboardEvent<HTMLDivElement>) {
     if (!input.current.active) return;
-    if (event.key === 'Escape') {
-      release();
-      activate.current?.focus({ preventScroll: true });
+    if (event.code === 'KeyE' && !event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey) {
+      event.preventDefault();
+      interaction.request?.();
       return;
     }
     if (!moveKeys.has(event.code) || event.altKey || event.metaKey || event.ctrlKey) return;
@@ -107,12 +178,15 @@ export function StudioEntry() {
   function startDrag(event: PointerEvent<HTMLDivElement>) {
     if (!input.current.active || event.button !== 0 || drag.current) return;
     event.preventDefault();
-    event.currentTarget.setPointerCapture(event.pointerId);
     drag.current = { id: event.pointerId, x: event.clientX, owner: event.currentTarget };
   }
 
   function turnCamera(event: PointerEvent<HTMLDivElement>) {
     if (!drag.current || drag.current.id !== event.pointerId) return;
+    if (!event.currentTarget.hasPointerCapture(event.pointerId)) {
+      if (Math.abs(event.clientX - drag.current.x) < 5) return;
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }
     input.current.yaw -= (event.clientX - drag.current.x) * 0.009;
     drag.current.x = event.clientX;
   }
@@ -134,8 +208,21 @@ export function StudioEntry() {
     input.current.stickX = input.current.stickY = 0;
   }
 
+  const hasWorld = stage !== 'waiting' && stage !== 'fallback';
+  const inDesktop = stage === 'desktop';
+
   return (
-    <section ref={section} id="studio" className="studio" aria-labelledby="studio-title" tabIndex={-1}>
+    <section
+      ref={section} id="studio" className="studio" aria-labelledby="studio-title" tabIndex={-1}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape') return;
+        if (inDesktop) advance({ type: 'exit' });
+        else if (stage === 'explore' && input.current.active) {
+          release();
+          activate.current?.focus({ preventScroll: true });
+        } else advance({ type: 'cancel' });
+      }}
+    >
       <header className="studio-header">
         <h2 id="studio-title">Studio</h2>
         <a className="header-link" href="#quick-access">Quick Access</a>
@@ -144,11 +231,13 @@ export function StudioEntry() {
         {stage === 'waiting' && <p>Scroll here to load the greybox studio.</p>}
         {stage === 'loading' && <p role="status">Loading the studio…</p>}
         {stage === 'fallback' && <p role="status">The 3D studio is unavailable. <a href="#quick-access">Browse the portfolio</a>.</p>}
-        {(stage === 'loading' || stage === 'ready') && (
+        {phaseMessages[stage] && <p className="studio-phase" role="status">{phaseMessages[stage]}</p>}
+        {hasWorld && (
           <div
             ref={viewport}
             tabIndex={-1}
             role="group"
+            aria-hidden={inDesktop || undefined}
             aria-label="Studio movement area"
             aria-describedby="studio-controls"
             className={active ? 'studio-view is-active' : 'studio-view'}
@@ -163,12 +252,13 @@ export function StudioEntry() {
           >
             <StudioBoundary onFailure={fail}>
               <Suspense fallback={null}>
-                <StudioCanvas input={input.current} onReady={ready} onFailure={fail} />
+                <StudioCanvas input={input.current} interaction={interaction} paused={inDesktop} onReady={ready} onFailure={fail} />
               </Suspense>
             </StudioBoundary>
           </div>
         )}
-        {active && (
+        {inDesktop && <GuestDesktop exit={() => advance({ type: 'exit' })} />}
+        {active && stage === 'explore' && (
           <button
             type="button"
             className="studio-stick"
@@ -194,12 +284,13 @@ export function StudioEntry() {
         <p id="studio-controls">
           {active ? (
             <>
-              <span className="studio-keyboard-hint">WASD or arrows to move. Drag to look. Esc to release.</span>
+              <span className="studio-keyboard-hint">WASD or arrows to move. Drag to look. E to use the computer. Esc to release.</span>
               <span className="studio-touch-hint">Drag the movement pad to walk. Drag the view to look.</span>
             </>
           ) : 'Greybox preview with a placeholder character.'}
         </p>
-        {stage === 'ready' && (
+        {stage === 'explore' && (
+          <div className="studio-actions">
           <button
             ref={activate}
             className="studio-button"
@@ -216,8 +307,19 @@ export function StudioEntry() {
           >
             {active ? 'Release movement' : 'Enable movement'}
           </button>
+          <button
+            type="button"
+            className="studio-button"
+            data-available={eligible || undefined}
+            onPointerDown={(event) => { if (active) event.preventDefault(); }}
+            onClick={() => interaction.request?.()}
+          >
+            Use computer
+          </button>
+          </div>
         )}
       </div>
+      {stage === 'explore' && <p className="studio-feedback" role="status">{hint || (eligible ? 'Computer in reach.' : '')}</p>}
     </section>
   );
 }

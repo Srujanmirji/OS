@@ -143,8 +143,12 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - [ ] P8-03 Deploy preview and check headers/routes
 - [ ] P8-04 Resolve P0/P1 findings
 - [ ] P8-05 Owner approval and production release
-- [ ] P8-06 Document rollback
+- [x] P8-06 Document rollback
 
 ### Phase 8 verification
 - PASS: Clean npm install with strict peer resolution, npm audit (zero advisories), TypeScript, lint, production build, kit validation (16 skills and 19 required docs), both project 3D validators, and 33 Playwright tests in desktop Chrome. The production CSP test exercised Rapier WebAssembly and all seven GLBs.
 - PASS: Gitleaks found zero findings in Git history and the production output.
+- PASS: After the skip-link focus fix, all 33 Chrome tests passed again. Chrome and Playwright WebKit passed accessibility and overflow checks on six direct routes at five widths. Native desktop Safari passed the complete studio-to-OS handoff, Resume app, keyboard exit, and direct resume navigation.
+- PASS: Khronos glTF validation reported zero errors and zero warnings across all seven exports. Vercel CLI built Preview output locally and emitted the expected route and header rules, all seven GLBs, and the exact application revision.
+- PASS: Ten more animated interruptions preserved movement focus. A five-minute Chrome movement run ended with one canvas, stable JavaScript listener and DOM node counts, and zero page errors.
+- BLOCKED: Vercel requires the first deployment for the new project to target Production. No deployment exists. Hosted checks, production approval, Firefox, physical-device and screen-reader QA remain open. See docs/reviews/phase-8-release.md for evidence and rollback.

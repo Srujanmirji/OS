@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "units": "m",
+  "upAxis": "Y",
+  "producer": "Blender 5.2.5 LTS",
+  "sourcePath": "art/source/blender/studio.blend",
+  "provenance": "Original SRUJAN OS room, character design, rig, and animation. No likeness references or third-party models.",
+  "assets": [
+    {
+      "id": "studio-room",
+      "glbPath": "art/exports/studio/room.glb",
+      "previewPath": "art/previews/review/furnished-studio.png",
+      "anchors": ["Spawn_Player", "PC_Interact", "Seat_Approach", "Seat_Root", "Seat_Exit", "Monitor_Surface", "Camera_Desktop", "Power_Button"],
+      "clips": [],
+      "bytes": 214076,
+      "triangles": 5784,
+      "meshDraws": 33,
+      "textureMaxPx": 0
+    },
+    {
+      "id": "studio-avatar",
+      "glbPath": "art/exports/studio/avatar.glb",
+      "previewPath": "art/previews/review/avatar-turnaround.png",
+      "origin": "Standing soles, Y=0",
+      "standingHeight": 1.7525,
+      "anchors": [],
+      "clips": ["Idle", "Walk", "SitDown", "SeatedIdle", "PowerOn", "StandUp"],
+      "bytes": 338116,
+      "triangles": 7344,
+      "meshDraws": 9,
+      "textureMaxPx": 0
+    }
+  ]
+}

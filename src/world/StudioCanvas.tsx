@@ -14,6 +14,12 @@ import type { Input } from '../character/movement';
 import { anchors, blocks, CAPSULE_CENTER, CAPSULE_HALF_SEGMENT, CAPSULE_RADIUS, colliders, STEP } from './room';
 import type { Point } from './room';
 import { makeMonitor } from './monitor';
+import { StudioProps } from './StudioProps';
+import { StudioAsset } from './StudioAsset';
+import { BlenderRoom } from './BlenderRoom';
+import { AnimatedAvatar } from './AnimatedAvatar';
+import type { AvatarSample } from './AnimatedAvatar';
+import { avatarSeatOffset } from './avatar-fit';
 
 const colors = { floor: '#504840', wall: '#383738', wood: '#976745', equipment: '#24252a' };
 const frontCameraGroups = interactionGroups(0, [0]);
@@ -28,12 +34,11 @@ export type Interaction = {
   reducedMotion: () => boolean;
 };
 
-function Room({ interaction }: { interaction: Interaction }) {
+function Room({ interaction, onPropFailure }: { interaction: Interaction; onPropFailure: () => void }) {
   const canvas = useThree(({ gl }) => gl.domElement);
   const monitor = useMemo(makeMonitor, []);
   const paintState = useRef<'off' | 'boot' | 'guest'>('off');
   const bootTime = useRef(0);
-  const power = useRef<MeshStandardMaterial>(null);
   const caseMaterial = useRef<MeshStandardMaterial>(null);
   useEffect(() => () => monitor.texture.dispose(), [monitor]);
 
@@ -46,7 +51,6 @@ function Room({ interaction }: { interaction: Interaction }) {
       paintState.current = painting;
       monitor.paint(painting);
     }
-    if (power.current) power.current.emissiveIntensity = painting !== 'off' ? 1.6 : interaction.isEligible() ? 2.1 : 0;
     if (caseMaterial.current) caseMaterial.current.emissiveIntensity = interaction.isEligible() ? 0.32 : 0;
     if (phase !== 'explore' && canvas.style.cursor === 'pointer') canvas.style.removeProperty('cursor');
   });
@@ -61,17 +65,22 @@ function Room({ interaction }: { interaction: Interaction }) {
     },
     onPointerOut() { canvas.style.removeProperty('cursor'); },
   };
+  const renderBlock = ({ name, material, position, size }: (typeof blocks)[number]) => material && (
+    <mesh key={name} name={name} position={position} {...(name === 'PC case' ? pcEvents : {})}>
+      <boxGeometry args={size} />
+      <meshStandardMaterial
+        ref={name === 'PC case' ? caseMaterial : undefined}
+        color={colors[material]} roughness={0.88} emissive="#ad621e" emissiveIntensity={0}
+      />
+    </mesh>
+  );
+
   return (
     <>
-      {blocks.map(({ name, material, position, size }) => material && (
-        <mesh key={name} name={name} position={position} {...(name === 'PC case' ? pcEvents : {})}>
-          <boxGeometry args={size} />
-          <meshStandardMaterial
-            ref={name === 'PC case' ? caseMaterial : undefined}
-            color={colors[material]} roughness={0.88} emissive="#ad621e" emissiveIntensity={0}
-          />
-        </mesh>
-      ))}
+      <StudioAsset fallback={blocks.filter(({ reviewProp }) => !reviewProp).map(renderBlock)} onFailure={onPropFailure}>
+        <BlenderRoom />
+      </StudioAsset>
+      <StudioProps interaction={interaction} fallback={blocks.filter(({ reviewProp }) => reviewProp).map(renderBlock)} onFailure={onPropFailure} />
       <RigidBody type="fixed" colliders={false}>
         {colliders.map(({ name, position, size: [x, y, z] }) => (
           <CuboidCollider
@@ -90,7 +99,9 @@ function Room({ interaction }: { interaction: Interaction }) {
   );
 }
 
-function Avatar({ input, interaction }: { input: Input; interaction: Interaction }) {
+function Avatar({ input, interaction, onArtFailure }: {
+  input: Input; interaction: Interaction; onArtFailure: () => void;
+}) {
   const body = useRef<RapierRigidBody>(null);
   const capsule = useRef<RapierCollider>(null);
   const visual = useRef<Group>(null);
@@ -118,6 +129,7 @@ function Avatar({ input, interaction }: { input: Input; interaction: Interaction
   const facing = useRef(0);
   const [spawnX, spawnY, spawnZ] = anchors.Spawn_Player;
   const state = useRef(createMotionState());
+  const animation = useRef<AvatarSample>({ stage: 'loading', time: 0, worldDistance: 0, walking: false, reduced: false });
   const { world, rapier } = useRapier();
   const controller = useRef<ReturnType<typeof world.createCharacterController> | null>(null);
   const view = useMemo(() => ({
@@ -268,6 +280,11 @@ function Avatar({ input, interaction }: { input: Input; interaction: Interaction
     }
     const reduced = interaction.reducedMotion();
     clock.time += Math.min(frameDelta, 0.1);
+    animation.current.stage = stage;
+    animation.current.time = clock.time;
+    animation.current.worldDistance += stride.current * 1.7 * dt;
+    animation.current.walking = stride.current > 0.056;
+    animation.current.reduced = reduced;
     let seating = 0;
     cameraLook.copy(view.target);
 
@@ -302,9 +319,10 @@ function Avatar({ input, interaction }: { input: Input; interaction: Interaction
 
     const seated = seating > 0;
     const reach = stage === 'boot' && !reduced ? Math.sin(Math.min(1, clock.time / timing.boot) * Math.PI) : 0;
+    const seatHeight = avatarSeatOffset(seating, anchors.Seat_Root[1]);
     avatar.position.set(
       seated ? MathUtils.lerp(parked.current[0], anchors.Seat_Root[0], seating) - p.x + reach * 0.12 : 0,
-      -CAPSULE_CENTER + seating * (anchors.Seat_Root[1] - 0.95),
+      -CAPSULE_CENTER + seatHeight,
       seated ? MathUtils.lerp(parked.current[2], anchors.Seat_Root[2], seating) - p.z - reach * 0.13 : 0,
     );
     const angle = MathUtils.euclideanModulo(facing.current - avatar.rotation.y + Math.PI, Math.PI * 2) - Math.PI;
@@ -331,18 +349,24 @@ function Avatar({ input, interaction }: { input: Input; interaction: Interaction
     <RigidBody ref={body} type="kinematicPosition" colliders={false} position={[spawnX, spawnY + CAPSULE_CENTER + 0.02, spawnZ]}>
       <CapsuleCollider ref={capsule} args={[CAPSULE_HALF_SEGMENT, CAPSULE_RADIUS]} />
       <group ref={visual} position={[0, -CAPSULE_CENTER, 0]}>
-        <mesh position={[0, 1.19, 0]}><boxGeometry args={[0.42, 0.53, 0.25]} /><meshStandardMaterial color="#697d7d" /></mesh>
-        <mesh position={[0, 1.59, 0]}><sphereGeometry args={[0.155, 16, 10]} /><meshStandardMaterial color="#b3a295" /></mesh>
-        <group ref={leftLeg} position={[-0.11, 0.95, 0]}>
-          <Limb size={[0.17, 0.43, 0.17]} color="#353944" />
-          <group ref={leftShin} position={[0, -0.43, 0]}><Limb size={[0.15, 0.43, 0.15]} color="#353944" /></group>
-        </group>
-        <group ref={rightLeg} position={[0.11, 0.95, 0]}>
-          <Limb size={[0.17, 0.43, 0.17]} color="#353944" />
-          <group ref={rightShin} position={[0, -0.43, 0]}><Limb size={[0.15, 0.43, 0.15]} color="#353944" /></group>
-        </group>
-        <group ref={leftArm} position={[-0.28, 1.43, 0]}><Limb size={[0.13, 0.56, 0.16]} color="#697d7d" /></group>
-        <group ref={rightArm} position={[0.28, 1.43, 0]}><Limb size={[0.13, 0.56, 0.16]} color="#697d7d" /></group>
+        <StudioAsset fallback={(
+          <>
+            <mesh position={[0, 1.19, 0]}><boxGeometry args={[0.42, 0.53, 0.25]} /><meshStandardMaterial color="#697d7d" /></mesh>
+            <mesh position={[0, 1.59, 0]}><sphereGeometry args={[0.155, 16, 10]} /><meshStandardMaterial color="#b3a295" /></mesh>
+            <group ref={leftLeg} position={[-0.11, 0.95, 0]}>
+              <Limb size={[0.17, 0.43, 0.17]} color="#353944" />
+              <group ref={leftShin} position={[0, -0.43, 0]}><Limb size={[0.15, 0.43, 0.15]} color="#353944" /></group>
+            </group>
+            <group ref={rightLeg} position={[0.11, 0.95, 0]}>
+              <Limb size={[0.17, 0.43, 0.17]} color="#353944" />
+              <group ref={rightShin} position={[0, -0.43, 0]}><Limb size={[0.15, 0.43, 0.15]} color="#353944" /></group>
+            </group>
+            <group ref={leftArm} position={[-0.28, 1.43, 0]}><Limb size={[0.13, 0.56, 0.16]} color="#697d7d" /></group>
+            <group ref={rightArm} position={[0.28, 1.43, 0]}><Limb size={[0.13, 0.56, 0.16]} color="#697d7d" /></group>
+          </>
+        )} onFailure={onArtFailure}>
+          <AnimatedAvatar pose={animation.current} />
+        </StudioAsset>
       </group>
     </RigidBody>
   );
@@ -367,12 +391,13 @@ function CanvasStatus({ onReady, onFailure }: { onReady: () => void; onFailure: 
   return null;
 }
 
-export default function StudioCanvas({ input, interaction, paused, onReady, onFailure }: {
+export default function StudioCanvas({ input, interaction, paused, onReady, onFailure, onPropFailure }: {
   input: Input;
   interaction: Interaction;
   paused: boolean;
   onReady: () => void;
   onFailure: () => void;
+  onPropFailure: () => void;
 }) {
   return (
     <Canvas frameloop={paused ? 'never' : 'always'} dpr={[1, 1.5]} camera={{ near: 0.025, far: 30, fov: 53, position: [0, 2.5, 4.7] }}>
@@ -381,8 +406,8 @@ export default function StudioCanvas({ input, interaction, paused, onReady, onFa
       <directionalLight position={[1.9, 3.4, 1.8]} color="#ffe0b8" intensity={2} />
       <Suspense fallback={null}>
         <Physics timeStep={STEP} colliders={false}>
-          <Room interaction={interaction} />
-          <Avatar input={input} interaction={interaction} />
+          <Room interaction={interaction} onPropFailure={onPropFailure} />
+          <Avatar input={input} interaction={interaction} onArtFailure={onPropFailure} />
           <CanvasStatus onReady={onReady} onFailure={onFailure} />
         </Physics>
       </Suspense>

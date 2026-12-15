@@ -36,6 +36,8 @@ export function StudioEntry() {
   const pcEligible = useRef(false);
   const [eligible, setEligible] = useState(false);
   const [hint, setHint] = useState('');
+  const [propFallback, setPropFallback] = useState(false);
+  const remindPropFallback = useCallback(() => setPropFallback(true), []);
   const restoreControls = useRef(false);
   const reducedMotion = useRef(false);
   const [active, setActive] = useState(false);
@@ -252,7 +254,7 @@ export function StudioEntry() {
           >
             <StudioBoundary onFailure={fail}>
               <Suspense fallback={null}>
-                <StudioCanvas input={input.current} interaction={interaction} paused={inDesktop} onReady={ready} onFailure={fail} />
+                <StudioCanvas input={input.current} interaction={interaction} paused={inDesktop} onReady={ready} onFailure={fail} onPropFailure={remindPropFallback} />
               </Suspense>
             </StudioBoundary>
           </div>
@@ -287,7 +289,7 @@ export function StudioEntry() {
               <span className="studio-keyboard-hint">WASD or arrows to move. Drag to look. E to use the computer. Esc to release.</span>
               <span className="studio-touch-hint">Drag the movement pad to walk. Drag the view to look.</span>
             </>
-          ) : 'Greybox preview with a placeholder character.'}
+          ) : propFallback ? 'Some studio art could not load. Using greybox pieces.' : 'Explore the studio or use the computer.'}
         </p>
         {stage === 'explore' && (
           <div className="studio-actions">

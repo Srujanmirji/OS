@@ -1,0 +1,5 @@
+units("m")
+Mouse_Shell = box(0.064,0.113,0.035,at=(0,0,0.0175)) | bevel(all,0.014,segs=4) | mat("Soft graphite",color=(0.25,0.25,0.27),roughness=0.57)
+Left_Click = box(0.027,0.043,0.006,at=(-0.016,-0.025,0.0345)) | bevel(all,0.002,segs=2) | mat("Click surface",color=(0.31,0.31,0.33),roughness=0.59)
+Right_Click = Left_Click | move(0.032,0,0)
+Scroll_Wheel = box(0.010,0.014,0.011,at=(0,-0.020,0.0345)) | bevel(all,0.002,segs=2) | mat("Rubber wheel",color=(0.15,0.15,0.16),roughness=0.78)

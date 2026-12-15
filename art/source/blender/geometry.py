@@ -1,0 +1,70 @@
+"""Small helpers for original low-poly studio geometry."""
+import bpy
+
+
+def collection(name):
+    result = bpy.data.collections.new(name)
+    bpy.context.scene.collection.children.link(result)
+    return result
+
+
+def move_to(obj, target):
+    for owner in list(obj.users_collection):
+        owner.objects.unlink(obj)
+    target.objects.link(obj)
+
+
+def material(name, color, roughness=0.65, metallic=0.0, emission=0.0):
+    result = bpy.data.materials.new(name)
+    result.diffuse_color = (*color, 1.0)
+    result.use_nodes = True
+    shader = result.node_tree.nodes.get("Principled BSDF")
+    shader.inputs["Base Color"].default_value = (*color, 1.0)
+    shader.inputs["Roughness"].default_value = roughness
+    shader.inputs["Metallic"].default_value = metallic
+    shader.inputs["Emission Color"].default_value = (*color, 1.0)
+    shader.inputs["Emission Strength"].default_value = emission
+    return result
+
+
+def finish(obj, name, surface, target):
+    obj.name = name
+    obj.data.materials.append(surface)
+    move_to(obj, target)
+    return obj
+
+
+def box(name, location, size, surface, target, bevel=0.0):
+    bpy.ops.mesh.primitive_cube_add(size=1.0, location=location)
+    obj = bpy.context.object
+    obj.dimensions = size
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    if bevel:
+        mod = obj.modifiers.new("Rounded edges", "BEVEL")
+        mod.width = bevel
+        mod.segments = 2
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+        mod = obj.modifiers.new("Weighted normals", "WEIGHTED_NORMAL")
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+    return finish(obj, name, surface, target)
+
+
+def ellipsoid(name, location, size, surface, target, smooth=True):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10, radius=1.0, location=location)
+    obj = bpy.context.object
+    obj.scale = tuple(axis / 2 for axis in size)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    if smooth:
+        for polygon in obj.data.polygons:
+            polygon.use_smooth = True
+    return finish(obj, name, surface, target)
+
+
+def world_point(value):
+    x, y, z = value
+    return (x, -z, y)
+
+
+def world_box(name, position, size, surface, target, bevel=0.0):
+    width, height, depth = size
+    return box(name, world_point(position), (width, depth, height), surface, target, bevel)

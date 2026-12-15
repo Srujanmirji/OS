@@ -1,0 +1,20 @@
+# Phase 5 prop review
+
+The desk, monitor, PC, keyboard, and mouse are original prop candidates. They use the studio's walnut and charcoal direction. The playable studio now loads these props on entry and keeps its existing collision shapes and monitor plane. If a prop cannot load, the studio shows a notice and falls back to the greybox props. The Blender room and avatar are documented below.
+
+Open /art/review/ on the Vite dev server to render the five GLBs together in Three.js. The saved render, Sculta four-view sheets, and screenshots from the playable studio at 375 px and 1280 px are in art/previews/review. The asset manifest records scene units, dimensions, origin conventions, triangle counts, file sizes, and interactive node names.
+
+To rebuild, set SCULTA_CLI to the reviewed Node CLI path and run bash scripts/export-review-props.sh. This batch was authored with Sculta 0.4.8-dev from the local checkout at bdf85539a2b458ba50e2acd92ec8a15d3bbc048b. The renderer exports Y-up GLB directly from Sculta's Z-up source. No manual axis rotation is needed. Run node scripts/check-review-props.mjs to validate the exports against the manifest and the existing interaction anchors. For visual or placement changes, also verify the playable entry and cinematic handoff in Chrome.
+
+The keyboard's 60 keycaps share one GPU-instanced mesh. Khronos glTF Validator 2.0.0-dev.3.10 reported zero errors and zero warnings, with informational diagnostics for its unsupported instancing extension. The current Three.js loader rendered that extension and the expected keycaps in Chrome. The Sculta engine is a build tool and is absent from the production bundle.
+
+The final room and avatar are ready for in-engine art signoff.
+
+## Blender room and original avatar
+
+The editable source is art/source/blender/studio.blend. The shell, chair, walnut wall slats, bookcase, and original stylized avatar now load in the playable studio. The source contains a named review camera, lights, eight gameplay reference anchors, and the placed Sculta props. Web exports keep the props separate to preserve the original screen and interaction ownership.
+
+- Rebuild with bash scripts/export-blender-studio.sh using Blender 5.2.5 LTS. Set BLENDER_BIN to use a different reviewed executable path.
+- Verify names, skin weights, animation clips, seat clearance and button reach with node scripts/check-blender-studio.mjs.
+- Open /art/review/avatar.html on the Vite dev server for the front, profile, back, and seated turnaround.
+- Review the actual studio screenshots in art/previews/review and record final art signoff before Phase 6.

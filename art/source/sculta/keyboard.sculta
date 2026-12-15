@@ -1,0 +1,5 @@
+units("m")
+Keyboard_Tray = box(0.36,0.12,0.016,at=(0,0,0.008)) | bevel(all,0.004,segs=2) | mat("Graphite aluminum",color=(0.22,0.22,0.24),metallic=0.53,roughness=0.48)
+_key = box(0.018,0.015,0.009) | bevel(all,0.002,segs=2) | mat("Keycaps",color=(0.34,0.34,0.36),roughness=0.69)
+inst(_key, at=[((k%15-7)*0.022,0.036-floor(k/15)*0.019,0.019) for k in range(60)], name="Keycap")
+Spacebar = box(0.125,0.013,0.009,at=(0,-0.044,0.019)) | bevel(all,0.002,segs=2) | mat("Keycaps",color=(0.34,0.34,0.36),roughness=0.69)

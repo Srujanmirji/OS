@@ -1,0 +1,141 @@
+{
+  "schemaVersion": 1,
+  "units": "m",
+  "upAxis": "Y",
+  "assets": [
+    {
+      "id": "desk",
+      "status": "in-studio-preview",
+      "sourcePath": "art/source/sculta/desk.sculta",
+      "glbPath": "art/exports/review/desk.glb",
+      "previewPath": "art/previews/review/desk.png",
+      "provenance": "Original geometry and materials authored for SRUJAN OS",
+      "thirdPartyAssets": [],
+      "origin": "base at y=0",
+      "placement": [
+        0,
+        0,
+        -1.6
+      ],
+      "dimensions": [
+        1.6,
+        0.76,
+        0.75
+      ],
+      "triangles": 368,
+      "meshDraws": 4,
+      "bytes": 12240,
+      "textureMaxPx": 0,
+      "anchors": [],
+      "clips": []
+    },
+    {
+      "id": "monitor",
+      "status": "in-studio-preview",
+      "sourcePath": "art/source/sculta/monitor.sculta",
+      "glbPath": "art/exports/review/monitor.glb",
+      "previewPath": "art/previews/review/monitor.png",
+      "provenance": "Original geometry and materials authored for SRUJAN OS",
+      "thirdPartyAssets": [],
+      "origin": "base at y=0",
+      "placement": [
+        0,
+        0.76,
+        -1.56
+      ],
+      "dimensions": [
+        0.74,
+        0.57,
+        0.19
+      ],
+      "triangles": 288,
+      "meshDraws": 4,
+      "bytes": 14896,
+      "textureMaxPx": 0,
+      "anchors": [
+        "Monitor_Surface"
+      ],
+      "clips": []
+    },
+    {
+      "id": "pc",
+      "status": "in-studio-preview",
+      "sourcePath": "art/source/sculta/pc.sculta",
+      "glbPath": "art/exports/review/pc.glb",
+      "previewPath": "art/previews/review/pc.png",
+      "provenance": "Original geometry and materials authored for SRUJAN OS",
+      "thirdPartyAssets": [],
+      "origin": "base at y=0",
+      "placement": [
+        0.61,
+        0.76,
+        -1.48
+      ],
+      "dimensions": [
+        0.29,
+        0.46,
+        0.47
+      ],
+      "triangles": 736,
+      "meshDraws": 8,
+      "bytes": 18672,
+      "textureMaxPx": 0,
+      "anchors": [
+        "Power_Button"
+      ],
+      "clips": []
+    },
+    {
+      "id": "keyboard",
+      "status": "in-studio-preview",
+      "sourcePath": "art/source/sculta/keyboard.sculta",
+      "glbPath": "art/exports/review/keyboard.glb",
+      "previewPath": "art/previews/review/keyboard.png",
+      "provenance": "Original geometry and materials authored for SRUJAN OS",
+      "thirdPartyAssets": [],
+      "origin": "base at y=0",
+      "placement": [
+        -0.13,
+        0.76,
+        -1.37
+      ],
+      "dimensions": [
+        0.36,
+        0.0235,
+        0.12
+      ],
+      "triangles": 5704,
+      "meshDraws": 3,
+      "bytes": 17160,
+      "textureMaxPx": 0,
+      "anchors": [],
+      "clips": []
+    },
+    {
+      "id": "mouse",
+      "status": "in-studio-preview",
+      "sourcePath": "art/source/sculta/mouse.sculta",
+      "glbPath": "art/exports/review/mouse.glb",
+      "previewPath": "art/previews/review/mouse.png",
+      "provenance": "Original geometry and materials authored for SRUJAN OS",
+      "thirdPartyAssets": [],
+      "origin": "base at y=0",
+      "placement": [
+        0.26,
+        0.76,
+        -1.36
+      ],
+      "dimensions": [
+        0.064,
+        0.04,
+        0.113
+      ],
+      "triangles": 512,
+      "meshDraws": 4,
+      "bytes": 15116,
+      "textureMaxPx": 0,
+      "anchors": [],
+      "clips": []
+    }
+  ]
+}

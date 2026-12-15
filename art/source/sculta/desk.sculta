@@ -1,0 +1,5 @@
+units("m")
+Walnut_Top = box(1.60,0.75,0.065,at=(0,0,0.7275)) | bevel(all,0.008,segs=2) | mat("Warm walnut",color=(0.43,0.28,0.18),roughness=0.48)
+Left_Stanchion = box(0.06,0.61,0.695,at=(-0.68,0,0.3475)) | bevel(all,0.004,segs=2) | mat("Powder coat",color=(0.17,0.17,0.18),metallic=0.4,roughness=0.63)
+Right_Stanchion = Left_Stanchion | move(1.36,0,0)
+Cable_Tray = box(1.28,0.14,0.07,at=(0,0.26,0.66)) | bevel(all,0.006,segs=2) | mat("Powder coat",color=(0.17,0.17,0.18),metallic=0.4,roughness=0.63)

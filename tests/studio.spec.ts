@@ -74,3 +74,27 @@ test.describe('touch controls', () => {
     await expect(pad).toHaveCount(0);
   });
 });
+
+test('studio art is lazy and a failed prop export preserves greybox movement', async ({ page }) => {
+  const glbs = new Set<string>();
+  page.on('response', (response) => {
+    const url = new URL(response.url());
+    if (response.ok() && url.pathname.endsWith('.glb')) glbs.add(url.pathname);
+  });
+
+  await page.goto('/resume');
+  await expect(page.getByRole('heading', { name: 'Resume', level: 1 })).toBeVisible();
+  expect(glbs.size).toBe(0);
+  await page.goto('/#studio');
+  await expect.poll(() => glbs.size).toBe(7);
+  const studio = page.getByRole('region', { name: 'Studio', exact: true });
+  await expect(studio.getByRole('button', { name: 'Enable movement' })).toBeVisible();
+
+  await page.route('**/assets/pc-*.glb', (route) => route.abort());
+  await page.reload();
+  await expect(studio.getByText('Some studio art could not load. Using greybox pieces.')).toBeVisible();
+  await studio.getByRole('button', { name: 'Enable movement' }).click();
+  await expect(studio.getByRole('group', { name: 'Studio movement area' })).toBeFocused();
+  await studio.getByRole('button', { name: 'Use computer' }).click();
+  await expect(studio.getByRole('status')).toContainText('Move closer');
+});

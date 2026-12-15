@@ -85,12 +85,33 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - Phase 4 local gate passed. Only approved content is shown. A supplied resume PDF, published projects, and verified contact information are still pending. The lazy studio bundle retains its existing Vite size notice.
 
 ## 05 Final art
-- [ ] P5-01 Approve avatar references
-- [ ] P5-02 Create Sculta hard-surface assets
-- [ ] P5-03 Refine Blender environment
-- [ ] P5-04 Rig and retarget avatar
-- [ ] P5-05 Optimize and validate GLB
+- [x] P5-01 Approve avatar direction (original stylized character, no likeness references)
+- [x] P5-02 Create Sculta hard-surface assets
+- [x] P5-03 Refine Blender environment
+- [x] P5-04 Rig and retarget avatar
+- [x] P5-05 Optimize and validate GLB
 - [ ] P5-06 Approve in-engine visuals
+
+### Phase 5 prop review
+- PASS: five Sculta-authored prop candidates exported in strict mode with watertight source parts. Editable sources, named GLBs, four-view PNGs, and the Three.js review are under art/. No third-party models or textures were used.
+- PASS: `node scripts/check-review-props.mjs` verified dimensions, base origins, triangle/draw counts, and separate monitor and power meshes within 1 cm of the existing world anchors.
+- PASS: Khronos glTF Validator reported zero errors and zero warnings. It emitted informational notices for the keyboard's instancing extension. The Chrome Three.js review rendered the instanced keycaps successfully. The five GLBs total 78,084 bytes and 7,608 triangles prior to the preview renderer's shadow passes.
+- PASS: lint, typecheck, production build, and kit validation. Browser preview evidence is in art/previews/review/studio-props-three.png.
+- The Phase 5 gate is open for prop approval, Blender availability, an approved avatar direction/reference set, authored clips, and final room integration. No photo was read or uploaded and no system tool or MCP configuration was changed.
+
+### Phase 5 runtime prop integration
+- The five GLBs load together on studio entry. Replaced the matching greybox visuals, preserving the physics and screen/PC anchors. The monitor still renders the live boot texture and the computer still accepts scene clicks and keyboard interaction. A failed export keeps the playable greybox and reports the fallback.
+- PASS: all 25 Playwright tests, including a direct-route check with no prop downloads, a deliberately failed PC GLB, the 3D PC click, and cinematic and desktop regressions. Asset validation, typecheck, lint, build, and kit checks also passed.
+- Browser evidence: playable-studio-375.png and playable-studio-1280.png under art/previews/review. The 78,084-byte prop payload is studio-only. The landing JavaScript was 76.19 kB gzip and the lazy studio JavaScript was 1,111.55 kB gzip.
+- Final art gate pending: Blender room assembly and licensed/approved avatar design and clips. The placeholders are still visible for the room shell and character.
+
+### Phase 5 Blender room and original avatar
+- Installed official Apple Silicon Blender 5.2.5 LTS at /Applications/Blender.app. The downloaded DMG matched the published SHA-256 and the Blender Foundation signature verified. No MCP or profile changes.
+- Built the editable Blender studio with its room, chair, prop placement, review camera, and original stylized avatar. Browser GLBs contain a skinned avatar with Idle, Walk, SitDown, SeatedIdle, PowerOn, and StandUp clips. No photo references or third-party animation assets.
+- PASS: Khronos validation for the room and avatar reported zero errors and zero warnings. Three.js checked all eight anchor transforms, skin and clip presence, floor clearance during sit/stand, and wrist reach within 4.5 cm of the PC button. Room plus avatar are 552,192 bytes.
+- PASS: 25 Playwright tests, production build, typecheck, lint, kit checks, and axe at 375 px and 1280 px. See art/previews/review/avatar-turnaround.png, furnished-studio.png, and avatar-at-console.png for visual review.
+- PASS: 20 consecutive full-motion Chrome cycles walked or repositioned, sat, powered on, entered the desktop, stood, and regained movement. The regular suite also covered 20 reduced-motion cycles.
+- Final owner review of the room and stylized avatar is pending (P5-06). Physical device frame rates remain a later phase.
 
 ## 06 Polish
 - [ ] P6-01 Add optional hotspots and sound

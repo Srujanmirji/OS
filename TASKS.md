@@ -140,7 +140,7 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 ## 08 Release
 - [x] P8-01 Run all automated tests
 - [ ] P8-02 Manual browser/device accessibility pass
-- [ ] P8-03 Deploy preview and check headers/routes
+- [x] P8-03 Deploy a protected staging build and check headers/routes
 - [ ] P8-04 Resolve P0/P1 findings
 - [ ] P8-05 Owner approval and production release
 - [x] P8-06 Document rollback
@@ -151,4 +151,6 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - PASS: After the skip-link focus fix, all 33 Chrome tests passed again. Chrome and Playwright WebKit passed accessibility and overflow checks on six direct routes at five widths. Native desktop Safari passed the complete studio-to-OS handoff, Resume app, keyboard exit, and direct resume navigation.
 - PASS: Khronos glTF validation reported zero errors and zero warnings across all seven exports. Vercel CLI built Preview output locally and emitted the expected route and header rules, all seven GLBs, and the exact application revision.
 - PASS: Ten more animated interruptions preserved movement focus. A five-minute Chrome movement run ended with one canvas, stable JavaScript listener and DOM node counts, and zero page errors.
-- BLOCKED: Vercel requires the first deployment for the new project to target Production. No deployment exists. Hosted checks, production approval, Firefox, physical-device and screen-reader QA remain open. See docs/reviews/phase-8-release.md for evidence and rollback.
+- PASS: The protected hosted staging build is ready at https://srujan-92npz3gn2-srujan-mirjis-projects.vercel.app. Six routes returned HTTP 200 with the expected security headers when authenticated. Build revision, PNG MIME, missing-asset 404, metadata cache policy, and immutable caching for all seven GLBs passed. Hosted Chrome completed the studio-to-OS handoff, opened Resume, and returned focus on exit. The direct resume passed at 375px.
+- PASS: Signed-out checks on the deployment returned HTTP 302. Vercel reports authentication for all deployments, automatic domain assignment disabled, and zero automation credentials. The configured production domain returned HTTP 404.
+- OPEN: Firefox, physical-device and screen-reader QA, final P0/P1 review, and owner approval for public release. See docs/reviews/phase-8-release.md for evidence and rollback.

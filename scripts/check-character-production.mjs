@@ -7,6 +7,7 @@ import { AnimationMixer, Box3, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { avatarSeatOffset, RUN_STRIDE, STRIDE_LENGTH, TURN_ANGLE } from '../src/world/avatar-fit.ts';
 import { anchors } from '../src/world/room.ts';
+import { dressSurfaces } from '../src/world/studioMaterials.ts';
 
 const root = new URL('../', import.meta.url);
 const manifest = JSON.parse(await readFile(new URL('art/studio-manifest.json', root), 'utf8')).activeAvatar;
@@ -32,6 +33,24 @@ scene.traverse((mesh) => {
   }
 });
 assert.ok(skinned);
+const hoodie = scene.getObjectsByProperty('isSkinnedMesh', true).find(
+  ({ material }) => material.name === 'Hoodie | brushed charcoal cotton.001',
+);
+assert.ok(hoodie, 'Missing production hoodie finish.');
+const originalGeometry = hoodie.geometry;
+const originalMaterial = hoodie.material;
+const restoreFinish = dressSurfaces(scene);
+try {
+  assert.ok(hoodie.material.map && hoodie.material.roughnessMap && hoodie.material.bumpMap);
+  assert.equal(hoodie.material.vertexColors, true, 'Keep the authored skin and garment colors.');
+  assert.equal(hoodie.geometry.attributes.skinWeight.count, originalGeometry.attributes.skinWeight.count);
+  assert.ok(hoodie.geometry.attributes.uv.array.every(Number.isFinite));
+} finally {
+  restoreFinish();
+}
+assert.equal(hoodie.geometry, originalGeometry);
+assert.equal(hoodie.material, originalMaterial);
+
 const mixer = new AnimationMixer(scene);
 function sample(name, progress) {
   mixer.stopAllAction();

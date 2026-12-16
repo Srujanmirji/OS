@@ -22,19 +22,19 @@ def workstation(target, metal, wood, cloth, paper, amber):
     detail("Elastic", (-.531, .789, -1.398), (.012, .003, .23), metal)
     detail("Pen", (-.612, .794, -1.401), (.011, .011, .15), metal, .005)
     detail("Pen clip", (-.612, .8, -1.451), (.004, .002, .038), paper)
-    detail("Monitor light bar", (0, 1.337, -1.53), (.466, .021, .039), metal, .008)
-    detail("Light bar diffuser", (0, 1.33, -1.509), (.435, .005, .006), paper)
+    detail("Monitor light bar", (0, 1.314, -1.53), (.466, .021, .039), metal, .008)
+    detail("Light bar diffuser", (0, 1.307, -1.509), (.435, .005, .006), paper)
     detail("Cable tray", (0, .63, -1.872), (1.28, .085, .164), metal, .012)
     for side in (-1, 1):
         x = side * .418
-        detail("Speaker", (x, .854, -1.593), (.082, .188, .126), metal, .01)
-        detail("Speaker baffle", (x, .854, -1.526), (.078, .176, .012), wood, .005)
+        detail("Speaker", (x, .854, -1.713), (.082, .188, .126), metal, .01)
+        detail("Speaker baffle", (x, .854, -1.646), (.078, .176, .012), wood, .005)
         for height, radius in ((.823, .035), (.903, .019)):
-            parts.append(turned("Driver surround", (x, height, -1.52), (x, height, -1.513),
+            parts.append(turned("Driver surround", (x, height, -1.64), (x, height, -1.633),
                                 (radius, radius * .94), cloth, target))
-            parts.append(turned("Driver", (x, height, -1.513), (x, height, -1.506),
+            parts.append(turned("Driver", (x, height, -1.633), (x, height, -1.626),
                                 (radius * .81, radius * .34), metal, target))
-            parts.append(turned("Dust cap", (x, height, -1.506), (x, height, -1.503),
+            parts.append(turned("Dust cap", (x, height, -1.626), (x, height, -1.623),
                                 (radius * .34, radius * .28), paper, target))
     join_parts(parts, "Desk accessories")
 

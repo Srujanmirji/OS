@@ -5,7 +5,7 @@ import { URL } from 'node:url';
 import { AnimationMixer, Box3, FrontSide, Triangle, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { dressSurfaces } from '../src/world/studioMaterials.ts';
-import { anchors } from '../src/world/room.ts';
+import { anchors, MONITOR_SIZE } from '../src/world/room.ts';
 import { avatarSeatOffset, STRIDE_LENGTH } from '../src/world/avatar-fit.ts';
 
 const { assets } = JSON.parse(await readFile(new URL('../art/studio-manifest.json', import.meta.url), 'utf8'));
@@ -40,14 +40,16 @@ function checkFinish(root, name) {
   assert.notEqual(target.material, material);
   assert.equal(target.geometry.attributes.uv.count, geometry.attributes.position.count);
   assert.ok(target.geometry.attributes.uv.array.every(Number.isFinite));
-  const texture = target.material.map;
-  assert.ok(texture.isDataTexture && texture.image.width <= 512);
+  const textures = [target.material.map, target.material.roughnessMap, target.material.bumpMap];
+  assert.equal(new Set(textures).size, 3);
+  for (const texture of textures) assert.ok(texture.isDataTexture && texture.image.width <= 512);
+  assert.ok(target.material.bumpScale > 0 && target.material.bumpScale < 0.001);
   const disposed = new Set();
-  for (const resource of [texture, target.geometry, target.material]) {
+  for (const resource of [...textures, target.geometry, target.material]) {
     resource.addEventListener('dispose', () => disposed.add(resource));
   }
   restore();
-  assert.equal(disposed.size, 3);
+  assert.equal(disposed.size, 5);
   assert.equal(target.geometry, geometry);
   assert.equal(target.material, material);
 }
@@ -72,7 +74,7 @@ assert.ok(Math.abs(chairBounds.min.y) < 1e-4, 'Wheels must touch the floor');
 const accessories = room.scene.getObjectByName('Desk_accessories');
 assert.ok(accessories, 'Missing desk equipment');
 const powerButton = new Vector3(...anchors.Power_Button);
-const screen = new Box3().setFromCenterAndSize(new Vector3(...anchors.Monitor_Surface), new Vector3(0.68, 0.38, 0.01));
+const screen = new Box3().setFromCenterAndSize(new Vector3(...anchors.Monitor_Surface), new Vector3(MONITOR_SIZE.width, MONITOR_SIZE.height, 0.006));
 room.scene.updateMatrixWorld(true);
 const harness = room.scene.getObjectByName('Workstation_cable_harness');
 assert.ok(harness, 'Missing workstation cable routing');
@@ -87,6 +89,12 @@ assert.ok(shelf, 'Missing recessed shelf lighting');
 const shelfBounds = new Box3().setFromObject(shelf);
 assert.ok(shelfBounds.min.x > 1.86 && shelfBounds.max.x < 2.48 && shelfBounds.max.z < -1.22,
   'Shelf lighting exceeds its cabinet footprint');
+const studies = room.scene.getObjectByName('Cabinet_material_studies');
+assert.ok(studies, 'Missing cabinet material studies');
+const studyBounds = new Box3().setFromObject(studies);
+assert.ok(studyBounds.min.x > 1.90 && studyBounds.max.x < 2.44 &&
+  studyBounds.min.y > 0.07 && studyBounds.max.y < 1.72 &&
+  studyBounds.min.z > -1.65 && studyBounds.max.z < -1.22, 'Display objects leave the cabinet interior');
 const nearTowers = room.scene.getObjectByName('Near_towers');
 const distantTowers = room.scene.getObjectByName('Distant_blue-hour_roofs');
 assert.ok(nearTowers && distantTowers, 'Missing city depth layers');

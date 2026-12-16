@@ -306,29 +306,34 @@ test('clicking the 3D computer initiates the handoff', async ({ page }) => {
   const bounds = await canvas.boundingBox();
   if (!bounds) throw new Error('The studio canvas has no bounds.');
 
-  let target: { x: number; y: number } | undefined;
-  // Movement and the follow camera decelerate after keyup. Probe inside a
-  // visible surface, so the first pixel of a moving edge cannot win the scan.
+  // Wait for the final PC model and a presented frame before ray-testing it.
+  // The camera can still be settling after the final movement input.
+  await page.waitForFunction(() => performance.getEntriesByType('resource')
+    .some(({ name }) => /\/assets\/pc-[^/]+\.glb$/.test(name)));
+  await canvas.screenshot();
+  const useComputer = studio.getByRole('button', { name: 'Use computer' });
+
   async function overComputer(x: number, y: number) {
     await page.mouse.move(x, y);
     return canvas.evaluate((element) => element.style.cursor === 'pointer');
   }
-  for (const yRatio of [0.44, 0.4, 0.48, 0.36]) {
-    for (const xRatio of [0.4, 0.44, 0.36, 0.48, 0.52]) {
-      const point = { x: bounds.x + bounds.width * xRatio, y: bounds.y + bounds.height * yRatio };
-      if (await overComputer(point.x, point.y)
-        && await overComputer(point.x - 5, point.y - 5)
-        && await overComputer(point.x + 5, point.y + 5)
-        && await overComputer(point.x, point.y)) {
-        target = point;
-        break;
+
+  // Probe the centre of the mesh rather than the edge of a moving silhouette.
+  // Repeat the scan if the visible hit area changes between hover and click.
+  await expect(async () => {
+    for (const yRatio of [0.44, 0.4, 0.48, 0.36]) {
+      for (const xRatio of [0.4, 0.44, 0.36, 0.48, 0.52]) {
+        const x = bounds.x + bounds.width * xRatio;
+        const y = bounds.y + bounds.height * yRatio;
+        if (!(await overComputer(x - 5, y)) || !(await overComputer(x + 5, y)) || !(await overComputer(x, y))) continue;
+        await page.mouse.down();
+        await page.mouse.up();
+        await expect(useComputer).toBeHidden({ timeout: 1500 });
+        return;
       }
     }
-    if (target) break;
-  }
-
-  if (!target) throw new Error('No computer surface was visible from the approach.');
-  await page.mouse.click(target.x, target.y);
+    throw new Error('No interior point on the computer was under the pointer.');
+  }).toPass({ timeout: 25000 });
   await expect(studio.getByRole('group', { name: 'Plaza movement area' })).toBeFocused();
 });
 
@@ -353,7 +358,7 @@ test('opting in to sound plays the startup cue and stays muted after reload', as
   await expect(viewport).toBeFocused();
   await page.keyboard.press('e');
   // This test runs the full cinematic with software-rendered WebGL.
-  await expect(studio.getByRole('button', { name: 'Back to studio' })).toBeVisible({ timeout: 10000 });
+  await expect(studio.getByRole('button', { name: 'Back to studio' })).toBeVisible({ timeout: 25000 });
   await expect(page.locator('html')).toHaveAttribute('data-oscillators', '2');
   await page.reload();
   await settings.press('Enter', { timeout: 15000 });

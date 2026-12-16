@@ -320,3 +320,9 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 
 - PASS — The pushed build completed five minutes of touch-controlled movement in hardware-accelerated Chrome at a 390 × 844 mobile viewport. Minute p95 ranged from 9.0 to 9.3 ms, with a 158.2 ms longest frame. Post-GC heap fell, listeners stayed at 204, and Quick Access left zero offscreen draws. [Endurance evidence](docs/reviews/visual-overhaul/mobile/README.md).
 - OPEN — The paired iPhone was unreachable. Physical touch orbit, handoff, and sustained performance remain open under P9-05.
+
+### Srujan Universe U1 landing and studio entry
+
+- Implemented the portrait slot with initials, existing bio, scroll cue, and Skip to info. Enter Srujan Universe explicitly focuses movement. Graphics and sound are under Settings. The former studio notes and marker are removed.
+- PASS — Keyboard and visual review at 375 and 1280 px. Direct Resume also passed at 320 px. Six axe scans reported zero violations. Hardware-accelerated Chrome passed all 37 checks across the suite and the release-header rerun. TypeScript, lint, build, Impeccable scan and kit validation passed. [Captures and results](docs/reviews/srujan-universe/u1-checks.md).
+- OPEN — The initial software-WebGL suite finished with 28 passes and 9 timeouts. The portrait needs an approved owner photo. Physical iPhone touch and performance checks remain open. U2 remains pending.

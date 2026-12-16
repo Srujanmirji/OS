@@ -81,6 +81,11 @@ export function parsePortfolio(value: unknown) {
     throw new Error('Invalid public email address.');
   }
 
+  const photo = optionalText(data.photo, 'photo');
+  if (photo && !/^\/profile\/[a-z0-9][a-z0-9-]*\.(avif|webp|jpg|jpeg|png)$/.test(photo)) {
+    throw new Error('The profile photo must be a local image under /profile/.');
+  }
+
   const resumePdf = optionalText(data.resumePdf, 'resumePdf');
   if (resumePdf && !/^\/resume\/[a-z0-9][a-z0-9._-]*\.pdf$/i.test(resumePdf)) {
     throw new Error('The resume PDF must be a local file under /resume/.');
@@ -116,6 +121,7 @@ export function parsePortfolio(value: unknown) {
     role: optionalText(data.role, 'Role'),
     bio: optionalText(data.bio, 'Bio'),
     email,
+    photo,
     resumePdf,
     projects,
     links: parseLinks(data.links, 'Profile links'),

@@ -4,10 +4,10 @@ test.use({ launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-s
 
 test('scroll loads the studio, explicit focus enables movement, and Escape returns control', async ({ page }) => {
   await page.goto('/');
-  const studio = page.getByRole('region', { name: 'Studio', exact: true });
+  const studio = page.getByRole('region', { name: 'Srujan Universe', exact: true });
   await expect(studio.locator('canvas')).toHaveCount(0);
-  await page.getByRole('link', { name: 'Explore the studio' }).click();
-  const button = studio.getByRole('button', { name: 'Enable movement' });
+  await page.getByRole('link', { name: 'Scroll to know more about me' }).click();
+  const button = studio.getByRole('button', { name: 'Enter Srujan Universe' });
   await expect(button).toBeVisible({ timeout: 15000 });
   const movement = studio.getByRole('group', { name: 'Studio movement area' });
   await button.focus();
@@ -22,7 +22,7 @@ test('scroll loads the studio, explicit focus enables movement, and Escape retur
   }
   await page.keyboard.press('Escape');
   await expect(button).toBeFocused();
-  await studio.getByRole('link', { name: 'Quick Access' }).click();
+  await studio.getByRole('link', { name: 'Skip to info' }).click();
   await expect(page.getByRole('navigation', { name: 'Quick Access' })).toBeFocused();
 });
 
@@ -34,9 +34,9 @@ test('WebGL failure leaves the portfolio reachable from the studio', async ({ pa
     } as typeof original;
   });
   await page.goto('/#studio');
-  const studio = page.getByRole('region', { name: 'Studio', exact: true });
+  const studio = page.getByRole('region', { name: 'Srujan Universe', exact: true });
   await expect(studio.getByRole('status')).toContainText('The 3D studio is unavailable', { timeout: 15000 });
-  await studio.getByRole('link', { name: 'Browse the portfolio' }).click();
+  await studio.getByRole('status').getByRole('link', { name: 'Skip to info' }).click();
   await expect(page.getByRole('navigation', { name: 'Quick Access' })).toBeFocused();
 });
 
@@ -45,9 +45,9 @@ test.describe('touch controls', () => {
 
   test('the movement pad drives the studio and the release button restores page controls', async ({ page, context }) => {
     await page.goto('/');
-    await page.getByRole('link', { name: 'Explore the studio' }).tap();
-    const studio = page.getByRole('region', { name: 'Studio', exact: true });
-    const enable = studio.getByRole('button', { name: 'Enable movement' });
+    await page.getByRole('link', { name: 'Scroll to know more about me' }).tap();
+    const studio = page.getByRole('region', { name: 'Srujan Universe', exact: true });
+    const enable = studio.getByRole('button', { name: 'Enter Srujan Universe' });
     await expect(enable).toBeVisible({ timeout: 15000 });
     await expect(enable).toBeInViewport({ ratio: 1 });
     const useComputer = studio.getByRole('button', { name: 'Use computer' });
@@ -91,24 +91,26 @@ test('studio art is lazy and a failed prop export preserves greybox movement', a
   expect(glbs.size).toBe(0);
   await page.goto('/#studio');
   await expect.poll(() => glbs.size).toBe(7);
-  const studio = page.getByRole('region', { name: 'Studio', exact: true });
-  await expect(studio.getByRole('button', { name: 'Enable movement' })).toBeVisible();
+  const studio = page.getByRole('region', { name: 'Srujan Universe', exact: true });
+  await expect(studio.getByRole('button', { name: 'Enter Srujan Universe' })).toBeVisible();
 
   await page.route('**/assets/pc-*.glb', (route) => route.abort());
   await page.reload();
   await expect(studio.getByText('Some studio art could not load. Using greybox pieces.')).toBeVisible();
-  await studio.getByRole('button', { name: 'Enable movement' }).click();
+  await studio.getByRole('button', { name: 'Enter Srujan Universe' }).click();
   await expect(studio.getByRole('group', { name: 'Studio movement area' })).toBeFocused();
   await studio.getByRole('button', { name: 'Use computer' }).click();
   await expect(studio.getByRole('status')).toContainText('Move closer');
 });
 
-test.describe('studio graphics and notes', () => {
+test.describe('studio settings', () => {
   test.use({ deviceScaleFactor: 2 });
 
   test('graphics selection changes canvas resolution and survives reload', async ({ page }) => {
     await page.goto('/#studio');
-    const studio = page.getByRole('region', { name: 'Studio', exact: true });
+    const studio = page.getByRole('region', { name: 'Srujan Universe', exact: true });
+    const settings = studio.locator('summary').filter({ hasText: 'Settings' });
+    await settings.click({ timeout: 15000 });
     const quality = studio.getByLabel('Graphics quality');
     await expect(quality).toBeVisible({ timeout: 15000 });
     await expect(quality).toHaveValue('auto');
@@ -121,22 +123,28 @@ test.describe('studio graphics and notes', () => {
     await quality.selectOption('high');
     await expect.poll(density).toBe(2);
     await page.reload();
+    await settings.click({ timeout: 15000 });
     await expect(quality).toHaveValue('high');
     await expect.poll(density).toBe(2);
   });
 
-  test('studio notes can be opened and closed from the keyboard and sound starts muted', async ({ page }) => {
+  test('keyboard disclosure keeps settings collapsed initially and sound muted', async ({ page }) => {
     await page.goto('/#studio');
-    const studio = page.getByRole('region', { name: 'Studio', exact: true });
-    const toggle = studio.getByRole('button', { name: 'Studio notes' });
-    await expect(toggle).toBeVisible({ timeout: 15000 });
-    await expect(studio.getByRole('button', { name: 'Studio sound' })).toHaveAttribute('aria-pressed', 'false');
-    await toggle.press('Enter');
-    const notes = studio.getByRole('complementary', { name: 'Studio notes' });
-    await expect(notes).toBeFocused();
-    await expect(notes).toContainText('Sculta');
-    await page.keyboard.press('Escape');
-    await expect(notes).toBeHidden();
-    await expect(toggle).toBeFocused();
+    const studio = page.getByRole('region', { name: 'Srujan Universe', exact: true });
+    const settings = studio.locator('summary').filter({ hasText: 'Settings' });
+    await expect(settings).toBeVisible({ timeout: 15000 });
+    const controls = studio.getByRole('group', { name: 'Studio settings' });
+    await expect(controls).toBeHidden();
+    await settings.press('Enter');
+    await expect(settings).toBeFocused();
+    await expect(settings).toHaveCSS('outline-style', 'solid');
+    await page.keyboard.press('Tab');
+    await expect(controls.getByLabel('Graphics quality')).toBeFocused();
+    const sound = controls.getByRole('button', { name: 'Studio sound' });
+    await page.keyboard.press('Tab');
+    await expect(sound).toBeFocused();
+    await expect(sound).toHaveAttribute('aria-pressed', 'false');
+    await settings.press('Enter');
+    await expect(controls).toBeHidden();
   });
 });

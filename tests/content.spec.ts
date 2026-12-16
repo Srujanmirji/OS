@@ -7,6 +7,11 @@ test('content accepts empty optional fields and rejects unsafe paths and duplica
   expect(() => parsePortfolio({ ...minimal, resumePdf: '/resume/../file.pdf' })).toThrow();
   expect(() => parsePortfolio({ ...minimal, links: [{ label: 'Profile', href: 'javascript:alert(1)' }] })).toThrow();
 
+  expect(parsePortfolio(minimal).photo).toBeNull();
+  expect(parsePortfolio({ ...minimal, photo: '/profile/portrait.webp' }).photo).toBe('/profile/portrait.webp');
+  expect(() => parsePortfolio({ ...minimal, photo: '/profile/../other.png' })).toThrow(/local image/);
+  expect(() => parsePortfolio({ ...minimal, photo: 'https://example.org/portrait.jpg' })).toThrow(/local image/);
+
   const project = { slug: 'example', title: 'Example', summary: 'A test fixture.' };
   expect(() => parsePortfolio({ ...minimal, projects: [project, project] })).toThrow(/duplicate/);
 });

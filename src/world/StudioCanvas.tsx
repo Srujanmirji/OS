@@ -38,7 +38,6 @@ export type Interaction = {
   eligibility: (eligible: boolean) => void;
   isEligible: () => boolean;
   hint: (message: string) => void;
-  showNotes: () => void;
   powerCue: () => void;
   request: (() => void) | null;
   reducedMotion: () => boolean;
@@ -98,18 +97,6 @@ function Room({ interaction, onPropFailure }: { interaction: Interaction; onProp
       <StudioAsset fallback={blocks.filter(({ reviewProp }) => !reviewProp).map(renderBlock)} onFailure={onPropFailure}>
         <BlenderRoom />
       </StudioAsset>
-      <mesh
-        name="StudioNotes" position={[2.39, 1.48, -1.195]}
-        onClick={(event) => {
-          event.stopPropagation();
-          if (event.delta < 6) interaction.showNotes();
-        }}
-        onPointerOver={() => { if (interaction.read().phase === 'explore') canvas.style.cursor = 'pointer'; }}
-        onPointerOut={() => canvas.style.removeProperty('cursor')}
-      >
-        <ringGeometry args={[0.028, 0.061, 20]} />
-        <meshBasicMaterial color="#ff7829" toneMapped={false} />
-      </mesh>
       <StudioProps interaction={interaction} fallback={blocks.filter(({ reviewProp }) => reviewProp).map(renderBlock)} onFailure={onPropFailure} />
       <RigidBody type="fixed" colliders={false}>
         {colliders.map(({ name, position, size: [x, y, z] }) => (

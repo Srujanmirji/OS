@@ -25,19 +25,14 @@ test('direct links reload without WebGL and unavailable projects have a recovery
   await expect(page.getByRole('heading', { level: 1, name: 'Srujan Mirji' })).toBeVisible();
 });
 
-for (const width of [375, 1280]) {
+for (const width of [320, 375, 1280]) {
   test(`keyboard can reach the HTML resume at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/');
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
 
     const skip = page.getByRole('link', { name: 'Skip to content' });
-    const stops = [
-      page.getByRole('link', { name: 'SRUJAN OS home' }),
-      page.getByRole('banner').getByRole('link', { name: 'Resume' }),
-      page.getByRole('link', { name: 'Browse the portfolio' }),
-    ];
-
+    const skipToInfo = page.getByRole('banner').getByRole('link', { name: 'Skip to info' });
     await page.keyboard.press('Tab');
     await expect(skip).toBeFocused();
     await expect(skip).toHaveCSS('outline-style', 'solid');
@@ -45,15 +40,14 @@ for (const width of [375, 1280]) {
     const header = await page.getByRole('banner').boundingBox();
     expect(skipLink && header && skipLink.y + skipLink.height <= header.y).toBe(true);
 
-    for (const stop of stops) {
-      await page.keyboard.press('Tab');
-      await expect(stop).toBeFocused();
-      await expect(stop).toHaveCSS('outline-style', 'solid');
-    }
+    await page.keyboard.press('Tab');
+    await expect(skipToInfo).toBeFocused();
+    await expect(skipToInfo).toHaveCSS('outline-style', 'solid');
 
     await page.keyboard.press('Enter');
     const quickAccess = page.getByRole('navigation', { name: 'Quick Access' });
     await expect(quickAccess).toBeFocused();
+    await expect(page.locator('#studio canvas')).toHaveCount(0);
     for (const name of ['About', 'Projects', 'Resume', 'Contact']) {
       await page.keyboard.press('Tab');
       const link = quickAccess.getByRole('link', { name });

@@ -45,14 +45,21 @@ function Page({ route }: { route: Route }) {
   switch (route.page) {
     case 'landing':
       return (
-        <>
-          <h1>{portfolio.name}</h1>
-          {portfolio.role && <p>{portfolio.role}</p>}
-          <div className="landing-actions">
-            <a className="text-action" href="#quick-access">Browse the portfolio</a>
-            <a className="text-action" href="#studio">Explore the studio</a>
+        <div className="landing-intro">
+          <div className="landing-portrait" aria-hidden="true">
+            {portfolio.photo
+              ? <img src={portfolio.photo} alt="" fetchPriority="high" />
+              : portfolio.name.split(/\s+/).slice(0, 2).map((part) => part[0]).join('')}
           </div>
-        </>
+          <div className="landing-description">
+            <h1>{portfolio.name}</h1>
+            {portfolio.role && <p className="nameplate">{portfolio.role}</p>}
+            {portfolio.bio && <p className="muted">{portfolio.bio}</p>}
+          </div>
+          <a className="text-action landing-scroll" href="#studio">
+            Scroll to know more about me <span aria-hidden="true">↓</span>
+          </a>
+        </div>
       );
     case 'about':
     case 'resume':
@@ -77,21 +84,31 @@ function pageTitle(route: Route): string {
 }
 
 export function PortfolioApp({ route = resolveRoute(window.location.pathname) }: { route?: Route }) {
+  const landing = route.page === 'landing';
   return (
     <div className="site-frame">
       {route.page !== 'landing' && <title>{`${pageTitle(route)} | SRUJAN OS`}</title>}
       <a className="skip-link" href="#main-content">Skip to content</a>
-      <header className="site-header">
-        <a className="wordmark" href="/" aria-label="SRUJAN OS home">SRUJAN OS</a>
-        <a className="header-link" href="/resume" aria-current={route.page === 'resume' ? 'page' : undefined}>Resume</a>
+      <header className={landing ? 'site-header landing-header' : 'site-header'}>
+        {landing ? <a className="header-link" href="#quick-access">Skip to info</a> : (
+          <>
+            <a className="wordmark" href="/" aria-label="SRUJAN OS home">SRUJAN OS</a>
+            <a className="header-link" href="/resume" aria-current={route.page === 'resume' ? 'page' : undefined}>Resume</a>
+          </>
+        )}
       </header>
       <div className="portfolio-grid" data-page={route.page}>
         <main id="main-content" tabIndex={-1}>
           <Page route={route} />
         </main>
-        <QuickAccess route={route} />
+        {!landing && <QuickAccess route={route} />}
       </div>
-      {route.page === 'landing' && <StudioEntry />}
+      {landing && (
+        <>
+          <StudioEntry />
+          <QuickAccess route={route} />
+        </>
+      )}
     </div>
   );
 }

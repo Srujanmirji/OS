@@ -7,15 +7,23 @@ test.use({ launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-s
 
 async function approachComputer(page: Page) {
   await page.goto('/#studio');
-  const studio = page.getByRole('region', { name: 'Studio', exact: true });
-  const enable = studio.getByRole('button', { name: 'Enable movement' });
+  const studio = page.getByRole('region', { name: 'Srujan Universe', exact: true });
+  const enable = studio.getByRole('button', { name: 'Enter Srujan Universe' });
   await expect(enable).toBeVisible({ timeout: 15000 });
   await enable.click();
   const viewport = studio.getByRole('group', { name: 'Studio movement area' });
   await expect(viewport).toBeFocused();
+  // The controls can mount before the first WebGL draw. Let the browser
+  // present the scene before timing the short strafe past the chair.
+  await page.evaluate(() => new Promise<void>((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  }));
   await page.keyboard.down('d');
-  await page.waitForTimeout(460);
-  await page.keyboard.up('d');
+  try {
+    await page.waitForTimeout(460);
+  } finally {
+    await page.keyboard.up('d');
+  }
   await page.keyboard.down('w');
   try {
     await expect(studio.getByRole('button', { name: 'Use computer' })).toHaveAttribute('data-available', 'true');
@@ -46,7 +54,7 @@ test('cancelling each cinematic phase invalidates callbacks and permits a new st
 
 test('far use gives guidance and E runs the animated loop after a safe approach', async ({ page }) => {
   await page.goto('/#studio');
-  const studio = page.getByRole('region', { name: 'Studio', exact: true });
+  const studio = page.getByRole('region', { name: 'Srujan Universe', exact: true });
   await studio.getByRole('button', { name: 'Use computer' }).click({ timeout: 15000 });
   await expect(studio.getByRole('status')).toContainText('Move closer');
 
@@ -94,7 +102,7 @@ test('context loss during a handoff returns to the accessible fallback', async (
     extension.loseContext();
   });
   await expect(studio.getByRole('status')).toContainText('The 3D studio is unavailable');
-  await studio.getByRole('link', { name: 'Browse the portfolio' }).click();
+  await studio.getByRole('status').getByRole('link', { name: 'Skip to info' }).click();
   await expect(page.getByRole('navigation', { name: 'Quick Access' })).toBeFocused();
 });
 
@@ -249,18 +257,21 @@ test('opting in to sound plays the startup cue and stays muted after reload', as
   });
 
   const { studio, viewport } = await approachComputer(page);
+  const settings = studio.locator('summary').filter({ hasText: 'Settings' });
+  await settings.click({ timeout: 15000 });
   const toggle = studio.getByRole('button', { name: 'Studio sound' });
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('html')).not.toHaveAttribute('data-oscillators', /./);
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  await studio.getByRole('button', { name: 'Enable movement' }).click();
+  await studio.getByRole('button', { name: 'Enter Srujan Universe' }).click();
   await expect(viewport).toBeFocused();
   await page.keyboard.press('e');
   // This test runs the full cinematic with software-rendered WebGL.
   await expect(studio.getByRole('button', { name: 'Exit to studio' })).toBeVisible({ timeout: 10000 });
   await expect(page.locator('html')).toHaveAttribute('data-oscillators', '2');
   await page.reload();
+  await settings.click({ timeout: 15000 });
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
 });
 
@@ -278,5 +289,5 @@ test('return from the guest desktop restores controls while animation frames are
   await expect(studio.getByText('Returning to the studio…')).toBeVisible();
   await expect(studio.getByRole('button', { name: 'Release movement' })).toBeVisible();
   await expect(viewport).toBeFocused();
-  await expect(studio.getByRole('link', { name: 'Browse the portfolio' })).toHaveCount(0);
+  await expect(studio.getByRole('status').getByRole('link', { name: 'Skip to info' })).toHaveCount(0);
 });

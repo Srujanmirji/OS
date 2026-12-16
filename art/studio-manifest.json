@@ -9,14 +9,15 @@
     {
       "id": "studio-room",
       "glbPath": "art/exports/studio/room.glb",
-      "previewPath": "docs/reviews/phase-9/refinement/entry.jpg",
+      "previewPath": "docs/reviews/visual-overhaul/environment/studio.jpg",
+      "sourcePath": "art/source/blender/studio-room.blend",
       "anchors": ["Spawn_Player", "PC_Interact", "Seat_Approach", "Seat_Root", "Seat_Exit", "Monitor_Surface", "Camera_Desktop", "Power_Button"],
       "clips": [],
       "origin": "Studio floor centre, Y=0",
       "dimensions": [6.28, 3.1, 7.34],
-      "bytes": 966452,
-      "triangles": 29272,
-      "meshDraws": 42,
+      "bytes": 1238692,
+      "triangles": 36424,
+      "meshDraws": 53,
       "textureMaxPx": 0
     },
     {
@@ -33,5 +34,17 @@
       "meshDraws": 12,
       "textureMaxPx": 0
     }
-  ]
+  ],
+  "activeAvatar": {
+    "glbPath": "art/exports/studio/avatar-production.glb",
+    "sourcePath": "art/source/blender/character-production/character-production.blend",
+    "previewPath": "docs/reviews/visual-overhaul/production/front.jpg",
+    "provenance": "Anatomical base and eyes from Blender Studio Human Base Meshes v1.4.1, CC0. Original SRUJAN OS clothing and accessories, generic face.",
+    "bytes": 2002856,
+    "triangles": 46190,
+    "meshDraws": 18,
+    "textureMaxPx": 0,
+    "standingHeight": 1.725,
+    "clips": ["Idle", "Walk", "SitDown", "SeatedIdle", "PowerOn", "StandUp", "Run", "TurnLeft", "TurnRight", "Typing", "Mouse"]
+  }
 }

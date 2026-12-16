@@ -198,3 +198,29 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - Applied the changes to the approved asset from `ccab061` using `art/source/blender/refine_hoodie.py`. The Blender scene generator still describes a different avatar revision. To reproduce this release asset, export the baseline to a temporary path using `git show ccab061:art/exports/studio/avatar.glb` and pass the baseline and output paths to the Python script.
 - PASS — Asset checker confirmed all six clips, seat clearance, button reach and 0.96 mm support-ankle drift. The revised export is 755,200 bytes with 18,580 triangles and 12 meshes. The rig, clip data, skin weights and topology match the approved export byte for byte. Khronos reported zero errors or warnings. Lint, kit validation and the production build passed. Chrome also passed an in-engine approach, boot, desktop focus and return-to-studio check during visual review.
 - Chrome Playwright passed 32 of 33 in the full run. The sound test reached the monitor transition but exceeded its five-second desktop wait under software WebGL. The focused rerun passed after allowing ten seconds for the desktop, with the original oscillator and mute assertions.
+
+### Premium visual overhaul character review
+
+- [x] Capture the current art and performance baseline, verify the existing handoff and back up the source scene and runtime GLBs.
+- [x] Create an editable, rigged character study from a licensed anatomical base and inspect front, side, back, seated and face renders. The review GLB passed Khronos validation with zero errors and warnings.
+- [ ] Owner review of the [four-view study](docs/reviews/visual-overhaul/character-four-view.jpg). Production outfit and texture finishes, full motion retargeting and room integration remain open. See the [audit and performance report](docs/reviews/visual-overhaul/README.md).
+
+### Approved character production pass
+
+- [x] Owner approved the semi-realistic character proportions and silhouette.
+- [x] Finish the hoodie and sneakers, retarget the six active studio clips, and use the new export in Phase 9. Preserve the original avatar exports and source scene.
+- PASS — Khronos reported zero errors and warnings. Three.js checks measured 1.13 mm of support drift, a 1.64 mm minimum seated sole clearance and 37.6 mm wrist error at the power button. The edited studio passed the Chrome keyboard handoff and return. [Production evidence and rebuild commands](docs/reviews/visual-overhaul/production/README.md).
+- OPEN — Running, turning in place, typing and mouse clips have no source animations yet. Procedural Blender surface relief is preserved in the editable source. The game asset uses vertex colors and PBR factors. Physical iPhone and Safari checks remain open.
+
+### Studio motion extensions
+
+- [x] Add the run and left/right pivot cycles, plus seated typing and mouse gestures. Retain the original six clips, room layout, camera timing, and accessible desktop handoff.
+- PASS — Eleven GLB clips validated, with zero Khronos errors and warnings. Three Rapier movement tests passed. The Chrome visual walkthrough exercised turning, running, workstation handoff and return without page errors. [Motion review and contact evidence](docs/reviews/visual-overhaul/motion/README.md).
+- PASS — All 34 tests passed in a hardware-accelerated Chrome rerun. The software-WebGL run was stopped after five timeouts and remains open. Moving p95 was 9.2 ms Low and 9.1 ms High on the Apple M5, with zero offscreen draws.
+
+### Environment overhaul first pass
+
+- [x] Build on the local Phase 9 room with a recessed walnut workstation wall, desk cabling, lighted shelves and a layered city window.
+- PASS — Room GLB is 1,238,692 bytes, 36,424 triangles and 53 mesh primitives. All eight anchors, desk clearance and active avatar contact checks passed. Khronos reported zero errors and warnings. Chrome verified the monitor handoff, return, orbit and 375 px layout. [Environment review](docs/reviews/visual-overhaul/environment/README.md).
+- OPEN — The ultrawide, glass-sided PC and verified display contents are outside this first pass. Safari and physical phone checks remain open.
+- PASS — All 34 Playwright tests passed against the final build in hardware-accelerated Chrome. Moving p95 was 9.1 ms on both tiers. Low averaged 98.15 draws and 90,405 triangles per frame. Offscreen rendering recorded zero draws.

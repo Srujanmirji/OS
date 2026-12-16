@@ -1,6 +1,7 @@
+import { dressSurfaces } from './studioMaterials';
 import { useFrame, useLoader, useThree } from '@react-three/fiber';
 import type { ThreeEvent } from '@react-three/fiber';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useLayoutEffect, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import { Mesh, MeshStandardMaterial, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -31,8 +32,6 @@ function LoadedProps({ interaction }: { interaction: Interaction }) {
       node.receiveShadow = true;
       node.castShadow = id === 'desk' || id === 'monitor' || id === 'pc';
     });
-    // Only these two materials are changed at runtime. Geometry and other materials
-    // remain shared with the loader cache across studio remounts.
     const materials = ['PC_Enclosure', 'Power_Button'].map((name) => {
       const object = scene.getObjectByName(name);
       if (!(object instanceof Mesh) || !(object.material instanceof MeshStandardMaterial)) return null;
@@ -43,6 +42,11 @@ function LoadedProps({ interaction }: { interaction: Interaction }) {
     });
     return { id, scene, position, materials };
   }), [loaded]);
+
+  useLayoutEffect(() => {
+    const desk = props.find((prop) => prop.id === 'desk');
+    if (desk) return dressSurfaces(desk.scene);
+  }, [props]);
 
   useEffect(() => () => {
     canvas.style.removeProperty('cursor');

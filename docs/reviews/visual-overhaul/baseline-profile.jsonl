@@ -1,0 +1,5 @@
+{"browser":"159.0.8154.59","viewport":{"width":1280,"height":820},"mobileEmulation":false,"network":"local preview","gpu":"ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Version 27.2.1 (Build 26B131))","acceleration":"enabled"}
+{"readyObservedMs":1355,"navigationToLastGlbMs":747,"glbTransferBytes":1862640}
+{"mode":"low","moving":true,"canvas":[1152,580],"frames":660,"p50Ms":8.3,"p95Ms":9.2,"drawCallsPerFrame":80.12,"trianglesPerFrame":57549.06,"heapBefore":14716352,"heapAfter":16128892}
+{"mode":"high","moving":true,"canvas":[2304,1160],"frames":660,"p50Ms":8.3,"p95Ms":9,"drawCallsPerFrame":126.19,"trianglesPerFrame":91828.92,"heapBefore":18357432,"heapAfter":17380592}
+{"offscreenDraws":0}

@@ -6,6 +6,17 @@ type Body = ReturnType<World['createRigidBody']>;
 type Collider = ReturnType<World['createCollider']>;
 type Controller = ReturnType<World['createCharacterController']>;
 
+export const WALK_SPEED = 1.7;
+export const RUN_SPEED = 2.65;
+
+export function wantsRun(input: Input) {
+  return input.active && (input.keys.has('ShiftLeft') || input.keys.has('ShiftRight'));
+}
+
+export function turnDirection(input: Input) {
+  return input.active ? Number(input.keys.has('KeyQ')) - Number(input.keys.has('KeyR')) : 0;
+}
+
 export type Input = {
   active: boolean;
   keys: Set<string>;
@@ -37,11 +48,12 @@ export function stepCapsule(
   controller: Controller,
   state: ReturnType<typeof createMotionState>,
   input: Input,
+  speed = WALK_SPEED,
 ) {
   const direction = movementInput(input);
   const acceleration = 1 - Math.exp(-14 * STEP);
-  state.vx = input.active ? state.vx + (direction.x * 1.7 - state.vx) * acceleration : 0;
-  state.vz = input.active ? state.vz + (direction.z * 1.7 - state.vz) * acceleration : 0;
+  state.vx = input.active ? state.vx + (direction.x * speed - state.vx) * acceleration : 0;
+  state.vz = input.active ? state.vz + (direction.z * speed - state.vz) * acceleration : 0;
   state.vy = controller.computedGrounded() ? -0.7 : Math.max(-12, state.vy - 9.81 * STEP);
 
   controller.computeColliderMovement(collider, {

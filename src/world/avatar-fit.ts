@@ -1,3 +1,8 @@
+// Distance covered by one full left/right cycle in the authored Walk clip.
+export const STRIDE_LENGTH = 1.25;
+export const RUN_STRIDE = 1.52;
+export const TURN_ANGLE = Math.PI / 4;
+
 // The exported seat clips use 0.43 m leg segments, a 0.95 m hip pivot,
 // and level soles. Keep a small margin during the folded part of the arc.
 export function avatarSeatOffset(amount: number, seatHeight: number) {

@@ -224,3 +224,10 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - PASS — Room GLB is 1,238,692 bytes, 36,424 triangles and 53 mesh primitives. All eight anchors, desk clearance and active avatar contact checks passed. Khronos reported zero errors and warnings. Chrome verified the monitor handoff, return, orbit and 375 px layout. [Environment review](docs/reviews/visual-overhaul/environment/README.md).
 - OPEN — The ultrawide, glass-sided PC and verified display contents are outside this first pass. Safari and physical phone checks remain open.
 - PASS — All 34 Playwright tests passed against the final build in hardware-accelerated Chrome. Moving p95 was 9.1 ms on both tiers. Low averaged 98.15 draws and 90,405 triangles per frame. Offscreen rendering recorded zero draws.
+
+### Environment overhaul workstation pass
+
+- [x] Replace the standard display with an ultrawide and build a glass-sided PC with modeled internals and startup fan lights. Preserve the transition, button and seat anchors.
+- PASS — Strict Sculta exports, Khronos GLB validation, prop checks, room and avatar checks, kit validation, scoped lint, production build and Chrome handoff walkthrough. Local moving p95 was 9.0 ms on both tiers. [Workstation review](docs/reviews/visual-overhaul/workstation/README.md).
+- OPEN — Verified cabinet contents, Safari and physical phone checks.
+- PASS — All 34 Playwright tests passed on the final production build in hardware-accelerated Chrome, including the 20 reduced-motion cycles and touch controls.

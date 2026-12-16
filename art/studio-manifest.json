@@ -9,13 +9,13 @@
     {
       "id": "studio-room",
       "glbPath": "art/exports/studio/room.glb",
-      "previewPath": "docs/reviews/visual-overhaul/environment/studio.jpg",
+      "previewPath": "docs/reviews/visual-overhaul/workstation/desk.jpg",
       "sourcePath": "art/source/blender/studio-room.blend",
       "anchors": ["Spawn_Player", "PC_Interact", "Seat_Approach", "Seat_Root", "Seat_Exit", "Monitor_Surface", "Camera_Desktop", "Power_Button"],
       "clips": [],
       "origin": "Studio floor centre, Y=0",
       "dimensions": [6.28, 3.1, 7.34],
-      "bytes": 1238692,
+      "bytes": 1239076,
       "triangles": 36424,
       "meshDraws": 53,
       "textureMaxPx": 0

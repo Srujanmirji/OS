@@ -30,9 +30,13 @@ function LoadedProps({ interaction }: { interaction: Interaction }) {
     scene.traverse((node) => {
       if (!(node instanceof Mesh)) return;
       node.receiveShadow = true;
-      node.castShadow = id === 'desk' || id === 'monitor' || id === 'pc';
+      node.castShadow = id === 'desk' || id === 'monitor' || (id === 'pc' && node.name === 'PC_Enclosure');
+      if (node.name === 'Side_Glass' && node.material instanceof MeshStandardMaterial) {
+        node.material = node.material.clone();
+        node.material.depthWrite = false;
+      }
     });
-    const materials = ['PC_Enclosure', 'Power_Button'].map((name) => {
+    const materials = ['PC_Fan_Rings', 'Power_Button'].map((name) => {
       const object = scene.getObjectByName(name);
       if (!(object instanceof Mesh) || !(object.material instanceof MeshStandardMaterial)) return null;
       const material = object.material.clone();
@@ -40,7 +44,9 @@ function LoadedProps({ interaction }: { interaction: Interaction }) {
       object.material = material;
       return material;
     });
-    return { id, scene, position, materials };
+    const glass = scene.getObjectByName('Side_Glass');
+    const glassMaterial = glass instanceof Mesh && glass.material instanceof MeshStandardMaterial ? glass.material : null;
+    return { id, scene, position, materials, glassMaterial };
   }), [loaded]);
 
   useLayoutEffect(() => {
@@ -50,15 +56,18 @@ function LoadedProps({ interaction }: { interaction: Interaction }) {
 
   useEffect(() => () => {
     canvas.style.removeProperty('cursor');
-    for (const prop of props) for (const material of prop.materials) material?.dispose();
+    for (const prop of props) {
+      prop.glassMaterial?.dispose();
+      for (const material of prop.materials) material?.dispose();
+    }
   }, [props, canvas]);
 
   useFrame(() => {
     const phase = interaction.read().phase;
     const on = phase === 'boot' || phase === 'handoff' || phase === 'desktop' || phase === 'exit';
     const eligible = interaction.isEligible();
-    for (const { materials: [enclosure, button] } of props) {
-      if (enclosure) enclosure.emissiveIntensity = eligible ? 0.16 : 0;
+    for (const { materials: [fans, button] } of props) {
+      if (fans) fans.emissiveIntensity = on ? 1.05 : 0;
       if (button) button.emissiveIntensity = on ? 1.4 : eligible ? 1.1 : 0;
     }
   });

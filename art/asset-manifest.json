@@ -44,13 +44,13 @@
         -1.56
       ],
       "dimensions": [
-        0.74,
-        0.57,
+        0.9,
+        0.546,
         0.19
       ],
       "triangles": 288,
       "meshDraws": 4,
-      "bytes": 14896,
+      "bytes": 14908,
       "textureMaxPx": 0,
       "anchors": [
         "Monitor_Surface"
@@ -76,9 +76,9 @@
         0.46,
         0.47
       ],
-      "triangles": 736,
-      "meshDraws": 8,
-      "bytes": 18672,
+      "triangles": 2464,
+      "meshDraws": 6,
+      "bytes": 95044,
       "textureMaxPx": 0,
       "anchors": [
         "Power_Button"

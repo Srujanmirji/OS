@@ -1,0 +1,14 @@
+{
+  "review/monitor": {
+    "errors": 0,
+    "warnings": 0
+  },
+  "review/pc": {
+    "errors": 0,
+    "warnings": 0
+  },
+  "studio/room": {
+    "errors": 0,
+    "warnings": 0
+  }
+}

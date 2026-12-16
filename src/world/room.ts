@@ -1,5 +1,7 @@
 export type Point = [number, number, number];
 
+export const MONITOR_SIZE = { width: 0.866, height: 0.368 };
+
 export const anchors = {
   Spawn_Player: [0, 0, 2],
   PC_Interact: [0.62, 1.05, -1.55],
@@ -27,7 +29,7 @@ export const blocks: Block[] = [
   { name: 'Chair back', position: [0, 0.69, -0.43], size: [0.46, 0.45, 0.08], material: 'equipment' },
   { name: 'Chair base', position: [0, 0.19, -0.66], size: [0.3, 0.38, 0.32], material: 'equipment' },
   { name: 'Chair collision', position: [0, 0.45, -0.66], size: [0.48, 0.9, 0.55], collision: true },
-  { name: 'Monitor bezel', position: [0, 1.11, -1.56], size: [0.74, 0.44, 0.055], material: 'equipment', reviewProp: true },
+  { name: 'Monitor bezel', position: [0, 1.11, -1.56], size: [0.90, 0.392, 0.05], material: 'equipment', reviewProp: true },
   { name: 'Monitor stand', position: [0, 0.84, -1.57], size: [0.08, 0.17, 0.08], material: 'equipment', reviewProp: true },
   { name: 'PC case', position: [0.61, 0.99, -1.48], size: [0.29, 0.46, 0.46], material: 'equipment', reviewProp: true },
   { name: 'Keyboard', position: [-0.08, 0.775, -1.37], size: [0.36, 0.028, 0.11], material: 'equipment', reviewProp: true },

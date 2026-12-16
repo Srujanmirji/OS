@@ -5,7 +5,7 @@ import { URL } from 'node:url';
 import { AnimationMixer, Box3, FrontSide, Triangle, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { dressSurfaces } from '../src/world/studioMaterials.ts';
-import { anchors } from '../src/world/room.ts';
+import { anchors, MONITOR_SIZE } from '../src/world/room.ts';
 import { avatarSeatOffset, STRIDE_LENGTH } from '../src/world/avatar-fit.ts';
 
 const { assets } = JSON.parse(await readFile(new URL('../art/studio-manifest.json', import.meta.url), 'utf8'));
@@ -72,7 +72,7 @@ assert.ok(Math.abs(chairBounds.min.y) < 1e-4, 'Wheels must touch the floor');
 const accessories = room.scene.getObjectByName('Desk_accessories');
 assert.ok(accessories, 'Missing desk equipment');
 const powerButton = new Vector3(...anchors.Power_Button);
-const screen = new Box3().setFromCenterAndSize(new Vector3(...anchors.Monitor_Surface), new Vector3(0.68, 0.38, 0.01));
+const screen = new Box3().setFromCenterAndSize(new Vector3(...anchors.Monitor_Surface), new Vector3(MONITOR_SIZE.width, MONITOR_SIZE.height, 0.006));
 room.scene.updateMatrixWorld(true);
 const harness = room.scene.getObjectByName('Workstation_cable_harness');
 assert.ok(harness, 'Missing workstation cable routing');

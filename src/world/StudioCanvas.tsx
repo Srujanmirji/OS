@@ -12,7 +12,7 @@ import { canReachPC, timing } from '../interactions/sequence';
 import { seatWaypoints } from '../interactions/seat';
 import { createMotionState, RUN_SPEED, stepCapsule, turnDirection, wantsRun, WALK_SPEED } from '../character/movement';
 import type { Input } from '../character/movement';
-import { anchors, blocks, CAPSULE_CENTER, CAPSULE_HALF_SEGMENT, CAPSULE_RADIUS, colliders, STEP } from './room';
+import { anchors, blocks, MONITOR_SIZE, CAPSULE_CENTER, CAPSULE_HALF_SEGMENT, CAPSULE_RADIUS, colliders, STEP } from './room';
 import type { Point } from './room';
 import { makeMonitor } from './monitor';
 import { StudioProps } from './StudioProps';
@@ -112,7 +112,7 @@ function Room({ interaction, onPropFailure }: { interaction: Interaction; onProp
       </RigidBody>
       {Object.entries(anchors).map(([name, position]) => name === 'Monitor_Surface' ? (
         <mesh key={name} name={name} position={position} {...pcEvents}>
-          <planeGeometry args={[0.68, 0.38]} />
+          <planeGeometry args={[MONITOR_SIZE.width, MONITOR_SIZE.height]} />
           <meshBasicMaterial map={monitor.texture} toneMapped={false} />
         </mesh>
       ) : <group key={name} name={name} position={position} />)}
@@ -339,7 +339,7 @@ function Avatar({ input, interaction, onArtFailure }: {
 
       if (stage === 'handoff') {
         const perspective = camera as PerspectiveCamera;
-        const fitDistance = Math.min(0.38, 0.68 / perspective.aspect) / (2 * Math.tan(perspective.fov * Math.PI / 360));
+        const fitDistance = Math.min(MONITOR_SIZE.height, MONITOR_SIZE.width / perspective.aspect) / (2 * Math.tan(perspective.fov * Math.PI / 360));
         const approach = reduced ? 1 : MathUtils.smoothstep(clock.time, 0, handoff);
         screenCamera.set(screen.x, screen.y, screen.z + fitDistance * 0.97);
         view.cameraPosition.lerpVectors(cameraStart, screenCamera, approach);

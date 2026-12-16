@@ -12,3 +12,13 @@ Native Safari 27.2 on the Mac, using the local Vite production build of `b682981
 The initial windowed preview showed controls against a blank canvas. A temporary instrumented copy reported `document.visibilityState === 'hidden'` and no animation-frame callbacks. After Safari switched to a fullscreen foreground space, visibility became `visible`, frames resumed, and the unmodified preview rendered on Low and High. That result isolates the initial blank canvas from a shader or asset-load failure in the tested run. The 200% return stall was observed on the unmodified preview, so its cause remains unconfirmed.
 
 The browser QA pass changed no application or asset files. Auto graphics and the default zoom were restored on the test preview before closing its tabs.
+
+## Return recovery follow-up
+
+The normal return still completes on a 3D frame. If frames are suspended during the return, a three-second timer completes the same transition through its existing token. Movement controls and focus now restore without waiting for another frame.
+
+The production build passed all 35 Playwright tests in hardware-accelerated Chrome. The new regression holds back animation-frame callbacks after the desktop opens, sends Escape, and checks that movement controls and focus recover. The suite also covered the regular animation, interrupted transitions, and 20 reduced-motion cycles. TypeScript, scoped lint, kit validation and the production build passed.
+
+Native Safari rendered the revised studio after switching back to its tab, but the remote retest did not establish consistent keyboard movement to the PC. The 200% native Safari return and current-build iPhone performance remain open.
+
+The same regression failed against the previous production build as expected. After Escape, “Returning to the studio…” appeared and the movement release control remained absent at the five-second assertion deadline.

@@ -264,3 +264,9 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 
 - PASS — Native Safari 27.2 rendered the latest studio on Low and High. The Low-tier keyboard PC handoff, guest Resume focus, and Exit to studio restored movement. High reached the guest desktop.
 - PARTIAL — Direct Resume and the studio rendered at 200% page zoom. Escape after changing the zoom left the screen at “Returning to the studio…” during the check. Keep P9-05 open for the zoomed return and current-build physical iPhone performance. [Safari QA evidence](docs/reviews/visual-overhaul/safari/README.md).
+
+### Phase 9 return recovery
+
+- [x] Restore studio controls and focus if the 3D return animation stalls. Use the existing token to complete the transition after three seconds when frames are suspended.
+- PASS — All 35 hardware-accelerated Chrome Playwright tests, including the suspended-frame regression, normal handoff and return, and 20 reduced-motion cycles. TypeScript, scoped lint, kit validation, and production build passed.
+- OPEN — Native Safari rendered the revised studio, but the remote retest did not reach the PC reliably. The native 200% return and physical iPhone performance remain pending under P9-05. [Safari QA evidence](docs/reviews/visual-overhaul/safari/README.md).

@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "character-study",
+  "status": "review-only",
+  "sourcePath": "art/source/blender/character-study/character-study.blend",
+  "buildScript": "art/source/blender/character-study/build_study.py",
+  "glbPath": "art/exports/review/character-study/character-study.glb",
+  "previewPath": "docs/reviews/visual-overhaul/character-four-view.jpg",
+  "baseMesh": "Blender Studio and community, Human Base Meshes v1.4.1, GEO-body_male_realistic and paired eyes",
+  "baseMeshLicense": "CC0-1.0",
+  "referenceLikeness": false,
+  "units": "m",
+  "upAxis": "Y",
+  "standingHeight": 1.7221,
+  "standingFloorOffset": 0.0029,
+  "bytes": 1493296,
+  "triangles": 46770,
+  "meshDraws": 32,
+  "textureMaxPx": 0,
+  "clips": ["Review poses | standing to seated"]
+}

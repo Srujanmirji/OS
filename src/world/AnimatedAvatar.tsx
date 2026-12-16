@@ -4,31 +4,43 @@ import { AnimationMixer, MathUtils, Mesh } from 'three';
 import type { AnimationAction } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
-import avatarUrl from '../../art/exports/studio/avatar.glb?url';
+import avatarUrl from '../../art/exports/studio/avatar-production.glb?url';
 import { timing } from '../interactions/sequence';
 
-const clips = ['Idle', 'Walk', 'SitDown', 'SeatedIdle', 'PowerOn', 'StandUp'] as const;
+const clips = ['Idle', 'Walk', 'SitDown', 'SeatedIdle', 'PowerOn', 'StandUp', 'Run', 'TurnLeft', 'TurnRight', 'Typing', 'Mouse'] as const;
 type Clip = typeof clips[number];
+const locomotion = new Set(['Idle', 'Walk', 'Run', 'TurnLeft', 'TurnRight']);
 
 export type AvatarSample = {
   stage: string;
   time: number;
-  worldDistance: number;
+  gaitPhase: number;
   walking: boolean;
+  running: boolean;
+  turn: number;
+  turnProgress: number;
   reduced: boolean;
 };
 
 function sampleClip(pose: AvatarSample): { name: Clip; sample: number; loop: boolean } {
-  const { stage, time, walking, worldDistance, reduced } = pose;
+  const { stage, time, walking, running, gaitPhase, reduced, turn, turnProgress } = pose;
   if (stage === 'sit') return { name: 'SitDown', sample: reduced ? 1 : MathUtils.smoothstep(time, 0, timing.sit), loop: false };
   if (stage === 'boot') return { name: 'PowerOn', sample: reduced ? 0 : time / timing.boot, loop: false };
   if (stage === 'exit' && (reduced || time >= timing.exitCamera)) {
     return { name: 'StandUp', sample: reduced ? 1 : MathUtils.smoothstep(time, timing.exitCamera, timing.exitCamera + timing.stand), loop: false };
   }
+  if (stage === 'handoff' && !reduced) {
+    const inputProgress = time / timing.handoff;
+    if (inputProgress < 0.58) return { name: 'Typing', sample: inputProgress / 0.58, loop: false };
+    return { name: 'Mouse', sample: (inputProgress - 0.58) / 0.42, loop: false };
+  }
   if (stage === 'handoff' || stage === 'exit' || stage === 'desktop') {
     return { name: 'SeatedIdle', sample: reduced ? 0 : time / 2, loop: true };
   }
-  if (walking && !(reduced && stage === 'align')) return { name: 'Walk', sample: worldDistance / 1.25, loop: true };
+  if (walking && !(reduced && stage === 'align')) return { name: running ? 'Run' : 'Walk', sample: gaitPhase, loop: true };
+  if (stage === 'explore' && turn && !reduced) {
+    return { name: turn > 0 ? 'TurnLeft' : 'TurnRight', sample: turnProgress, loop: true };
+  }
   return { name: 'Idle', sample: reduced ? 0 : time / 2, loop: true };
 }
 
@@ -74,10 +86,8 @@ export function AnimatedAvatar({ pose }: { pose: AvatarSample }) {
     if (action !== current.current) {
       previous.current?.stop();
       const prior = current.current;
-      const walkingBlend = !pose.reduced && prior && (
-        (name === 'Walk' && prior.getClip().name === 'Idle') ||
-        (name === 'Idle' && prior.getClip().name === 'Walk')
-      );
+      const walkingBlend = !pose.reduced && prior &&
+        locomotion.has(name) && locomotion.has(prior.getClip().name);
       if (!walkingBlend) prior?.stop();
       previous.current = walkingBlend ? prior : null;
       fade.current = walkingBlend ? 0 : 1;
@@ -88,9 +98,10 @@ export function AnimatedAvatar({ pose }: { pose: AvatarSample }) {
     fade.current = Math.min(1, fade.current + dt / 0.18);
     const progress = loop ? sample % 1 : Math.min(1, Math.max(0, sample));
     action.time = progress * action.getClip().duration;
-    action.setEffectiveWeight(fade.current);
+    const blend = MathUtils.smoothstep(fade.current, 0, 1);
+    action.setEffectiveWeight(blend);
     if (previous.current) {
-      if (fade.current < 1) previous.current.setEffectiveWeight(1 - fade.current);
+      if (fade.current < 1) previous.current.setEffectiveWeight(1 - blend);
       else {
         previous.current.stop();
         previous.current = null;

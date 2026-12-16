@@ -10,7 +10,7 @@ import { parseQuality } from '../preferences/quality';
 import { useStudioSound } from './useStudioSound';
 
 const StudioCanvas = lazy(() => import('../world/StudioCanvas'));
-const moveKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight']);
+const moveKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'KeyQ', 'KeyR']);
 
 class StudioBoundary extends Component<{ onFailure: () => void; children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -325,7 +325,7 @@ export function StudioEntry() {
         <p id="studio-controls">
           {active ? (
             <>
-              <span className="studio-keyboard-hint">WASD or arrows to move. Drag to look. E to use the computer. Esc to release.</span>
+              <span className="studio-keyboard-hint">WASD or arrows to walk. Hold Shift to run. Q/R to turn in place. Drag to look. E to use the computer. Esc to release.</span>
               <span className="studio-touch-hint">Drag the movement pad to walk. Drag the view to look.</span>
             </>
           ) : propFallback ? 'Some studio art could not load. Using greybox pieces.' : 'Explore the studio or use the computer.'}

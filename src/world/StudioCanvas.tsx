@@ -9,7 +9,7 @@ import type { Group, MeshStandardMaterial, PerspectiveCamera, PointLight } from 
 import type { Advance, Sequence } from '../interactions/sequence';
 import { canReachPC, timing } from '../interactions/sequence';
 import { seatWaypoints } from '../interactions/seat';
-import { createMotionState, stepCapsule } from '../character/movement';
+import { createMotionState, RUN_SPEED, stepCapsule, turnDirection, wantsRun, WALK_SPEED } from '../character/movement';
 import type { Input } from '../character/movement';
 import { anchors, blocks, CAPSULE_CENTER, CAPSULE_HALF_SEGMENT, CAPSULE_RADIUS, colliders, STEP } from './room';
 import type { Point } from './room';
@@ -21,7 +21,7 @@ import type { Quality } from '../preferences/quality';
 import { BlenderRoom } from './BlenderRoom';
 import { AnimatedAvatar } from './AnimatedAvatar';
 import type { AvatarSample } from './AnimatedAvatar';
-import { avatarSeatOffset } from './avatar-fit';
+import { avatarSeatOffset, RUN_STRIDE, STRIDE_LENGTH, TURN_ANGLE } from './avatar-fit';
 
 const colors = { floor: '#504840', wall: '#383738', wood: '#976745', equipment: '#24252a' };
 const frontCameraGroups = interactionGroups(0, [0]);
@@ -144,12 +144,11 @@ function Avatar({ input, interaction, onArtFailure }: {
   const screenCamera = useMemo(() => new Vector3(), []);
   const armGoal = useMemo(() => new Vector3(), []);
   const armDown = useMemo(() => new Vector3(0, -1, 0), []);
-  const phase = useRef(0);
   const stride = useRef(0);
   const facing = useRef(0);
   const [spawnX, spawnY, spawnZ] = anchors.Spawn_Player;
   const state = useRef(createMotionState());
-  const animation = useRef<AvatarSample>({ stage: 'loading', time: 0, worldDistance: 0, walking: false, reduced: false });
+  const animation = useRef<AvatarSample>({ stage: 'loading', time: 0, gaitPhase: 0, walking: false, running: false, turn: 0, turnProgress: 0, reduced: false });
   const { world, rapier } = useRapier();
   const controller = useRef<ReturnType<typeof world.createCharacterController> | null>(null);
   const view = useMemo(() => ({
@@ -226,10 +225,24 @@ function Avatar({ input, interaction, onArtFailure }: {
         eligible.current = inRange;
         interaction.eligibility(inRange);
       }
-      const delta = stepCapsule(player, playerCollider, motor, state.current, input);
-      const speed = Math.hypot(delta.x, delta.z) / STEP;
-      stride.current = Math.min(1, speed / 1.7);
-      if (speed > 0.08) facing.current = Math.atan2(-delta.x, -delta.z);
+      const prior = animation.current;
+      const run = wantsRun(input) && !interaction.reducedMotion();
+      const delta = stepCapsule(player, playerCollider, motor, state.current, input, run ? RUN_SPEED : WALK_SPEED);
+      const travelled = Math.hypot(delta.x, delta.z);
+      const speed = travelled / STEP;
+      prior.running = run && speed > WALK_SPEED + 0.12;
+      prior.gaitPhase = (prior.gaitPhase + travelled / (prior.running ? RUN_STRIDE : STRIDE_LENGTH)) % 1;
+      stride.current = Math.min(1, speed / WALK_SPEED);
+      const turn = speed < 0.08 ? turnDirection(input) : 0;
+      if (turn !== prior.turn) prior.turnProgress = 0;
+      prior.turn = turn;
+      if (turn) {
+        const radians = 1.45 * STEP;
+        facing.current += turn * radians;
+        prior.turnProgress = (prior.turnProgress + radians / TURN_ANGLE) % 1;
+      } else if (speed > 0.08) {
+        facing.current = Math.atan2(-delta.x, -delta.z);
+      }
       return;
     }
 
@@ -238,6 +251,8 @@ function Avatar({ input, interaction, onArtFailure }: {
       interaction.eligibility(false);
     }
     stride.current = 0;
+    animation.current.running = false;
+    animation.current.turn = 0;
     if (sequence.phase !== 'align') return;
 
     alignAge.current += STEP;
@@ -265,11 +280,13 @@ function Avatar({ input, interaction, onArtFailure }: {
       path.current.shift();
       return;
     }
-    const scale = Math.min(1, STEP * 1.7 / remaining);
+    const scale = Math.min(1, STEP * WALK_SPEED / remaining);
     motor.computeColliderMovement(playerCollider, { x: x * scale, y: -0.008, z: z * scale });
     const offset = motor.computedMovement();
     player.setNextKinematicTranslation({ x: pose.x + offset.x, y: pose.y + offset.y, z: pose.z + offset.z });
-    stride.current = Math.min(1, Math.hypot(offset.x, offset.z) / (STEP * 1.7));
+    const travelled = Math.hypot(offset.x, offset.z);
+    animation.current.gaitPhase = (animation.current.gaitPhase + travelled / STRIDE_LENGTH) % 1;
+    stride.current = Math.min(1, travelled / (STEP * WALK_SPEED));
     facing.current = Math.atan2(-x, -z);
   });
 
@@ -305,7 +322,6 @@ function Avatar({ input, interaction, onArtFailure }: {
     clock.time += Math.min(frameDelta, 0.1);
     animation.current.stage = stage;
     animation.current.time = clock.time;
-    animation.current.worldDistance += stride.current * 1.7 * dt;
     animation.current.walking = stride.current > 0.056;
     animation.current.reduced = reduced;
     let seating = 0;
@@ -352,9 +368,9 @@ function Avatar({ input, interaction, onArtFailure }: {
       seated ? MathUtils.lerp(parked.current[2], anchors.Seat_Root[2], seating) - p.z - reach * 0.13 : 0,
     );
     const angle = MathUtils.euclideanModulo(facing.current - avatar.rotation.y + Math.PI, Math.PI * 2) - Math.PI;
-    avatar.rotation.y += angle * (1 - Math.exp(-14 * dt));
-    phase.current += dt * 9;
-    const swing = Math.sin(phase.current) * 0.58 * stride.current;
+    if (animation.current.turn) avatar.rotation.y = facing.current;
+    else avatar.rotation.y += angle * (1 - Math.exp(-14 * dt));
+    const swing = Math.cos(animation.current.gaitPhase * Math.PI * 2) * 0.39 * stride.current;
     if (leftLeg.current && rightLeg.current && leftArm.current && rightArm.current && leftShin.current && rightShin.current) {
       leftLeg.current.rotation.x = swing + seating * 1.52;
       rightLeg.current.rotation.x = -swing + seating * 1.52;

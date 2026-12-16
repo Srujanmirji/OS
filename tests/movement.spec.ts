@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import RAPIER from '@dimforge/rapier3d-compat';
-import { createMotionState, movementInput, stepCapsule } from '../src/character/movement';
+import { createMotionState, movementInput, RUN_SPEED, stepCapsule, turnDirection, wantsRun } from '../src/character/movement';
 import { anchors, CAPSULE_CENTER, CAPSULE_HALF_SEGMENT, CAPSULE_RADIUS, colliders, STEP } from '../src/world/room';
 
 test.beforeAll(async () => {
@@ -21,10 +21,10 @@ function simulate() {
   const state = createMotionState();
   world.step();
   return {
-    walk(keys: string[], ticks: number, active = true) {
+    walk(keys: string[], ticks: number, active = true, speed?: number) {
       const input = { active, keys: new Set(keys), stickX: 0, stickY: 0, yaw: 0 };
       for (let step = 0; step < ticks; step += 1) {
-        stepCapsule(body, capsule, controller, state, input);
+        stepCapsule(body, capsule, controller, state, input, speed);
         world.step();
       }
       return body.translation();
@@ -67,4 +67,27 @@ test('the capsule stays within room corners and diagonal input retains a unit le
   }
   const vector = movementInput({ active: true, keys: new Set(['KeyW', 'KeyD']), stickX: 0, stickY: 0, yaw: 1.25 });
   expect(Math.hypot(vector.x, vector.z)).toBeCloseTo(1);
+});
+
+test('running accelerates movement without changing collision, and turning does not strafe', () => {
+  const slow = simulate();
+  const fast = simulate();
+  try {
+    const walk = slow.walk(['KeyW'], 18);
+    const run = fast.walk(['KeyW', 'ShiftLeft'], 18, true, RUN_SPEED);
+    expect(run.z).toBeLessThan(walk.z - 0.15);
+    const stop = fast.walk(['KeyS', 'ShiftLeft'], 180, true, RUN_SPEED);
+    expect(stop.z).toBeLessThanOrEqual(2.25);
+    const input = { active: true, keys: new Set(['KeyQ', 'ShiftRight']), stickX: 0, stickY: 0, yaw: 0 };
+    expect(wantsRun(input)).toBe(true);
+    expect(turnDirection(input)).toBe(1);
+    expect(movementInput(input)).toEqual({ x: 0, z: 0 });
+    input.keys.add('KeyR');
+    expect(turnDirection(input)).toBe(0);
+    input.active = false;
+    expect(wantsRun(input)).toBe(false);
+  } finally {
+    slow.free();
+    fast.free();
+  }
 });

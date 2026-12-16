@@ -375,7 +375,7 @@ p { max-inline-size: 65ch; margin-block: var(--space-sm) 0; overflow-wrap: anywh
   background: var(--obsidian);
 }
 
-.universe-viewport { position: absolute; inset: 0; touch-action: pan-y; }
+.universe-viewport { position: absolute; inset: 0; touch-action: pan-y pinch-zoom; }
 .universe-viewport:focus-visible, .universe-panel:focus-visible { outline-offset: -3px; }
 
 .universe-status {
@@ -396,8 +396,16 @@ p { max-inline-size: 65ch; margin-block: var(--space-sm) 0; overflow-wrap: anywh
   border-inline-start: 1px solid var(--graphite);
 }
 
-.universe-panel h4 { font-size: var(--heading); margin: 0 0 var(--space-md); }
-.universe-panel > .studio-button { display: block; margin-block-start: var(--space-md); }
+.universe-panel-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+  margin-block-end: var(--space-md);
+}
+
+.universe-panel h4 { font-size: var(--heading); margin: 0; }
 
 .universe-footer {
   display: flex;
@@ -409,6 +417,15 @@ p { max-inline-size: 65ch; margin-block: var(--space-sm) 0; overflow-wrap: anywh
 #plaza-controls { margin: 0; color: var(--ash); font-size: var(--small); }
 #plaza-controls:empty { display: none; }
 
+.universe-arrival {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--ash);
+  font-size: var(--small);
+}
+
+.universe-arrival:empty { position: absolute; }
+
 .universe-map {
   display: grid;
   inline-size: 100%;
@@ -417,7 +434,7 @@ p { max-inline-size: 65ch; margin-block: var(--space-sm) 0; overflow-wrap: anywh
 }
 
 .universe-map button { padding-inline: var(--space-xs); }
-.universe-map button[aria-current="true"] { border-color: var(--signal); }
+.universe-map button[aria-current="location"] { border-color: var(--signal); }
 
 @media (min-width: 48rem) {
   .universe-map { grid-template-columns: repeat(4, minmax(0, 1fr)); }

@@ -2,7 +2,7 @@ import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
 import { CapsuleCollider, CuboidCollider, Physics, RigidBody, useBeforePhysicsStep, useRapier } from '@react-three/rapier';
 import type { RapierCollider, RapierRigidBody } from '@react-three/rapier';
 import { Suspense, useEffect, useMemo, useRef } from 'react';
-import { CanvasTexture, MathUtils, Vector3 } from 'three';
+import { Box3, CanvasTexture, MathUtils, Raycaster, Vector2, Vector3 } from 'three';
 import type { Group } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import campusUrl from '../../art/exports/universe/campus.glb?url';
@@ -227,6 +227,47 @@ function GreyboxGround() {
   );
 }
 
+function BuildingPicker({ link }: { link: UniverseLink }) {
+  const { camera, gl } = useThree();
+  useEffect(() => {
+    const raycaster = new Raycaster();
+    const point = new Vector2();
+    const intersection = new Vector3();
+    const targets = buildings.map((building) => {
+      const [width, height, depth] = building.size;
+      const [x, y, z] = building.position;
+      const rotated = Math.abs(Math.sin(building.facing)) > 0.5;
+      return {
+        id: building.id,
+        bounds: new Box3().setFromCenterAndSize(
+          new Vector3(x, y + height / 2, z),
+          new Vector3(rotated ? depth : width, height, rotated ? width : depth),
+        ),
+      };
+    });
+
+    link.pick = (x, y) => {
+      const bounds = gl.domElement.getBoundingClientRect();
+      if (bounds.width === 0 || bounds.height === 0) return null;
+      point.set(((x - bounds.left) / bounds.width) * 2 - 1, 1 - ((y - bounds.top) / bounds.height) * 2);
+      raycaster.setFromCamera(point, camera);
+      let nearest: BuildingId | null = null;
+      let distance = Infinity;
+      for (const target of targets) {
+        const hit = raycaster.ray.intersectBox(target.bounds, intersection);
+        if (!hit) continue;
+        const next = raycaster.ray.origin.distanceToSquared(hit);
+        if (next >= distance) continue;
+        nearest = target.id;
+        distance = next;
+      }
+      return nearest;
+    };
+    return () => { link.pick = null; };
+  }, [camera, gl, link]);
+  return null;
+}
+
 function PlayerShadow() {
   const texture = useMemo(() => {
     const canvas = document.createElement('canvas');
@@ -295,6 +336,7 @@ function Player({ input, link, reducedMotion, onReady }: {
       pose.current.walking = false;
       near.current = building.id;
       link.near(building.id);
+      link.arrived(building.id);
       return;
     }
 
@@ -386,6 +428,7 @@ export default function UniverseCanvas({ input, link, paused, reducedMotion, onR
       <hemisphereLight args={['#d4def0', '#5a4a3c', 2.2]} />
       <directionalLight position={[-18, 22, 12]} color="#ffd2a1" intensity={1.6} />
       <CanvasStatus onFailure={onFailure} />
+      <BuildingPicker link={link} />
       <Suspense fallback={null}>
         <Physics timeStep={STEP} colliders={false}>
           <GroundColliders />

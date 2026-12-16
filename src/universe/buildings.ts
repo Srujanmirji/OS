@@ -58,4 +58,6 @@ export function nearestDoor(x: number, z: number): BuildingId | null {
 export type UniverseLink = {
   destination: BuildingId | null;
   near: (id: BuildingId | null) => void;
+  arrived: (id: BuildingId) => void;
+  pick: ((x: number, y: number) => BuildingId | null) | null;
 };

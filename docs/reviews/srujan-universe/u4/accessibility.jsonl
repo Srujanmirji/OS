@@ -1,0 +1,12 @@
+{"width":320,"state":"entry","violations":[],"incomplete":[{"id":"color-contrast","targets":[[".text-action > span"]]}]}
+{"width":320,"state":"arrival","violations":[],"incomplete":[{"id":"color-contrast","targets":[[".text-action > span"]]}]}
+{"width":320,"state":"panel","violations":[],"incomplete":[{"id":"color-contrast","targets":[[".text-action > span"]]}]}
+{"width":320,"keyboard":"passed","returnFocus":true}
+{"width":375,"state":"entry","violations":[],"incomplete":[{"id":"color-contrast","targets":[[".text-action > span"]]}]}
+{"width":375,"state":"arrival","violations":[],"incomplete":[{"id":"color-contrast","targets":[[".text-action > span"]]}]}
+{"width":375,"state":"panel","violations":[],"incomplete":[{"id":"color-contrast","targets":[[".text-action > span"]]}]}
+{"width":375,"keyboard":"passed","returnFocus":true}
+{"width":1280,"state":"entry","violations":[],"incomplete":[{"id":"color-contrast","targets":[[".text-action > span"]]}]}
+{"width":1280,"state":"arrival","violations":[],"incomplete":[{"id":"color-contrast","targets":[[".text-action > span"]]}]}
+{"width":1280,"state":"panel","violations":[],"incomplete":[{"id":"color-contrast","targets":[[".text-action > span"]]}]}
+{"width":1280,"keyboard":"passed","returnFocus":true}

@@ -339,4 +339,12 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - [x] Build final Blender art for the plaza, Institute, Company, Workshop, and Contact. Export the campus as one lazy GLB with separate Rapier colliders and a playable greybox on asset failure.
 - PASS — All 36 production Playwright checks passed in hardware-accelerated Chrome. PC handoff, 20 reduced-motion round trips, and the failed-campus fallback passed. TypeScript, lint, kit validation, and production build passed.
 - PASS — The 845,976-byte GLB matched the packaged export. Khronos reported zero errors or warnings, and the runtime checker confirmed all ten anchors. Two moving Chrome samples averaged 52.2–58.4 draws per frame and fewer than 57,000 triangles per frame. [U3 captures and QA](docs/reviews/srujan-universe/u3/README.md).
-- OPEN — Final campus art signoff and physical iPhone checks remain pending. U4 has not started.
+- PASS — Owner approved the U3 campus art.
+
+### Srujan Universe U4 touch travel and accessibility
+
+- [x] Tap a visible building to travel to its doorstep. Keep horizontal camera drags, vertical page scroll, and the DOM map available.
+- [x] Announce arrivals and expose the current map location. Place Close building beside the heading and restore focus on panel close and studio return.
+- PASS — Keyboard and reflow checks passed at 320, 375, and 1280 px. Nine axe scans reported zero violations. [Screenshots and accessibility results](docs/reviews/srujan-universe/u4/README.md).
+- PASS — All 37 production Playwright tests passed in hardware-accelerated Chrome, including tap-to-travel, scroll, the animated PC handoff, 20 reduced-motion round trips, and suspended-frame recovery. TypeScript, lint, build, kit, and campus validation passed.
+- DEFERRED — Physical iPhone touch and performance were skipped at the owner's request after the Mac reported the phone as unavailable. Spoken VoiceOver behavior was not measured.

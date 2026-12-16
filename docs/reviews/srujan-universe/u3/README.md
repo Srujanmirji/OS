@@ -23,4 +23,4 @@ Chrome with Metal on Apple M5, 120 frames of forward walking per viewport. These
 | 375 px | 16.7 ms | 52.2 | 56,647 |
 | 1280 px | 16.8 ms | 58.4 | 56,924 |
 
-The measured draw and triangle averages fit the Low-tier planning budgets. Final campus art approval and physical iPhone checks remain open.
+The measured draw and triangle averages fit the Low-tier planning budgets. The owner approved the campus art. Physical iPhone checks were deferred at the owner’s request during U4.

@@ -167,7 +167,7 @@ test('the plaza supports walking, fast travel, four building panels, and Escape 
     await expect(building).toBeFocused();
     await expect(building).toContainText(content);
     await building.getByRole('button', { name: 'Close building' }).click();
-    await expect(movement).toBeFocused();
+    await expect(door).toBeFocused();
   }
 
   await studio.getByRole('button', { name: 'Back to studio' }).click();
@@ -192,6 +192,75 @@ test('a compact plaza keeps its map, Contact, and return path available when its
   await expect(contact).toBeFocused();
   await studio.getByRole('button', { name: 'Back to studio' }).click();
   await expect(viewport).toBeFocused();
+});
+
+test.describe('plaza touch travel', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+  test('tapping a facade travels, swiping does not, and building focus returns', async ({ page, context }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const { studio, viewport } = await approachComputer(page);
+    await studio.getByRole('button', { name: 'Use computer' }).tap();
+    const plaza = studio.getByRole('region', { name: 'Plaza', exact: true });
+    const movement = plaza.getByRole('group', { name: 'Plaza movement area' });
+    await expect(plaza.getByText('Tap a building to travel there.', { exact: false })).toBeVisible({ timeout: 15000 });
+    await expect(movement).toHaveCSS('touch-action', 'pan-y pinch-zoom');
+    const canvas = movement.locator('canvas');
+    await canvas.scrollIntoViewIfNeeded();
+    const bounds = await canvas.boundingBox();
+    if (!bounds) throw new Error('The plaza does not have a canvas.');
+    const x = Math.round(bounds.x + bounds.width / 2);
+    const y = Math.round(bounds.y + bounds.height * 0.27);
+    const touch = await context.newCDPSession(page);
+    async function swipe(endX: number, endY: number) {
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+      try {
+        for (const part of [0.25, 0.5, 0.75, 1]) {
+          await touch.send('Input.dispatchTouchEvent', {
+            type: 'touchMove',
+            touchPoints: [{ x: x + (endX - x) * part, y: y + (endY - y) * part }],
+          });
+        }
+      } finally {
+        await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      }
+    }
+    try {
+      await swipe(x + 48, y);
+      await expect(plaza.getByRole('button', { name: /^Enter / })).toHaveCount(0);
+      const initialScroll = await page.evaluate(() => window.scrollY);
+      await swipe(x, y - 100);
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(initialScroll);
+      await expect(plaza.getByRole('button', { name: /^Enter / })).toHaveCount(0);
+    } finally {
+      await touch.detach();
+    }
+    await plaza.getByRole('button', { name: 'Back to studio' }).tap();
+    await expect(viewport).toBeFocused();
+    await studio.getByRole('button', { name: 'Use computer' }).tap();
+    await expect(plaza.getByText('Tap a building to travel there.', { exact: false })).toBeVisible({ timeout: 15000 });
+    await canvas.scrollIntoViewIfNeeded();
+    const initialView = await canvas.boundingBox();
+    if (!initialView) throw new Error('The reopened plaza does not have a canvas.');
+    await page.touchscreen.tap(
+      Math.round(initialView.x + initialView.width / 2),
+      Math.round(initialView.y + initialView.height * 0.27),
+    );
+    const door = plaza.getByRole('button', { name: 'Enter Institute' });
+    await expect(door).toBeVisible();
+    await expect(plaza.getByText('Arrived at Institute.', { exact: true })).toBeVisible();
+    await expect(plaza.getByRole('button', { name: 'Travel to Institute' })).toHaveAttribute('aria-current', 'location');
+    await door.tap();
+    const institute = plaza.getByRole('region', { name: 'Institute', exact: true });
+    await expect(institute).toBeFocused();
+    await institute.getByRole('button', { name: 'Close building' }).tap();
+    await expect(door).toBeFocused();
+    await plaza.getByRole('button', { name: 'Travel to Contact' }).tap();
+    await expect(plaza.getByText('Arrived at Contact.', { exact: true })).toBeVisible();
+    await plaza.getByRole('button', { name: 'Back to studio' }).tap();
+    await expect(viewport).toBeFocused();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  });
 });
 
 test('campus art loads after the handoff and a failed GLB leaves the plaza playable', async ({ page }) => {
@@ -277,13 +346,19 @@ test('opting in to sound plays the startup cue and stays muted after reload', as
 
 test('return from the plaza restores controls while animation frames are suspended', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.addInitScript(() => {
+    const requestFrame = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (callback) => requestFrame((time) => {
+      if (!document.documentElement.hasAttribute('data-suspend-test-frames')) callback(time);
+    });
+  });
   const { studio, viewport } = await approachComputer(page);
   await page.keyboard.press('e');
   await expect(studio.getByRole('group', { name: 'Plaza movement area' })).toBeFocused();
 
   // Keep the page visible and its timers running while withholding render frames.
   await page.evaluate(() => {
-    window.requestAnimationFrame = () => 0;
+    document.documentElement.setAttribute('data-suspend-test-frames', '');
   });
   await page.keyboard.press('Escape');
   await expect(studio.getByText('Returning to the studio…')).toBeVisible();

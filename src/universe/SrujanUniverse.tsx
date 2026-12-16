@@ -8,6 +8,7 @@ import { buildingById, buildings } from './buildings';
 import type { BuildingId, UniverseLink } from './buildings';
 
 const UniverseCanvas = lazy(() => import('./UniverseCanvas'));
+const TAP_SLOP = 8;
 const movementKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight']);
 
 function BuildingContent({ id }: { id: BuildingId }) {
@@ -38,7 +39,9 @@ export function SrujanUniverse({ exit, paused, reducedMotion }: {
   reducedMotion: () => boolean;
 }) {
   const input = useRef<Input>({ active: false, keys: new Set(), stickX: 0, stickY: 0, yaw: 0 });
-  const drag = useRef<{ x: number; id: number; element: HTMLElement } | null>(null);
+  const drag = useRef<{
+    startX: number; startY: number; x: number; moved: boolean; id: number; element: HTMLElement;
+  } | null>(null);
   const stick = useRef<{ id: number; element: HTMLButtonElement } | null>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
@@ -46,11 +49,12 @@ export function SrujanUniverse({ exit, paused, reducedMotion }: {
   const returnFromPanel = useRef(false);
   const fallbackMap = useRef<HTMLElement>(null);
   const [near, setNear] = useState<BuildingId | null>(null);
+  const [arrival, setArrival] = useState<BuildingId | null>(null);
   const [open, setOpen] = useState<BuildingId | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'fallback'>('loading');
   const [artFailed, setArtFailed] = useState(false);
   const noteArtFailure = useCallback(() => setArtFailed(true), []);
-  const link = useMemo<UniverseLink>(() => ({ destination: null, near: setNear }), []);
+  const link = useMemo<UniverseLink>(() => ({ destination: null, near: setNear, arrived: setArrival, pick: null }), []);
 
   const release = useCallback(() => {
     const controls = input.current;
@@ -67,6 +71,7 @@ export function SrujanUniverse({ exit, paused, reducedMotion }: {
   const ready = useCallback(() => setStatus((value) => value === 'loading' ? 'ready' : value), []);
   const fail = useCallback(() => {
     release();
+    setArrival(null);
     setStatus('fallback');
   }, [release]);
 
@@ -87,10 +92,10 @@ export function SrujanUniverse({ exit, paused, reducedMotion }: {
   }, [status, paused, release, fail]);
 
   useEffect(() => {
-    if (open) panel.current?.focus({ preventScroll: true });
+    if (open) panel.current?.focus();
     else if (returnFromPanel.current) {
       returnFromPanel.current = false;
-      (panelTrigger.current ?? viewport.current)?.focus({ preventScroll: true });
+      (panelTrigger.current ?? viewport.current)?.focus();
       panelTrigger.current = null;
     } else if (status === 'fallback') fallbackMap.current?.querySelector('button')?.focus({ preventScroll: true });
   }, [open, status]);
@@ -98,6 +103,7 @@ export function SrujanUniverse({ exit, paused, reducedMotion }: {
   function showBuilding(id: BuildingId, trigger: HTMLButtonElement | null = null) {
     release();
     panelTrigger.current = trigger;
+    setArrival(null);
     setOpen(id);
   }
 
@@ -106,16 +112,18 @@ export function SrujanUniverse({ exit, paused, reducedMotion }: {
     setOpen(null);
   }
 
-  function visit(id: BuildingId, trigger: HTMLButtonElement) {
-    if (status === 'fallback') {
-      showBuilding(id, trigger);
-      return;
-    }
+  function travel(id: BuildingId, scrollToFocus = false) {
     release();
     setOpen(null);
     setNear(null);
+    setArrival(null);
     link.destination = id;
-    viewport.current?.focus({ preventScroll: true });
+    viewport.current?.focus({ preventScroll: !scrollToFocus });
+  }
+
+  function visit(id: BuildingId, trigger: HTMLButtonElement, keyboard: boolean) {
+    if (status === 'fallback') showBuilding(id, trigger);
+    else travel(id, keyboard);
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -131,20 +139,41 @@ export function SrujanUniverse({ exit, paused, reducedMotion }: {
   }
 
   function beginOrbit(event: PointerEvent<HTMLDivElement>) {
-    if (open || paused || status !== 'ready' || event.button !== 0 || drag.current) return;
-    event.currentTarget.focus({ preventScroll: true });
-    drag.current = { id: event.pointerId, element: event.currentTarget, x: event.clientX };
-    event.currentTarget.setPointerCapture(event.pointerId);
+    if (open || paused || status !== 'ready' || event.button !== 0 || !event.isPrimary || drag.current) return;
+    const element = event.currentTarget;
+    element.focus({ preventScroll: true });
+    drag.current = {
+      id: event.pointerId, element,
+      startX: event.clientX, startY: event.clientY, x: event.clientX, moved: false,
+    };
   }
 
   function orbit(event: PointerEvent<HTMLDivElement>) {
-    if (drag.current?.id !== event.pointerId) return;
-    input.current.yaw -= (event.clientX - drag.current.x) * 0.008;
-    drag.current.x = event.clientX;
+    const gesture = drag.current;
+    if (!gesture || gesture.id !== event.pointerId) return;
+    if (!gesture.moved) {
+      const dx = Math.abs(event.clientX - gesture.startX);
+      const dy = Math.abs(event.clientY - gesture.startY);
+      if (Math.max(dx, dy) < TAP_SLOP) return;
+      gesture.moved = true;
+      if (event.pointerType === 'touch' && dy > dx) {
+        drag.current = null;
+        return;
+      }
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }
+    input.current.yaw -= (event.clientX - gesture.x) * 0.008;
+    gesture.x = event.clientX;
   }
 
   function endOrbit(event: PointerEvent<HTMLDivElement>) {
-    if (drag.current?.id === event.pointerId) drag.current = null;
+    const gesture = drag.current;
+    if (!gesture || gesture.id !== event.pointerId) return;
+    drag.current = null;
+    if (event.type !== 'pointerup' || event.pointerType !== 'touch' || gesture.moved || paused) return;
+    if (Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY) >= TAP_SLOP) return;
+    const building = link.pick?.(event.clientX, event.clientY);
+    if (building) travel(building);
   }
 
   function steer(event: PointerEvent<HTMLButtonElement>) {
@@ -185,6 +214,9 @@ export function SrujanUniverse({ exit, paused, reducedMotion }: {
           onPointerDown={beginOrbit}
           onPointerMove={orbit}
           onPointerUp={endOrbit}
+          onPointerLeave={(event) => {
+            if (!event.currentTarget.hasPointerCapture(event.pointerId)) endOrbit(event);
+          }}
           onPointerCancel={endOrbit}
           onLostPointerCapture={endOrbit}
         >
@@ -223,9 +255,11 @@ export function SrujanUniverse({ exit, paused, reducedMotion }: {
         )}
         {open && (
           <section ref={panel} className="universe-panel" aria-labelledby="plaza-building-title" tabIndex={-1}>
-            <h4 id="plaza-building-title">{buildingById[open].title}</h4>
+            <header className="universe-panel-header">
+              <h4 id="plaza-building-title">{buildingById[open].title}</h4>
+              <button type="button" className="studio-button" onClick={closeBuilding}>Close building</button>
+            </header>
             <BuildingContent id={open} />
-            <button type="button" className="studio-button" onClick={closeBuilding}>Close building</button>
           </section>
         )}
       </div>
@@ -234,20 +268,23 @@ export function SrujanUniverse({ exit, paused, reducedMotion }: {
           {status === 'ready' && (
             <>
               <span className="studio-keyboard-hint">WASD or arrows to walk. Drag to look. Press E at a door.</span>
-              <span className="studio-touch-hint">Drag the movement pad to walk. Drag the view to look.</span>
+              <span className="studio-touch-hint">Tap a building to travel there. Drag the movement pad to walk.</span>
             </>
           )}
         </p>
+        <p className="universe-arrival" aria-live="polite" aria-atomic="true">
+          {arrival && near === arrival ? `Arrived at ${buildingById[arrival].title}.` : ''}
+        </p>
         {status === 'ready' && near && (
           <button type="button" className="studio-button" disabled={Boolean(open)}
-            onClick={() => showBuilding(near)}>
+            onClick={(event) => showBuilding(near, event.currentTarget)}>
             Enter {buildingById[near].title}
           </button>
         )}
         <nav ref={fallbackMap} className="universe-map" aria-label="Plaza map">
           {buildings.map(({ id, title }) => (
-            <button key={id} type="button" className="studio-button" aria-current={near === id || undefined}
-              onClick={(event) => visit(id, event.currentTarget)}>
+            <button key={id} type="button" className="studio-button" aria-current={near === id ? 'location' : undefined}
+              onClick={(event) => visit(id, event.currentTarget, event.detail === 0)}>
               {status === 'fallback' ? 'Open' : 'Travel to'} {title}
             </button>
           ))}

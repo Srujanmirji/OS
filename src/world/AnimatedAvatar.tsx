@@ -1,3 +1,4 @@
+import { dressSurfaces } from './studioMaterials';
 import { useFrame, useLoader } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { AnimationMixer, MathUtils, Mesh } from 'three';
@@ -110,5 +111,6 @@ export function AnimatedAvatar({ pose }: { pose: AvatarSample }) {
     mixer.update(0);
   });
 
+  useLayoutEffect(() => dressSurfaces(avatar), [avatar]);
   return <primitive object={avatar} />;
 }

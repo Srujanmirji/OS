@@ -49,8 +49,8 @@ def box(name, location, size, surface, target, bevel=0.0):
     return finish(obj, name, surface, target)
 
 
-def ellipsoid(name, location, size, surface, target, smooth=True):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=10, radius=1.0, location=location)
+def ellipsoid(name, location, size, surface, target, smooth=True, detail=(16, 10)):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=detail[0], ring_count=detail[1], radius=1.0, location=location)
     obj = bpy.context.object
     obj.scale = tuple(axis / 2 for axis in size)
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)

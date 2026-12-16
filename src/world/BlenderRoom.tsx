@@ -1,5 +1,7 @@
+import { StudioRug } from './StudioFloor';
+import { dressSurfaces } from './studioMaterials';
 import { useLoader } from '@react-three/fiber';
-import { useMemo } from 'react';
+import { useLayoutEffect, useMemo } from 'react';
 import { Mesh } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import roomUrl from '../../art/exports/studio/room.glb?url';
@@ -22,5 +24,6 @@ export function BlenderRoom() {
     return result;
   }, [scene]);
 
-  return <primitive object={room} />;
+  useLayoutEffect(() => dressSurfaces(room), [room]);
+  return <><primitive object={room} /><StudioRug /></>;
 }

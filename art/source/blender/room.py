@@ -5,6 +5,7 @@ import bpy
 
 from after_hours import foliage, join_parts, parquet, task_lamp, window_recess
 from studio_details import architecture, camera_wall, chair_details, workstation
+from studio_overhaul import cable_run, recessed_workstation, shelf_lighting
 from geometry import collection, material, move_to, world_box, world_point
 
 
@@ -44,20 +45,14 @@ def build_room(project, anchors, blocks):
     world_box("Ceiling", (0, 3.05, 1.1), (6, 0.1, 7.2), charcoal, environment)
     world_box("Rear skirting", (0, 0.046, -2.49), (6, 0.09, 0.024), graphite, environment)
 
-    # Individual slats are joined into a single visible mesh to keep the render cost low.
-    slats = [world_box(f"Slat {i:02}", (-1.54 + i * 0.123, 1.74, -2.461),
-                       (0.061, 2.05, 0.055), wood, environment, 0.003) for i in range(26)]
-    join_parts(slats, "Walnut acoustic slats")
+    recessed_workstation(environment, graphite, charcoal)
 
     camera_wall(environment)
     architecture(environment, graphite, wood, amber, paper)
     workstation(furniture, graphite, wood, cloth, paper, amber)
-    chair_details(furniture, graphite, cloth)
+    cable_run(furniture, graphite)
+    chair_details(furniture, graphite, paper)
 
-    world_box("Chair cushion", (0, 0.423, -0.66), (0.48, 0.074, 0.46), cloth, furniture, 0.029)
-    world_box("Chair backrest", (0, 0.692, -0.43), (0.46, 0.399, 0.086), cloth, furniture, 0.034)
-    world_box("Chair support", (0, 0.23, -0.65), (0.063, 0.3, 0.063), graphite, furniture, 0.01)
-    world_box("Chair rear link", (0, 0.47, -0.445), (0.08, 0.26, 0.052), graphite, furniture, 0.008)
     world_box("Low walnut credenza", (-2.2, 0.53, -1.35), (0.84, 1.06, 0.58), wood, furniture, 0.022)
     for height in (0.36, 0.69):
         join_parts([
@@ -79,6 +74,7 @@ def build_room(project, anchors, blocks):
 
     join_parts([obj for obj in furniture.objects if obj.name.startswith("Book ")], "Books")
     join_parts([obj for obj in furniture.objects if obj.name.startswith("Bookcase ")], "Bookcase frame")
+    shelf_lighting(furniture, graphite)
 
     for name, position in anchors.items():
         obj = bpy.data.objects.new(name, None)

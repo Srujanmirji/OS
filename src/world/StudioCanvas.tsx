@@ -1,3 +1,4 @@
+import { FootShadow } from './StudioFloor';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import {
   CapsuleCollider, CuboidCollider, interactionGroups, Physics, RigidBody, useBeforePhysicsStep, useRapier,
@@ -391,6 +392,7 @@ function Avatar({ input, interaction, onArtFailure }: {
     <RigidBody ref={body} type="kinematicPosition" colliders={false} position={[spawnX, spawnY + CAPSULE_CENTER + 0.02, spawnZ]}>
       <CapsuleCollider ref={capsule} args={[CAPSULE_HALF_SEGMENT, CAPSULE_RADIUS]} />
       <group ref={visual} position={[0, -CAPSULE_CENTER, 0]}>
+        <FootShadow />
         <StudioAsset fallback={(
           <>
             <mesh position={[0, 1.19, 0]}><boxGeometry args={[0.42, 0.53, 0.25]} /><meshStandardMaterial color="#697d7d" /></mesh>
@@ -455,9 +457,10 @@ export default function StudioCanvas({
       <color attach="background" args={['#161719']} />
       <hemisphereLight args={['#c7d8ed', '#aa8e79', 1.38]} />
       <pointLight position={[-0.53, 1.27, -1.64]} color="#ffc17d" intensity={2.15} distance={3.15} />
-      {[-0.79, 0.79].map((x) => (
-        <pointLight key={x} position={[x, 2.6, -1.86]} color="#ffb474" intensity={1.45} distance={3.4} />
+      {[-0.84, 0.84].map((x) => (
+        <pointLight key={x} position={[x, 2.59, -1.97]} color="#ffc08b" intensity={0.91} distance={3.4} />
       ))}
+      <pointLight position={[0, 1.04, -1.85]} color="#ffd09b" intensity={0.34} distance={1.72} />
       <directionalLight
         position={[3, 2.8, 1.5]} color="#cfdeff" intensity={1.65}
         castShadow={high} shadow-mapSize={[512, 512]} shadow-normalBias={0.015} shadow-radius={3}

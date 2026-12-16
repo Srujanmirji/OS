@@ -4,8 +4,9 @@ import { readFile } from 'node:fs/promises';
 import { URL } from 'node:url';
 import { AnimationMixer, Box3, FrontSide, Triangle, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { dressSurfaces } from '../src/world/studioMaterials.ts';
 import { anchors } from '../src/world/room.ts';
-import { avatarSeatOffset } from '../src/world/avatar-fit.ts';
+import { avatarSeatOffset, STRIDE_LENGTH } from '../src/world/avatar-fit.ts';
 
 const { assets } = JSON.parse(await readFile(new URL('../art/studio-manifest.json', import.meta.url), 'utf8'));
 const roomSpec = assets.find(({ id }) => id === 'studio-room');
@@ -30,7 +31,29 @@ async function readModel(id, spec) {
   return model;
 }
 
+function checkFinish(root, name) {
+  const target = root.getObjectsByProperty('isMesh', true).find((part) => part.material.name === name);
+  assert.ok(target, 'Missing finish ' + name);
+  const { geometry, material } = target;
+  const restore = dressSurfaces(root);
+  assert.notEqual(target.geometry, geometry);
+  assert.notEqual(target.material, material);
+  assert.equal(target.geometry.attributes.uv.count, geometry.attributes.position.count);
+  assert.ok(target.geometry.attributes.uv.array.every(Number.isFinite));
+  const texture = target.material.map;
+  assert.ok(texture.isDataTexture && texture.image.width <= 512);
+  const disposed = new Set();
+  for (const resource of [texture, target.geometry, target.material]) {
+    resource.addEventListener('dispose', () => disposed.add(resource));
+  }
+  restore();
+  assert.equal(disposed.size, 3);
+  assert.equal(target.geometry, geometry);
+  assert.equal(target.material, material);
+}
+
 const room = await readModel('room', roomSpec);
+checkFinish(room.scene, 'Oiled walnut');
 const extent = new Box3().setFromObject(room.scene);
 assert.ok(extent.getSize(new Vector3()).distanceTo(new Vector3(...roomSpec.dimensions)) < 1e-4);
 assert.ok(Math.abs(extent.min.y) < 1e-4, 'Floor must be at Y=0');
@@ -51,21 +74,41 @@ assert.ok(accessories, 'Missing desk equipment');
 const powerButton = new Vector3(...anchors.Power_Button);
 const screen = new Box3().setFromCenterAndSize(new Vector3(...anchors.Monitor_Surface), new Vector3(0.68, 0.38, 0.01));
 room.scene.updateMatrixWorld(true);
-accessories.traverse((mesh) => {
-  if (!mesh.isMesh) return;
-  const { index, attributes: { position } } = mesh.geometry;
-  const triangle = new Triangle();
-  const nearest = new Vector3();
-  const vertex = (out, i) => out.fromBufferAttribute(position, index ? index.getX(i) : i).applyMatrix4(mesh.matrixWorld);
-  for (let i = 0; i < (index?.count ?? position.count); i += 3) {
-    vertex(triangle.a, i);
-    vertex(triangle.b, i + 1);
-    vertex(triangle.c, i + 2);
-    assert.ok(!screen.intersectsTriangle(triangle), 'Desk accessory intrudes into the monitor surface');
-    triangle.closestPointToPoint(powerButton, nearest);
-    assert.ok(nearest.distanceToSquared(powerButton) > 0.04 ** 2, 'Power button clearance');
-  }
-});
+const harness = room.scene.getObjectByName('Workstation_cable_harness');
+assert.ok(harness, 'Missing workstation cable routing');
+assert.ok(new Box3().setFromObject(harness).max.z < -1.4, 'Desk routing crosses the accessible aisle');
+const alcove = room.scene.getObjectByName('Workstation_alcove');
+assert.ok(alcove, 'Missing workstation alcove');
+assert.ok(new Box3().setFromObject(alcove).max.z < -2.30, 'Wall fittings intrude into the workstation');
+const slats = room.scene.getObjectByName('Walnut_acoustic_slats');
+assert.ok(slats?.isMesh && slats.geometry.hasAttribute('color'), 'Missing baked cove wash');
+const shelf = room.scene.getObjectByName('Recessed_shelf_lights');
+assert.ok(shelf, 'Missing recessed shelf lighting');
+const shelfBounds = new Box3().setFromObject(shelf);
+assert.ok(shelfBounds.min.x > 1.86 && shelfBounds.max.x < 2.48 && shelfBounds.max.z < -1.22,
+  'Shelf lighting exceeds its cabinet footprint');
+const nearTowers = room.scene.getObjectByName('Near_towers');
+const distantTowers = room.scene.getObjectByName('Distant_blue-hour_roofs');
+assert.ok(nearTowers && distantTowers, 'Missing city depth layers');
+assert.ok(new Box3().setFromObject(nearTowers).max.x < new Box3().setFromObject(distantTowers).min.x,
+  'City layers are not separated in depth');
+for (const dressing of [accessories, harness]) {
+  dressing.traverse((mesh) => {
+    if (!mesh.isMesh) return;
+    const { index, attributes: { position } } = mesh.geometry;
+    const triangle = new Triangle();
+    const nearest = new Vector3();
+    const vertex = (out, i) => out.fromBufferAttribute(position, index ? index.getX(i) : i).applyMatrix4(mesh.matrixWorld);
+    for (let i = 0; i < (index?.count ?? position.count); i += 3) {
+      vertex(triangle.a, i);
+      vertex(triangle.b, i + 1);
+      vertex(triangle.c, i + 2);
+      assert.ok(!screen.intersectsTriangle(triangle), 'Desk accessory intrudes into the monitor surface');
+      triangle.closestPointToPoint(powerButton, nearest);
+      assert.ok(nearest.distanceToSquared(powerButton) > 0.04 ** 2, 'Power button clearance');
+    }
+  });
+}
 const lamp = room.scene.getObjectByName('Task_lamp');
 assert.ok(lamp, 'Missing task lamp');
 const lampBounds = new Box3().setFromObject(lamp);
@@ -79,6 +122,7 @@ for (const [name, position] of Object.entries(anchors)) {
 
 const avatar = await readModel('avatar', avatarSpec);
 const { scene, animations } = avatar;
+checkFinish(scene, 'Avatar black hoodie');
 const expected = ['Idle', 'Walk', 'SitDown', 'SeatedIdle', 'PowerOn', 'StandUp'];
 assert.deepEqual(animations.map(({ name }) => name).sort(), expected.sort());
 assert.ok(animations.every(({ duration, tracks }) => duration > 0.5 && tracks.length >= 15));
@@ -113,6 +157,18 @@ function sample(name, progress) {
   scene.updateMatrixWorld(true);
 }
 
+// Include interpolated poses halfway between baked keys and both contacts.
+let maxDrift = 0;
+for (let i = 0; i <= 64; i++) {
+  sample('Walk', i / 64);
+  const ankle = scene.getObjectByName(i < 32 ? 'FootL' : 'FootR').getWorldPosition(new Vector3());
+  const expectedZ = ((i < 32 ? i : i - 32) / 64 - 0.25) * STRIDE_LENGTH;
+  maxDrift = Math.max(maxDrift, Math.hypot(ankle.z - expectedZ, ankle.y - 0.09));
+  const sole = new Box3().setFromObject(scene, true).min.y;
+  assert.ok(sole >= 0 && sole < 0.005, `Walk sole clearance at sample ${i}: ${sole}`);
+}
+console.log('Max support ankle drift (mm)', (maxDrift * 1000).toFixed(2));
+assert.ok(maxDrift < 0.003, 'Walk contact drift exceeds 3 mm');
 sample('Idle', 0);
 const rest = new Box3().setFromObject(scene, true);
 assert.ok(rest.min.y >= -0.005);

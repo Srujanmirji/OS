@@ -303,3 +303,20 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - PASS — All eight sampled headings retained a usable view in the Chrome replay. PC startup, animated monitor handoff, and return to movement also passed. [Before and after](docs/reviews/visual-overhaul/camera/README.md).
 - PASS — All 35 Playwright tests passed in hardware-accelerated Chrome. TypeScript, scoped lint, kit validation, and production build passed.
 - OPEN — Native Safari and physical iPhone camera verification remain open. The bookshelf still partially occludes the avatar at shallow angles.
+
+### Phase 9 native Safari camera retest
+
+- PASS — The pushed camera build rendered the window-side orbit in native macOS Safari. Three consecutive drags kept the studio visible at the observed angles. PC handoff and Exit to studio restored movement controls and focus. [Camera QA evidence](docs/reviews/visual-overhaul/camera/README.md).
+- OPEN — Physical iPhone orbit, current-build touch handoff, and sustained mobile performance remain open under P9-05.
+
+### Phase 9 compact touch orbit regression
+
+- [x] Add Playwright coverage for the window-side camera at 375 × 810 using the movement pad and eight orbit drags.
+- PASS — The pre-fix build reproduced the near-black obstruction. The corrected build passed the focused visual check in hardware-accelerated Chrome. [Camera QA evidence](docs/reviews/visual-overhaul/camera/README.md).
+- PASS — All 36 Playwright tests passed in hardware-accelerated Chrome. The dedicated visual check reported a skip under SwiftShader. TypeScript, scoped lint, kit validation, and production build passed.
+- OPEN — The paired iPhone was unreachable during this pass. The touch orbit, touch handoff, and sustained performance still need a physical-device lap.
+
+### Phase 9 five-minute compact studio run
+
+- PASS — The pushed build completed five minutes of touch-controlled movement in hardware-accelerated Chrome at a 390 × 844 mobile viewport. Minute p95 ranged from 9.0 to 9.3 ms, with a 158.2 ms longest frame. Post-GC heap fell, listeners stayed at 204, and Quick Access left zero offscreen draws. [Endurance evidence](docs/reviews/visual-overhaul/mobile/README.md).
+- OPEN — The paired iPhone was unreachable. Physical touch orbit, handoff, and sustained performance remain open under P9-05.

@@ -257,7 +257,8 @@ test('opting in to sound plays the startup cue and stays muted after reload', as
   await studio.getByRole('button', { name: 'Enable movement' }).click();
   await expect(viewport).toBeFocused();
   await page.keyboard.press('e');
-  await expect(studio.getByRole('button', { name: 'Exit to studio' })).toBeVisible();
+  // This test runs the full cinematic with software-rendered WebGL.
+  await expect(studio.getByRole('button', { name: 'Exit to studio' })).toBeVisible({ timeout: 10000 });
   await expect(page.locator('html')).toHaveAttribute('data-oscillators', '2');
   await page.reload();
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');

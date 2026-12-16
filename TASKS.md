@@ -191,3 +191,10 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - PASS: Owner approved the redesigned avatar on 2026-12-16.
 - PASS: Live studio in Chrome at 1280 × 820 on the dev build: [approach](docs/reviews/phase-9/hoodie/approach.jpg), [seated](docs/reviews/phase-9/hoodie/seated.jpg) and [boot](docs/reviews/phase-9/hoodie/boot.jpg). No clipping against the chair or desk and no page errors. The orange ring beside the bookshelf is an existing room prop.
 - OPEN: The P9-05 items. The concept's gaming chair is not built. Committed on its own; concurrent room and studio edits from another session were left uncommitted.
+
+### Phase 9 hoodie fit and material
+
+- [x] P9-13 Round the shoulder profile, soften the sleeve silhouette, taper the ribbed cuffs and lift the hoodie to a warmer charcoal. The [turnaround](docs/reviews/phase-9/hoodie-fit/turnaround.png) and [studio view](docs/reviews/phase-9/hoodie-fit/studio.jpg) show the revised fit.
+- Applied the changes to the approved asset from `ccab061` using `art/source/blender/refine_hoodie.py`. The Blender scene generator still describes a different avatar revision. To reproduce this release asset, export the baseline to a temporary path using `git show ccab061:art/exports/studio/avatar.glb` and pass the baseline and output paths to the Python script.
+- PASS — Asset checker confirmed all six clips, seat clearance, button reach and 0.96 mm support-ankle drift. The revised export is 755,200 bytes with 18,580 triangles and 12 meshes. The rig, clip data, skin weights and topology match the approved export byte for byte. Khronos reported zero errors or warnings. Lint, kit validation and the production build passed. Chrome also passed an in-engine approach, boot, desktop focus and return-to-studio check during visual review.
+- Chrome Playwright passed 32 of 33 in the full run. The sound test reached the monitor transition but exceeded its five-second desktop wait under software WebGL. The focused rerun passed after allowing ten seconds for the desktop, with the original oscillator and mute assertions.

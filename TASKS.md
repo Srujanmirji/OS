@@ -308,3 +308,10 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 
 - PASS — The pushed camera build rendered the window-side orbit in native macOS Safari. Three consecutive drags kept the studio visible at the observed angles. PC handoff and Exit to studio restored movement controls and focus. [Camera QA evidence](docs/reviews/visual-overhaul/camera/README.md).
 - OPEN — Physical iPhone orbit, current-build touch handoff, and sustained mobile performance remain open under P9-05.
+
+### Phase 9 compact touch orbit regression
+
+- [x] Add Playwright coverage for the window-side camera at 375 × 810 using the movement pad and eight orbit drags.
+- PASS — The pre-fix build reproduced the near-black obstruction. The corrected build passed the focused visual check in hardware-accelerated Chrome. [Camera QA evidence](docs/reviews/visual-overhaul/camera/README.md).
+- PASS — All 36 Playwright tests passed in hardware-accelerated Chrome. The dedicated visual check reported a skip under SwiftShader. TypeScript, scoped lint, kit validation, and production build passed.
+- OPEN — The paired iPhone was unreachable during this pass. The touch orbit, touch handoff, and sustained performance still need a physical-device lap.

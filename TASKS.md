@@ -192,12 +192,31 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - PASS: Live studio in Chrome at 1280 × 820 on the dev build: [approach](docs/reviews/phase-9/hoodie/approach.jpg), [seated](docs/reviews/phase-9/hoodie/seated.jpg) and [boot](docs/reviews/phase-9/hoodie/boot.jpg). No clipping against the chair or desk and no page errors. The orange ring beside the bookshelf is an existing room prop.
 - OPEN: The P9-05 items. The concept's gaming chair is not built. Committed on its own; concurrent room and studio edits from another session were left uncommitted.
 
+### Phase 9 gaming chair
+- [x] P9-09 Replace the desk chair with the concept's black racing-style chair: orange seam, shoulder slots, caster forks and S/OS headrest. The seat height and anchors are unchanged. Armrests are left out because the avatar enters the seat from the side. Review: [entry](docs/reviews/phase-9/gaming-chair/entry.jpg), [seated](docs/reviews/phase-9/gaming-chair/seated.jpg), [boot](docs/reviews/phase-9/gaming-chair/boot.jpg).
+- PASS: Studio asset checker (room 1,027,256 bytes, 31,228 triangles, 41 meshes), Khronos validator with zero errors and warnings on room.glb, TypeScript, lint, production build and all 33 Chrome Playwright tests. Frames of the monitor zoom show the camera clearing the headrest.
+- OPEN: The avatar.py committed in ccab061 is a later version from a concurrent session, not the source of the approved avatar.glb, and it fails to build with the committed geometry.py. The owner needs to choose which avatar to keep.
+
+### Follow-ups from the 2026-12-16 idea review
+Decision: [0009](docs/decisions/0009-skip-walk-and-desktop-first.md), kept as proposed by the owner. Superseded where it overlaps by [0010](docs/decisions/0010-srujan-universe.md).
+- [ ] P9-10 Add a "Go to desktop" control in the studio toolbar that opens the guest desktop without the walk, through the interaction state machine. Update PRD journey steps 2 to 4 and add a keyboard and touch Playwright test. Blocked on owner approval of 0009.
+- [ ] P9-11 Close P9-05 before any more studio art: physical phone frame times and load sizes against `docs/12-PERFORMANCE.md`, plus Safari zoom.
+- [ ] P9-12 Polish the guest desktop's project, resume and contact apps as the next priority, ahead of further room work.
+
 ### Phase 9 hoodie fit and material
 
 - [x] P9-13 Round the shoulder profile, soften the sleeve silhouette, taper the ribbed cuffs and lift the hoodie to a warmer charcoal. The [turnaround](docs/reviews/phase-9/hoodie-fit/turnaround.png) and [studio view](docs/reviews/phase-9/hoodie-fit/studio.jpg) show the revised fit.
 - Applied the changes to the approved asset from `ccab061` using `art/source/blender/refine_hoodie.py`. The Blender scene generator still describes a different avatar revision. To reproduce this release asset, export the baseline to a temporary path using `git show ccab061:art/exports/studio/avatar.glb` and pass the baseline and output paths to the Python script.
 - PASS — Asset checker confirmed all six clips, seat clearance, button reach and 0.96 mm support-ankle drift. The revised export is 755,200 bytes with 18,580 triangles and 12 meshes. The rig, clip data, skin weights and topology match the approved export byte for byte. Khronos reported zero errors or warnings. Lint, kit validation and the production build passed. Chrome also passed an in-engine approach, boot, desktop focus and return-to-studio check during visual review.
 - Chrome Playwright passed 32 of 33 in the full run. The sound test reached the monitor transition but exceeded its five-second desktop wait under software WebGL. The focused rerun passed after allowing ten seconds for the desktop, with the original oscillator and mute assertions.
+
+
+## Srujan Universe
+Decision: [0010](docs/decisions/0010-srujan-universe.md). Direction accepted by the owner on 2026-12-16; each phase needs its own go-ahead.
+- [ ] U1 Landing with the owner's photo and description, "Scroll to know more about me", scroll straight into the character, "Enter Srujan Universe", simplified studio UI. Needs: photo and permission, description text, visual direction confirmed.
+- [ ] U2 World greybox after the PC: plaza, Institute, Company, Workshop and Contact buildings, signposts, door panels, map with fast travel, return path and tests. Needs: education, experience and contact details (none are in `portfolio.json` yet).
+- [ ] U3 Blender art for the plaza and the four buildings, with asset checks and art signoff.
+- [ ] U4 Phone tap-to-travel, real-phone profiling, accessibility and release gate.
 
 ### Premium visual overhaul character review
 
@@ -320,3 +339,44 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 
 - PASS — The pushed build completed five minutes of touch-controlled movement in hardware-accelerated Chrome at a 390 × 844 mobile viewport. Minute p95 ranged from 9.0 to 9.3 ms, with a 158.2 ms longest frame. Post-GC heap fell, listeners stayed at 204, and Quick Access left zero offscreen draws. [Endurance evidence](docs/reviews/visual-overhaul/mobile/README.md).
 - OPEN — The paired iPhone was unreachable. Physical touch orbit, handoff, and sustained performance remain open under P9-05.
+
+### Phase 9 PC interruption check
+
+- PASS — Ten animated Escape interruptions across seating, startup, and monitor approach restored movement, focus, and PC reach each time. A final full handoff opened Resume and returned to the studio. A fresh 20-interruption follow-up also passed with zero page errors. [Interruption evidence](docs/reviews/visual-overhaul/interruptions/README.md).
+- OBSERVED — In the 20-cycle run, post-GC JavaScript heap measured 13.70 MiB initially, 15.13 MiB after 10, and 15.34 MiB after 20. DOM and listener counts stayed flat. Longer-term memory and GPU memory were outside the check.
+- OPEN — The paired iPhone was unreachable. Physical touch orbit, handoff, and sustained performance remain open under P9-05.
+
+### Phase 9 studio and guest desktop accessibility
+
+- [x] Expose Studio settings as a named group containing Graphics quality and Studio sound.
+- PASS — Axe reported zero violations and zero review items in ten production scans after the fix. At 375 and 1280 px, the keyboard path reached Resume, returned to movement, showed focus outlines, and fit without horizontal overflow. [Accessibility audit](docs/reviews/visual-overhaul/accessibility/README.md).
+- PASS — All 36 hardware-accelerated Chrome Playwright tests, scoped lint, kit validation, TypeScript, and production build passed.
+- OPEN — Spoken screen-reader behavior and physical iPhone interaction were outside this run.
+
+### Phase 9 Firefox engine smoke check
+
+- PASS — Playwright Firefox 162.0 on macOS rendered the current studio and passed keyboard movement, Escape cancellation, animated PC handoff, guest Resume focus, and return to studio. Direct Resume to Contact passed at 375 px with no horizontal overflow or page errors. [Firefox QA evidence](docs/reviews/visual-overhaul/firefox/README.md).
+- OPEN — Retail Firefox and physical iPhone interaction were outside this check.
+
+### Phase 9 production asset audit
+
+- PASS — All seven packaged GLBs matched their source exports by SHA-256 and passed glTF validation with zero errors or warnings. Room anchors, workstation props, and all eleven production avatar clips passed their checks.
+- PASS — Landing JavaScript was 78,733 bytes gzip. Cold studio preview transferred 4,618,482 bytes through readiness. Moving Low and High samples averaged under their draw and triangle budgets, with 9.3 ms p95 on both tiers in hardware-accelerated desktop Chrome with mobile emulation.
+- PASS — TypeScript, scoped lint, production build, and kit validation passed. Vite reported its chunk-size warning for the lazy studio bundle. [Asset inventory and measurements](docs/reviews/visual-overhaul/assets/README.md).
+- OPEN — P9-05 still requires the physical iPhone touch orbit and handoff, sustained moving performance on the device, and final art review.
+
+### Phase 9 minimum-width verification
+
+- PASS — Three Chrome Playwright checks passed on the production preview. The 320 px keyboard path reached direct Resume with visible focus. The 320 × 720 studio completed its animated PC handoff, focused Resume, and returned focus to movement via Exit to studio with no horizontal overflow. The no-WebGL route and recovery smoke also passed. [Compact QA evidence](docs/reviews/visual-overhaul/compact/README.md).
+- OPEN — CoreDevice reported the paired iPhone as unavailable. P9-05 still needs physical touch and sustained moving performance verification plus final studio art signoff.
+
+### Phase 9 studio art signoff
+
+- PASS — Fresh 1280 px production captures show the workstation and seated startup. The capture run completed the animated PC handoff and restored movement focus after Exit to studio. [Review captures](docs/reviews/visual-overhaul/signoff/README.md).
+- PASS — Owner approved the current studio art.
+- OPEN — CoreDevice still reports the paired iPhone 14 Pro Max as unavailable. Physical touch orbit, PC handoff, and sustained movement performance remain pending. U1 is authorized after these checks pass.
+
+### Srujan Universe U1 direction review
+
+- Drafted the portrait-led landing, ordinary scroll entry and simplified studio controls using the existing After Hours tokens. [U1 direction and acceptance checks](docs/reviews/srujan-universe/u1-direction.md).
+- OPEN — Confirm the U1 visual direction before frontend implementation. Phase 9 physical iPhone results are still unverified.

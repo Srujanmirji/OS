@@ -373,7 +373,7 @@ export function StudioEntry() {
       </div>
       {stage === 'explore' && (
         <>
-          <div className="studio-preferences" aria-label="Studio settings">
+          <div className="studio-preferences" role="group" aria-label="Studio settings">
             <label htmlFor="studio-quality">Graphics quality</label>
             <select id="studio-quality" value={mode} onChange={(event) => chooseQuality(parseQuality(event.target.value))}>
               <option value="auto">Auto</option>

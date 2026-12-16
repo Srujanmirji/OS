@@ -13,9 +13,17 @@ async function approachComputer(page: Page) {
   await enable.click();
   const viewport = studio.getByRole('group', { name: 'Studio movement area' });
   await expect(viewport).toBeFocused();
+  // The controls can mount before the first WebGL draw. Let the browser
+  // present the scene before timing the short strafe past the chair.
+  await page.evaluate(() => new Promise<void>((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  }));
   await page.keyboard.down('d');
-  await page.waitForTimeout(460);
-  await page.keyboard.up('d');
+  try {
+    await page.waitForTimeout(460);
+  } finally {
+    await page.keyboard.up('d');
+  }
   await page.keyboard.down('w');
   try {
     await expect(studio.getByRole('button', { name: 'Use computer' })).toHaveAttribute('data-available', 'true');

@@ -36,3 +36,19 @@ The steady idle samples meet the 33.3 ms mobile target. The first Low window inc
 ## Compact touch handoff rehearsal
 
 Rehearsed the current build in hardware-accelerated Chrome with a 430 × 775 CSS-pixel touch viewport at DPR 3. Touch input on the movement pad brought the avatar into PC range. Use computer started the cinematic sequence. The guest desktop opened, Resume displayed in the workspace, and Exit to studio restored active movement controls and focus to the studio movement area. The temporary preview recorded the two touch gestures and the state transitions. This run exercised a complete touch journey in emulation. Physical iPhone input and sustained movement remain unverified because the phone was unavailable for the manual lap.
+
+## Five-minute compact studio run
+
+Hardware-accelerated Chrome 159 on the Apple M5 ran the production build at pushed revision `8ea5043`. The local preview used Low graphics, a 390 × 844 CSS-pixel mobile viewport and emulated DPR 3. Low rendered a 351 × 540 canvas. The browser stayed in the foreground and received 426 alternating touch-pad inputs across five minutes. [Raw measurements](chrome-endurance.jsonl)
+
+| Minute | Frame p50 | Frame p95 | Longest frame |
+| --- | ---: | ---: | ---: |
+| 1 | 8.3 ms | 9.2 ms | 158.2 ms |
+| 2 | 8.3 ms | 9.3 ms | 34.0 ms |
+| 3 | 8.3 ms | 9.3 ms | 9.5 ms |
+| 4 | 8.3 ms | 9.0 ms | 9.4 ms |
+| 5 | 8.3 ms | 9.1 ms | 9.4 ms |
+
+No WebGL context loss or browser page errors occurred. Post-GC JavaScript heap fell from 13,653,636 to 11,969,636 bytes. The listener count stayed at 204, DOM nodes rose from 155 to 159, and one studio canvas remained. Quick Access received focus and the offscreen canvas issued zero draw calls during the final 900 ms observation.
+
+This is a five-minute Mac browser result with emulated touch. GPU memory and physical iPhone sustained performance were outside this run. The paired iPhone was unreachable during the device check.

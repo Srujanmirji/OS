@@ -1,0 +1,7 @@
+{"gpu":"ANGLE (Apple, ANGLE Metal Renderer: Apple M5, Version 27.2.1 (Build 26B131))"}
+{"width":375,"frames":120,"canvas":[337,500],"p95Ms":16.7,"averageDraws":52.2,"averageTriangles":56646.5,"glbRequests":8,"campusTransferBytes":846276,"plazaTransferBytes":3747}
+{"width":375,"state":"plaza","violations":[],"incomplete":[{"id":"color-contrast","targets":[[".text-action > span"]]}]}
+{"width":375,"state":"building panel","violations":[],"incomplete":[{"id":"color-contrast","targets":[[".landing-scroll > span"]]}]}
+{"width":1280,"frames":120,"canvas":[1054,500],"p95Ms":16.8,"averageDraws":58.4,"averageTriangles":56923.9,"glbRequests":8,"campusTransferBytes":846276,"plazaTransferBytes":3747}
+{"width":1280,"state":"plaza","violations":[],"incomplete":[{"id":"color-contrast","targets":[[".text-action > span"]]}]}
+{"width":1280,"state":"building panel","violations":[],"incomplete":[{"id":"color-contrast","targets":[[".landing-scroll > span"]]}]}

@@ -1,0 +1,22 @@
+{
+  "bytes": 845976,
+  "triangles": 14176,
+  "draws": 45,
+  "dimensions": [
+    170,
+    17.08609512448311,
+    170
+  ],
+  "anchors": [
+    "Spawn_Plaza",
+    "Plaza_Signpost",
+    "Institute_Door",
+    "Institute_Sign",
+    "Company_Door",
+    "Company_Sign",
+    "Workshop_Door",
+    "Workshop_Sign",
+    "Contact_Door",
+    "Contact_Sign"
+  ]
+}

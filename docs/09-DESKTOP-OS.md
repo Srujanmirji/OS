@@ -1,4 +1,6 @@
 # Desktop operating system
+
+The guest desktop describes the U1 experience. U2 replaces its PC destination with the [Srujan Universe plaza](decisions/0010-srujan-universe.md).
 Real React DOM, no OS emulation. Desktop wallpaper, topbar, dock, application launcher, system menu, window manager. Default no open windows or About only (owner choice). Apps registry stable IDs, title, icon, route, component, default/min size.
 ## Window contract
 {id, appId, rect, restoreRect, mode: normal|minimized|maximized, zIndex}. One window per app initially; focus existing on reopen. Open, close, minimize, maximize/restore, drag title bar, resize edges, clamp rect within viewport. Use pointer capture only during drag/resize; reset on cancel/blur. Do not trap focus except real modal; return focus to launcher on close. Keyboard commands and accessible button labels; provide non-drag alternatives maximize/restore. Mobile full-screen single-app navigation. Zustand persists only safe preferences and optionally window state; validate schema/version and clamp after viewport change.

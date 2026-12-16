@@ -320,3 +320,31 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 
 - PASS — The pushed build completed five minutes of touch-controlled movement in hardware-accelerated Chrome at a 390 × 844 mobile viewport. Minute p95 ranged from 9.0 to 9.3 ms, with a 158.2 ms longest frame. Post-GC heap fell, listeners stayed at 204, and Quick Access left zero offscreen draws. [Endurance evidence](docs/reviews/visual-overhaul/mobile/README.md).
 - OPEN — The paired iPhone was unreachable. Physical touch orbit, handoff, and sustained performance remain open under P9-05.
+
+### Srujan Universe U1 landing and studio entry
+
+- Implemented the portrait slot with initials, existing bio, scroll cue, and Skip to info. Enter Srujan Universe explicitly focuses movement. Graphics and sound are under Settings. The former studio notes and marker are removed.
+- PASS — Keyboard and visual review at 375 and 1280 px. Direct Resume also passed at 320 px. Six axe scans reported zero violations. Hardware-accelerated Chrome passed all 37 checks across the suite and the release-header rerun. TypeScript, lint, build, Impeccable scan and kit validation passed. [Captures and results](docs/reviews/srujan-universe/u1-checks.md).
+- OPEN — The initial software-WebGL suite finished with 28 passes and 9 timeouts. The portrait needs an approved owner photo. Physical iPhone touch and performance checks remain open. U2 remains pending.
+
+### Srujan Universe U2 plaza and PC handoff
+
+- [x] Route the existing PC cinematic to the lazy plaza. Add walkable approaches, a signpost, Institute, Company, Workshop and Contact, map fast travel, accessible building panels, and Back to studio.
+- PASS — All 35 production Playwright checks passed in hardware-accelerated Chrome, including the four building paths, fallback, interrupted handoffs, and 20 reduced-motion round trips. TypeScript, lint, production build, kit validation, and four axe scans passed.
+- PASS — On Apple M5 Chrome, the greybox averaged 47.4–49.4 draws and about 47,000 triangles per frame over two 120-frame idle samples, with a 16.7 ms p95 interval. The plaza added no GLB requests. [U2 captures, results and budget](docs/reviews/srujan-universe/u2/README.md).
+- OPEN — Owner-supplied education, experience, email and résumé PDF remain pending. Physical phone validation and U3 final art remain open.
+
+### Srujan Universe U3 Blender campus
+
+- [x] Build final Blender art for the plaza, Institute, Company, Workshop, and Contact. Export the campus as one lazy GLB with separate Rapier colliders and a playable greybox on asset failure.
+- PASS — All 36 production Playwright checks passed in hardware-accelerated Chrome. PC handoff, 20 reduced-motion round trips, and the failed-campus fallback passed. TypeScript, lint, kit validation, and production build passed.
+- PASS — The 845,976-byte GLB matched the packaged export. Khronos reported zero errors or warnings, and the runtime checker confirmed all ten anchors. Two moving Chrome samples averaged 52.2–58.4 draws per frame and fewer than 57,000 triangles per frame. [U3 captures and QA](docs/reviews/srujan-universe/u3/README.md).
+- PASS — Owner approved the U3 campus art.
+
+### Srujan Universe U4 touch travel and accessibility
+
+- [x] Tap a visible building to travel to its doorstep. Keep horizontal camera drags, vertical page scroll, and the DOM map available.
+- [x] Announce arrivals and expose the current map location. Place Close building beside the heading and restore focus on panel close and studio return.
+- PASS — Keyboard and reflow checks passed at 320, 375, and 1280 px. Nine axe scans reported zero violations. [Screenshots and accessibility results](docs/reviews/srujan-universe/u4/README.md).
+- PASS — All 37 production Playwright tests passed in hardware-accelerated Chrome, including tap-to-travel, scroll, the animated PC handoff, 20 reduced-motion round trips, and suspended-frame recovery. TypeScript, lint, build, kit, and campus validation passed.
+- DEFERRED — Physical iPhone touch and performance were skipped at the owner's request after the Mac reported the phone as unavailable. Spoken VoiceOver behavior was not measured.

@@ -2,12 +2,12 @@
 ## Goal
 Build a memorable, usable portfolio that demonstrates real-time graphics and software engineering. Audience: recruiters, clients, peers. Primary action: explore projects or download resume; secondary action: explore studio.
 ## Journey
-1. Landing: live character or poster, name, short intro, scroll cue, Quick Access and Resume links. Assets load progressively.
-2. Scroll into a full-viewport play section; explicit focus/Enter controls activate keyboard only after user intent. Camera moves behind avatar. Scroll is not locomotion.
+1. Landing: owner-approved portrait or initials placeholder, name, role, short intro, “Scroll to know more about me,” and Skip to info. Assets load progressively.
+2. Scroll into Srujan Universe, a full-viewport play section. Enter Srujan Universe activates controls and focuses the movement area. Camera moves behind the avatar. Ordinary page scrolling remains available outside the active controls.
 3. Explore one room with WASD/arrows or touch joystick; mouse drag rotates camera. Furniture and walls collide. PC highlights only within range; E or click starts interaction.
-4. Disable movement, approach seat via validated short path, align with anchor, animate sitting and power-on, simulated guest login. Camera transitions to screen; switch to HTML OS at matching frame.
-5. Desktop apps: About, Projects, Resume, Contact, Skills, Achievements, Experience. Windows draggable/resizable on desktop, full-screen on touch. Exit OS restores exploration at safe position after stand animation.
-6. Quick Access bypasses 3D from any stage; `/projects`, `/resume`, `/contact` directly usable. Back/escape/reduced motion and unsupported GPU supported.
+4. Disable movement, approach the seat, align with the anchor, and animate sitting and power-on. The camera transitions into the monitor and hands off to the Srujan Universe plaza.
+5. Explore the plaza on foot, fast-travel with the map, or tap a visible building on a touch device to travel to its doorstep. Enter Institute, Company, Workshop, and Contact at their doors to read their accessible portfolio panels. Return to the studio through the existing stand-up sequence.
+6. Skip to info bypasses 3D from the landing or studio; `/projects`, `/resume`, `/contact` directly usable. Back/escape/reduced motion and unsupported GPU supported.
 ## MVP (P0)
 Greybox room, placeholder rig, movement/collisions, follow camera, PC highlight, sit/stand/handoff, core four apps, direct links, mobile controls or accessible fallback, release tests. P1: final avatar and premium assets, secondary apps, interactive trophies/bookshelf, sound, quality settings. P2: live GitHub, day/night, optional AI assistant; no blocking dependencies.
 ## Success

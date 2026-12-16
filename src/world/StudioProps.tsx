@@ -65,7 +65,7 @@ function LoadedProps({ interaction }: { interaction: Interaction }) {
 
   useFrame(() => {
     const phase = interaction.read().phase;
-    const on = phase === 'boot' || phase === 'handoff' || phase === 'desktop' || phase === 'exit';
+    const on = phase === 'boot' || phase === 'handoff' || phase === 'universe' || phase === 'exit';
     const eligible = interaction.isEligible();
     for (const { materials: [fans, button] } of props) {
       if (fans) fans.emissiveIntensity = on ? 1.05 : 0;

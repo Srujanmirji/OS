@@ -35,7 +35,7 @@ function sampleClip(pose: AvatarSample): { name: Clip; sample: number; loop: boo
     if (inputProgress < 0.58) return { name: 'Typing', sample: inputProgress / 0.58, loop: false };
     return { name: 'Mouse', sample: (inputProgress - 0.58) / 0.42, loop: false };
   }
-  if (stage === 'handoff' || stage === 'exit' || stage === 'desktop') {
+  if (stage === 'handoff' || stage === 'exit' || stage === 'universe') {
     return { name: 'SeatedIdle', sample: reduced ? 0 : time / 2, loop: true };
   }
   if (walking && !(reduced && stage === 'align')) return { name: running ? 'Run' : 'Walk', sample: gaitPhase, loop: true };

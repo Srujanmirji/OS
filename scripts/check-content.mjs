@@ -4,6 +4,11 @@ import { URL } from 'node:url';
 import { readFileSync } from 'node:fs';
 import { portfolio } from '../src/content/portfolio.ts';
 
+if (portfolio.photo) {
+  const file = new URL(`../public${portfolio.photo}`, import.meta.url);
+  if (readFileSync(file).length === 0) throw new Error('The supplied profile photo is empty.');
+}
+
 if (portfolio.resumePdf) {
   const file = new URL(`../public${portfolio.resumePdf}`, import.meta.url);
   const header = readFileSync(file).subarray(0, 5).toString('ascii');

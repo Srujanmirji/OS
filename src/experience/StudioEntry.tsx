@@ -4,7 +4,7 @@ import type { Input } from '../character/movement';
 import { transition } from '../interactions/sequence';
 import type { Advance, Phase, Sequence } from '../interactions/sequence';
 import type { Interaction } from '../world/StudioCanvas';
-import { GuestDesktop } from './GuestDesktop';
+import { SrujanUniverse } from '../universe/SrujanUniverse';
 import { useStudioQuality } from '../preferences/useStudioQuality';
 import { parseQuality } from '../preferences/quality';
 import { useStudioSound } from './useStudioSound';
@@ -23,15 +23,12 @@ const phaseMessages: Partial<Record<Phase, string>> = {
   align: 'Moving to the chair…',
   sit: 'Taking a seat…',
   boot: 'Starting SRUJAN OS…',
-  handoff: 'Opening the guest desktop…',
+  handoff: 'Opening Srujan Universe…',
   exit: 'Returning to the studio…',
 };
 
 export function StudioEntry() {
   const section = useRef<HTMLElement>(null);
-  const notesButton = useRef<HTMLButtonElement>(null);
-  const notesPanel = useRef<HTMLElement>(null);
-  const [notes, setNotes] = useState(false);
   const [inView, setInView] = useState(false);
   const [hidden, setHidden] = useState(() => document.hidden);
   const { mode, quality, chooseQuality, reportSample } = useStudioQuality();
@@ -73,27 +70,15 @@ export function StudioEntry() {
     const next = transition(current, event);
     if (next === current) return;
     sequence.current = next;
+    if (event.type === 'exit') restoreControls.current = true;
     if (event.type === 'start') {
       restoreControls.current = true;
       setHint('');
-      setNotes(false);
       release();
       viewport.current?.focus({ preventScroll: true });
     }
     setStage(next.phase);
   }, [release]);
-
-  const showNotes = useCallback(() => {
-    if (sequence.current.phase !== 'explore') return;
-    release();
-    setNotes(true);
-    requestAnimationFrame(() => notesPanel.current?.focus());
-  }, [release]);
-
-  function closeNotes() {
-    setNotes(false);
-    notesButton.current?.focus();
-  }
 
   const interaction = useMemo<Interaction>(() => ({
     read: () => sequence.current,
@@ -105,11 +90,10 @@ export function StudioEntry() {
     },
     isEligible: () => pcEligible.current,
     hint: setHint,
-    showNotes,
     powerCue: boot,
     request: null,
     reducedMotion: () => reducedMotion.current,
-  }), [advance, boot, showNotes]);
+  }), [advance, boot]);
 
   const fail = useCallback(() => {
     if (section.current?.contains(document.activeElement)) section.current.focus({ preventScroll: true });
@@ -192,7 +176,7 @@ export function StudioEntry() {
   }, [stage, advance]);
 
   useEffect(() => {
-    if (hidden || !inView || stage === 'waiting' || stage === 'explore' || stage === 'fallback' || stage === 'desktop' || stage === 'exit') return;
+    if (hidden || !inView || stage === 'waiting' || stage === 'explore' || stage === 'fallback' || stage === 'universe' || stage === 'exit') return;
     const timeout = window.setTimeout(fail, stage === 'loading' ? 12000 : 6000);
     return () => window.clearTimeout(timeout);
   }, [stage, fail, hidden, inView]);
@@ -249,16 +233,14 @@ export function StudioEntry() {
   }
 
   const hasWorld = stage !== 'waiting' && stage !== 'fallback';
-  const inDesktop = stage === 'desktop';
+  const inUniverse = stage === 'universe';
 
   return (
     <section
       ref={section} id="studio" className="studio" aria-labelledby="studio-title" tabIndex={-1}
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return;
-        if (notes && (event.target === notesButton.current || notesPanel.current?.contains(event.target as Node))) {
-          closeNotes();
-        } else if (inDesktop) advance({ type: 'exit' });
+        if (inUniverse) advance({ type: 'exit' });
         else if (stage === 'explore' && input.current.active) {
           release();
           activate.current?.focus({ preventScroll: true });
@@ -266,20 +248,20 @@ export function StudioEntry() {
       }}
     >
       <header className="studio-header">
-        <h2 id="studio-title">Studio</h2>
-        <a className="header-link" href="#quick-access">Quick Access</a>
+        <h2 id="studio-title">Srujan Universe</h2>
+        <a className="header-link" href="#quick-access">Skip to info</a>
       </header>
-      <div className="studio-stage">
+      <div className="studio-stage" data-universe={inUniverse || undefined}>
         {stage === 'waiting' && <p>Scroll here to load the studio.</p>}
         {stage === 'loading' && <p role="status">Loading the studio…</p>}
-        {stage === 'fallback' && <p role="status">The 3D studio is unavailable. <a href="#quick-access">Browse the portfolio</a>.</p>}
+        {stage === 'fallback' && <p role="status">The 3D studio is unavailable. <a href="#quick-access">Skip to info</a>.</p>}
         {phaseMessages[stage] && <p className="studio-phase" role="status">{phaseMessages[stage]}</p>}
         {hasWorld && (
           <div
             ref={viewport}
             tabIndex={-1}
             role="group"
-            aria-hidden={inDesktop || undefined}
+            aria-hidden={inUniverse || undefined}
             aria-label="Studio movement area"
             aria-describedby="studio-controls"
             className={active ? 'studio-view is-active' : 'studio-view'}
@@ -296,7 +278,7 @@ export function StudioEntry() {
               <Suspense fallback={null}>
                 <StudioCanvas
                   input={input.current} interaction={interaction} quality={quality}
-                  paused={inDesktop || hidden || !inView}
+                  paused={inUniverse || hidden || !inView}
                   adaptive={mode === 'auto' && stage === 'explore'} reportQuality={reportSample}
                   onReady={ready} onFailure={fail} onPropFailure={remindPropFallback}
                 />
@@ -304,7 +286,13 @@ export function StudioEntry() {
             </StudioBoundary>
           </div>
         )}
-        {hasWorld && <GuestDesktop visible={inDesktop} exit={() => advance({ type: 'exit' })} />}
+        {inUniverse && (
+          <SrujanUniverse
+            paused={hidden || !inView}
+            reducedMotion={interaction.reducedMotion}
+            exit={() => advance({ type: 'exit' })}
+          />
+        )}
         {active && stage === 'explore' && (
           <button
             type="button"
@@ -334,62 +322,55 @@ export function StudioEntry() {
               <span className="studio-keyboard-hint">WASD or arrows to walk. Hold Shift to run. Q/R to turn in place. Drag to look. E to use the computer. Esc to release.</span>
               <span className="studio-touch-hint">Drag the movement pad to walk. Drag the view to look.</span>
             </>
-          ) : propFallback ? 'Some studio art could not load. Using greybox pieces.' : 'Explore the studio or use the computer.'}
+          ) : propFallback ? 'Some studio art could not load. Using greybox pieces.' : ''}
         </p>
         {stage === 'explore' && (
           <div className="studio-actions">
-          <button
-            ref={activate}
-            className="studio-button"
-            type="button"
-            onPointerDown={(event) => { if (active) event.preventDefault(); }}
-            onClick={() => {
-              if (active) {
-                release();
-                activate.current?.focus({ preventScroll: true });
-              } else {
-                activateControls();
-              }
-            }}
-          >
-            {active ? 'Release movement' : 'Enable movement'}
-          </button>
-          <button
-            type="button"
-            className="studio-button"
-            data-available={eligible || undefined}
-            onPointerDown={(event) => { if (active) event.preventDefault(); }}
-            onClick={() => interaction.request?.()}
-          >
-            Use computer
-          </button>
-          <button
-            ref={notesButton} type="button" className="studio-button"
-            aria-expanded={notes} aria-controls="studio-notes"
-            onClick={() => { if (notes) closeNotes(); else showNotes(); }}
-          >Studio notes</button>
+            <button
+              ref={activate}
+              className="studio-button"
+              type="button"
+              onPointerDown={(event) => { if (active) event.preventDefault(); }}
+              onClick={() => {
+                if (active) {
+                  release();
+                  activate.current?.focus({ preventScroll: true });
+                } else {
+                  activateControls();
+                }
+              }}
+            >
+              {active ? 'Release movement' : 'Enter Srujan Universe'}
+            </button>
+            <button
+              type="button"
+              className="studio-button"
+              data-available={eligible || undefined}
+              onPointerDown={(event) => { if (active) event.preventDefault(); }}
+              onClick={() => interaction.request?.()}
+            >
+              Use computer
+            </button>
           </div>
         )}
       </div>
       {stage === 'explore' && (
         <>
-          <div className="studio-preferences" aria-label="Studio settings">
-            <label htmlFor="studio-quality">Graphics quality</label>
-            <select id="studio-quality" value={mode} onChange={(event) => chooseQuality(parseQuality(event.target.value))}>
-              <option value="auto">Auto</option>
-              <option value="low">Low</option>
-              <option value="high">High</option>
-            </select>
-            <button type="button" className="studio-button" aria-pressed={sound} onClick={() => { void toggleSound(); }}>
-              Studio sound
-            </button>
-          </div>
+          <details className="studio-settings">
+            <summary>Settings</summary>
+            <div className="studio-preferences" role="group" aria-label="Studio settings">
+              <label htmlFor="studio-quality">Graphics quality</label>
+              <select id="studio-quality" value={mode} onChange={(event) => chooseQuality(parseQuality(event.target.value))}>
+                <option value="auto">Auto</option>
+                <option value="low">Low</option>
+                <option value="high">High</option>
+              </select>
+              <button type="button" className="studio-button" aria-pressed={sound} onClick={() => { void toggleSound(); }}>
+                Studio sound
+              </button>
+            </div>
+          </details>
           <p className="studio-feedback" role="status">{hint || (eligible ? 'Computer in reach.' : '')}</p>
-          <aside className="studio-notes" id="studio-notes" ref={notesPanel} tabIndex={-1} hidden={!notes} aria-labelledby="studio-notes-title">
-            <h3 id="studio-notes-title">Studio notes</h3>
-            <p>The walnut shelves and chair were built in Blender. The desk setup was modeled in Sculta. The monitor switches from a Three.js display to the interactive portfolio desktop when the computer starts.</p>
-            <button type="button" className="studio-button" onClick={closeNotes}>Close notes</button>
-          </aside>
         </>
       )}
     </section>

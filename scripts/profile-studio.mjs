@@ -50,8 +50,8 @@ try {
   });
 
   await page.goto(url + '/#studio');
-  const studio = page.getByRole('region', { name: 'Studio', exact: true });
-  await studio.getByRole('button', { name: 'Enable movement' }).waitFor({ timeout: 15000 });
+  const studio = page.getByRole('region', { name: 'Srujan Universe', exact: true });
+  await studio.getByRole('button', { name: 'Enter Srujan Universe' }).waitFor({ timeout: 15000 });
   await page.waitForFunction(() => performance.getEntriesByType('resource').filter((it) => it.name.endsWith('.glb')).length === 7);
   const load = await page.evaluate(() => {
     const assets = performance.getEntriesByType('resource').filter((item) => item.name.endsWith('.glb'));
@@ -63,14 +63,19 @@ try {
   });
   console.log(JSON.stringify(load));
 
+  const settings = studio.locator('summary').filter({ hasText: 'Settings' });
   const quality = studio.getByLabel('Graphics quality');
   const moving = process.env.SRUJAN_PROFILE_MOVE === '1';
   for (const mode of process.argv.slice(2).length ? process.argv.slice(2) : ['baseline']) {
-    if (mode !== 'baseline') await quality.selectOption(mode);
+    if (mode !== 'baseline') {
+      await settings.click();
+      await quality.selectOption(mode);
+      await settings.click();
+    }
     await page.waitForTimeout(1500);
     if (moving) {
       const release = studio.getByRole('button', { name: 'Release movement' });
-      if (!(await release.isVisible())) await studio.getByRole('button', { name: 'Enable movement' }).click();
+      if (!(await release.isVisible())) await studio.getByRole('button', { name: 'Enter Srujan Universe' }).click();
     }
     const heapBefore = (await cdp.send('Runtime.getHeapUsage')).usedSize;
     const measurement = page.evaluate(async () => {
@@ -112,7 +117,7 @@ try {
     const heapAfter = (await cdp.send('Runtime.getHeapUsage')).usedSize;
     console.log(JSON.stringify({ mode, moving, ...result, heapBefore, heapAfter }));
   }
-  await studio.getByRole('link', { name: 'Quick Access' }).click();
+  await studio.getByRole('link', { name: 'Skip to info' }).click();
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.waitForTimeout(500);
   const offscreenDraws = await page.evaluate(async () => {

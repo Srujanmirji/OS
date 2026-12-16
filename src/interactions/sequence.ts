@@ -1,4 +1,4 @@
-export type Phase = 'waiting' | 'loading' | 'explore' | 'align' | 'sit' | 'boot' | 'handoff' | 'desktop' | 'exit' | 'fallback';
+export type Phase = 'waiting' | 'loading' | 'explore' | 'align' | 'sit' | 'boot' | 'handoff' | 'universe' | 'exit' | 'fallback';
 export type Sequence = { phase: Phase; token: number };
 
 type Event =
@@ -6,7 +6,7 @@ type Event =
   | { type: 'complete'; phase: Phase; token: number };
 
 const nextPhase: Partial<Record<Phase, Phase>> = {
-  align: 'sit', sit: 'boot', boot: 'handoff', handoff: 'desktop', exit: 'explore',
+  align: 'sit', sit: 'boot', boot: 'handoff', handoff: 'universe', exit: 'explore',
 };
 
 export function transition(state: Sequence, event: Event): Sequence {
@@ -15,7 +15,7 @@ export function transition(state: Sequence, event: Event): Sequence {
     case 'load': return phase === 'waiting' ? { phase: 'loading', token } : state;
     case 'ready': return phase === 'loading' ? { phase: 'explore', token } : state;
     case 'start': return phase === 'explore' ? { phase: 'align', token: token + 1 } : state;
-    case 'exit': return phase === 'desktop' ? { phase: 'exit', token } : state;
+    case 'exit': return phase === 'universe' ? { phase: 'exit', token } : state;
     case 'cancel':
       return phase === 'align' || phase === 'sit' || phase === 'boot' || phase === 'handoff' || phase === 'exit'
         ? { phase: 'explore', token: token + 1 } : state;

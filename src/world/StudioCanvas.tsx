@@ -27,6 +27,10 @@ import { avatarSeatOffset, RUN_STRIDE, STRIDE_LENGTH, TURN_ANGLE } from './avata
 
 const colors = { floor: '#504840', wall: '#383738', wood: '#976745', equipment: '#24252a' };
 const frontCameraGroups = interactionGroups(0, [0]);
+const followDistance = 3.04;
+// Leave space for the recessed window trim and the avatar when the camera
+// swings toward the right wall.
+const windowCameraLimit = 2.15;
 
 export type Interaction = {
   read: () => Sequence;
@@ -160,10 +164,11 @@ function Avatar({ input, interaction, onArtFailure }: {
   const view = useMemo(() => ({
     target: new Vector3(0, 1.12, 2),
     desiredTarget: new Vector3(),
+    desiredCamera: new Vector3(),
     direction: new Vector3(),
     cameraPosition: new Vector3(),
     sphere: new rapier.Ball(0.17),
-    distance: 3.04,
+    distance: followDistance,
   }), [rapier]);
 
   useEffect(() => {
@@ -308,11 +313,16 @@ function Avatar({ input, interaction, onArtFailure }: {
     // a sightline to the power button as the player approaches from the right.
     const azimuth = input.yaw - 0.49;
     view.direction.set(Math.sin(azimuth), 0.36, Math.cos(azimuth)).normalize();
+    view.desiredCamera.copy(view.target).addScaledVector(view.direction, followDistance);
+    view.desiredCamera.x = Math.min(view.desiredCamera.x, windowCameraLimit);
+    view.direction.subVectors(view.desiredCamera, view.target);
+    const requestedDistance = view.direction.length();
+    view.direction.divideScalar(requestedDistance);
     const hit = world.castShape(
       view.target, { x: 0, y: 0, z: 0, w: 1 }, view.direction, view.sphere,
-      0, 3.04, true, undefined, frontCameraGroups, capsule.current, player,
+      0, requestedDistance, true, undefined, frontCameraGroups, capsule.current, player,
     );
-    const clearDistance = hit ? Math.max(0.035, hit.time_of_impact - 0.03) : 3.04;
+    const clearDistance = hit ? Math.max(0.035, hit.time_of_impact - 0.03) : requestedDistance;
     view.distance = Math.min(clearDistance, MathUtils.damp(view.distance, clearDistance, 10, dt));
     view.cameraPosition.copy(view.target).addScaledVector(view.direction, view.distance);
     const sequence = interaction.read();
@@ -332,7 +342,7 @@ function Avatar({ input, interaction, onArtFailure }: {
     animation.current.reduced = reduced;
     let seating = 0;
     cameraLook.copy(view.target);
-    const framing = Math.min(1, view.distance / 3.04);
+    const framing = Math.min(1, view.distance / followDistance);
     cameraLook.x -= Math.cos(azimuth) * 0.42 * framing;
     cameraLook.z += Math.sin(azimuth) * 0.42 * framing;
 

@@ -252,3 +252,15 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - PASS — Asset and cleanup checks, kit validation, scoped lint, TypeScript and production build. [Close-up comparison and verification](docs/reviews/visual-overhaul/skin/README.md).
 - PASS — All 34 Playwright tests passed on the final build in hardware-accelerated Chrome, including PC startup, the desktop handoff, 20 reduced-motion cycles and keyboard navigation at 375 and 1280 px.
 - OPEN — The close-up still shows the existing uneven skin edge at the neckline. Portable baked textures, Safari and physical phone QA remain open.
+
+### Avatar hoodie neckline
+
+- [x] Soften the jagged skin-to-cotton transition along the collar opening in the production avatar. Rebuild the editable Blender source and GLB.
+- PASS — Standing, back, and seated close-ups reviewed. The GLB remains 2,002,856 bytes with 46,190 triangles and 18 draws. Khronos reported zero errors and warnings. Avatar, studio, kit, TypeScript, scoped lint, and production build checks passed. [Comparisons and asset checks](docs/reviews/visual-overhaul/neckline/README.md).
+- PASS — All 34 Playwright tests passed against the final production build in hardware-accelerated Chrome, including startup, handoff, return to the studio, and 20 reduced-motion cycles.
+- OPEN — Some geometric faceting remains visible at the base of the neck in close-up. Portable baked textures, Safari and physical iPhone QA remain open.
+
+### Phase 9 desktop Safari recheck
+
+- PASS — Native Safari 27.2 rendered the latest studio on Low and High. The Low-tier keyboard PC handoff, guest Resume focus, and Exit to studio restored movement. High reached the guest desktop.
+- PARTIAL — Direct Resume and the studio rendered at 200% page zoom. Escape after changing the zoom left the screen at “Returning to the studio…” during the check. Keep P9-05 open for the zoomed return and current-build physical iPhone performance. [Safari QA evidence](docs/reviews/visual-overhaul/safari/README.md).

@@ -214,12 +214,19 @@ test('clicking the 3D computer initiates the handoff', async ({ page }) => {
   if (!bounds) throw new Error('The studio canvas has no bounds.');
 
   let target: { x: number; y: number } | undefined;
-  // Find the visible target through the same mouse hit-testing the game exposes.
+  // Movement and the follow camera decelerate after keyup. Probe inside a
+  // visible surface, so the first pixel of a moving edge cannot win the scan.
+  async function overComputer(x: number, y: number) {
+    await page.mouse.move(x, y);
+    return canvas.evaluate((element) => element.style.cursor === 'pointer');
+  }
   for (const yRatio of [0.44, 0.4, 0.48, 0.36]) {
     for (const xRatio of [0.4, 0.44, 0.36, 0.48, 0.52]) {
       const point = { x: bounds.x + bounds.width * xRatio, y: bounds.y + bounds.height * yRatio };
-      await page.mouse.move(point.x, point.y);
-      if (await canvas.evaluate((element) => element.style.cursor === 'pointer')) {
+      if (await overComputer(point.x, point.y)
+        && await overComputer(point.x - 5, point.y - 5)
+        && await overComputer(point.x + 5, point.y + 5)
+        && await overComputer(point.x, point.y)) {
         target = point;
         break;
       }
@@ -250,7 +257,8 @@ test('opting in to sound plays the startup cue and stays muted after reload', as
   await studio.getByRole('button', { name: 'Enable movement' }).click();
   await expect(viewport).toBeFocused();
   await page.keyboard.press('e');
-  await expect(studio.getByRole('button', { name: 'Exit to studio' })).toBeVisible();
+  // This test runs the full cinematic with software-rendered WebGL.
+  await expect(studio.getByRole('button', { name: 'Exit to studio' })).toBeVisible({ timeout: 10000 });
   await expect(page.locator('html')).toHaveAttribute('data-oscillators', '2');
   await page.reload();
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');

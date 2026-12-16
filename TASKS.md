@@ -160,3 +160,41 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - PASS: Physical iPhone 14 Pro Max Safari on iOS 27.2.1 passed direct Resume, landing and scroll entry, touch movement, and the computer-to-desktop handoff. The guest desktop Resume app displayed its content, and Exit to studio completed the return animation and restored the studio controls.
 - SKIPPED at owner request: Spoken VoiceOver announcements remain unverified. QA is closed for the tested scope.
 - PASS: Owner approved launch. Pushed main at `ccbcaed`, promoted tested revision `1987674` to https://srujan-os-beta.vercel.app and verified public routes, headers, assets, studio handoff, Resume and exit focus. The generated URL remains protected. See docs/reviews/phase-8-release.md for the publication and rollback sequence.
+
+## 09 Studio visual refinement
+
+- [x] P9-01 Audit production framing and record the [Phase 9 baseline](docs/reviews/phase-9/README.md). Chrome captured 11 frames across four viewports. Landing loaded no GLBs, studio loaded seven, and the desktop opened after keyboard movement and E. Phone controls extend below the initial viewport and the avatar obscures the PC on approach.
+- [x] P9-02 Owner approved After Hours. Reviewed the first room framing in Chrome.
+- [x] P9-03 Fit primary actions on phones and test shoulder framing without changing collision or interaction anchors.
+- [x] P9-04 Review the lamp, walnut materials, contact shading and boot lighting in both quality tiers.
+- [ ] P9-05 Recheck keyboard, touch, motion preferences, handoff, asset budgets and hardware performance before merge.
+
+### Phase 9 first playable review
+
+- PASS: Blender room export, both project 3D checks, all seven Khronos validations, kit check, TypeScript, lint, content and production build. Vite still warns about the lazy studio chunk.
+- PASS: An early run missed the 3D computer click. After revising the camera, the click passed in two complete runs. All 33 Chrome tests passed on the final build, including touch action visibility, reduced motion, keyboard and pointer handoffs. The Strict Mode playback fix also passed a separate development movement check.
+- PASS: Four entry widths had no axe violations. Apple M5 movement profiling measured 9.2 ms p95 on both tiers and no offscreen draws. See [the captures and measurements](docs/reviews/phase-9/after-hours/README.md).
+- OPEN: Physical phone performance, Safari zoom, camera review near the window and final owner art signoff before merge. No public deployment.
+
+### Phase 9 workstation and character refinement
+
+- [x] P9-06 Refine the workstation, wheeled chair, wall finishes, artwork, skyline and warm lighting. Preserve the physical layout and the monitor transition.
+- [x] P9-07 Refine the original avatar, retain the skeleton and six clips, and capture a [turnaround and in-engine review](docs/reviews/phase-9/refinement/README.md).
+- PASS: Blender and Sculta asset validators, all seven Khronos validations, TypeScript, lint, content, kit and production build. Chair bounds and speaker clearance initially failed and were corrected in Blender. The armature-parent export warning and Vite size warning are recorded in the review.
+- PASS: Apple M5 desktop moving p95 was 9.1 ms low and 9.0 ms high. Seven GLBs transferred 1,515,408 bytes. Axe found no issues on entry at 375, 390 and 1440 px. An early isolated page error at 375 px did not recur in the final emulated runs.
+- PASS: All 33 Playwright tests passed in Chrome on the final build. The pointer handoff also passed three focused repeats after improving the test surface probe.
+- OPEN: P9-05 still requires physical phone profiling, Safari zoom and review of the refined art. Production is unchanged.
+
+### Phase 9 avatar redesign from the owner's concept
+- [x] P9-08 Rebuild the avatar as a black S/OS hoodie, cargo pants, original high-top sneakers, headphones with orange light rings, watch, stubble and swept hair. Same skeleton and six clips. Decision: [0008](docs/decisions/0008-avatar-hoodie-redesign.md). Review: [turnaround](docs/reviews/phase-9/hoodie/turnaround.jpg).
+- PASS: Blender export, `scripts/check-blender-studio.mjs` (12 meshes, 18,580 triangles, 755,244 bytes, 0.96 mm walk drift, seat clearance and power reach), Khronos validator 2.0.0-dev.3.10 reported zero errors and zero warnings on avatar.glb, TypeScript, lint, kit check and production build. All 33 Chrome Playwright tests passed again on the final export, after the headphone-glow colour change.
+- PASS: Owner approved the redesigned avatar on 2026-12-16.
+- PASS: Live studio in Chrome at 1280 × 820 on the dev build: [approach](docs/reviews/phase-9/hoodie/approach.jpg), [seated](docs/reviews/phase-9/hoodie/seated.jpg) and [boot](docs/reviews/phase-9/hoodie/boot.jpg). No clipping against the chair or desk and no page errors. The orange ring beside the bookshelf is an existing room prop.
+- OPEN: The P9-05 items. The concept's gaming chair is not built. Committed on its own; concurrent room and studio edits from another session were left uncommitted.
+
+### Phase 9 hoodie fit and material
+
+- [x] P9-13 Round the shoulder profile, soften the sleeve silhouette, taper the ribbed cuffs and lift the hoodie to a warmer charcoal. The [turnaround](docs/reviews/phase-9/hoodie-fit/turnaround.png) and [studio view](docs/reviews/phase-9/hoodie-fit/studio.jpg) show the revised fit.
+- Applied the changes to the approved asset from `ccab061` using `art/source/blender/refine_hoodie.py`. The Blender scene generator still describes a different avatar revision. To reproduce this release asset, export the baseline to a temporary path using `git show ccab061:art/exports/studio/avatar.glb` and pass the baseline and output paths to the Python script.
+- PASS — Asset checker confirmed all six clips, seat clearance, button reach and 0.96 mm support-ankle drift. The revised export is 755,200 bytes with 18,580 triangles and 12 meshes. The rig, clip data, skin weights and topology match the approved export byte for byte. Khronos reported zero errors or warnings. Lint, kit validation and the production build passed. Chrome also passed an in-engine approach, boot, desktop focus and return-to-studio check during visual review.
+- Chrome Playwright passed 32 of 33 in the full run. The sound test reached the monitor transition but exceeded its five-second desktop wait under software WebGL. The focused rerun passed after allowing ten seconds for the desktop, with the original oscillator and mute assertions.

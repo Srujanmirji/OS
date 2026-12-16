@@ -68,3 +68,67 @@ def world_point(value):
 def world_box(name, position, size, surface, target, bevel=0.0):
     width, height, depth = size
     return box(name, world_point(position), (width, depth, height), surface, target, bevel)
+
+
+def garment(name, center_x, rings, surface, target):
+    """Loft fabric cross-sections specified as (height, half width, half depth, depth offset)."""
+    from math import cos, sin, tau
+
+    sides = 20
+    vertices = []
+    faces = []
+    for level, (height, width, depth, offset) in enumerate(rings):
+        for i in range(sides):
+            angle = tau * i / sides
+            vertices.append((center_x + width * cos(angle), offset + depth * sin(angle), height))
+            if level:
+                a = (level - 1) * sides + i
+                b = (level - 1) * sides + (i + 1) % sides
+                faces.append((a, b, b + sides, a + sides))
+    faces.extend([tuple(reversed(range(sides))), tuple(range(len(vertices) - sides, len(vertices)))])
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(vertices, [], faces)
+    mesh.update()
+    for face in mesh.polygons:
+        face.use_smooth = len(face.vertices) == 4
+    obj = bpy.data.objects.new(name, mesh)
+    target.objects.link(obj)
+    mesh.materials.append(surface)
+    return obj
+
+
+def torus(name, location, major, minor, surface, target, rotation=(0, 0, 0), scale=(1, 1, 1), cut=None):
+    """Low-poly ring. `cut` drops every vertex in front of that local Y, leaving an open arc."""
+    import bmesh
+
+    bpy.ops.mesh.primitive_torus_add(
+        major_radius=major, minor_radius=minor, major_segments=20, minor_segments=6,
+        location=location, rotation=rotation,
+    )
+    obj = bpy.context.object
+    obj.scale = scale
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    if cut is not None:
+        bm = bmesh.new()
+        bm.from_mesh(obj.data)
+        bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.y > cut], context="VERTS")
+        bm.to_mesh(obj.data)
+        bm.free()
+    for polygon in obj.data.polygons:
+        polygon.use_smooth = True
+    return finish(obj, name, surface, target)
+
+
+def lettering(name, text, size, thickness, surface, target):
+    """Glyph mesh centred on the origin, facing +Z with the text running along +X."""
+    bpy.ops.object.text_add(location=(0, 0, 0))
+    obj = bpy.context.object
+    curve = obj.data
+    curve.body = text
+    curve.size = size
+    curve.extrude = thickness / 2
+    curve.align_x = "CENTER"
+    curve.align_y = "CENTER"
+    curve.resolution_u = 2
+    bpy.ops.object.convert(target="MESH")
+    return finish(bpy.context.object, name, surface, target)

@@ -12,7 +12,9 @@ export function BlenderRoom() {
     result.traverse((node) => {
       if (!(node instanceof Mesh)) return;
       node.receiveShadow = true;
-      node.castShadow = /^(Chair |Bookcase |Low walnut)/.test(node.name);
+      // GLTFLoader replaces spaces with underscores and groups multi-material parts.
+      const caster = /^(Chair_|Bookcase_|Low_walnut|Credenza_plant|Task_lamp|Desk_accessories)/;
+      node.castShadow = caster.test(node.name) || caster.test(node.parent?.name ?? '');
     });
     // The editable GLB contains checked reference anchors. Live anchors and
     // the video display remain owned by the interaction scene.

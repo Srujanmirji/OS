@@ -5,7 +5,7 @@ import {
 import type { RapierCollider, RapierRigidBody } from '@react-three/rapier';
 import { Suspense, useEffect, useMemo, useRef } from 'react';
 import { MathUtils, Vector3 } from 'three';
-import type { Group, MeshStandardMaterial, PerspectiveCamera } from 'three';
+import type { Group, MeshStandardMaterial, PerspectiveCamera, PointLight } from 'three';
 import type { Advance, Sequence } from '../interactions/sequence';
 import { canReachPC, timing } from '../interactions/sequence';
 import { seatWaypoints } from '../interactions/seat';
@@ -43,6 +43,7 @@ function Room({ interaction, onPropFailure }: { interaction: Interaction; onProp
   const monitor = useMemo(makeMonitor, []);
   const paintState = useRef<'off' | 'boot' | 'guest'>('off');
   const bootTime = useRef(0);
+  const spill = useRef<PointLight>(null);
   const caseMaterial = useRef<MeshStandardMaterial>(null);
   useEffect(() => () => monitor.texture.dispose(), [monitor]);
 
@@ -54,6 +55,7 @@ function Room({ interaction, onPropFailure }: { interaction: Interaction; onProp
     if (paintState.current !== painting) {
       paintState.current = painting;
       monitor.paint(painting);
+      if (spill.current) spill.current.intensity = painting === 'off' ? 0 : 1.08;
       if (painting === 'boot') interaction.powerCue();
     }
     if (caseMaterial.current) caseMaterial.current.emissiveIntensity = interaction.isEligible() ? 0.32 : 0;
@@ -82,6 +84,7 @@ function Room({ interaction, onPropFailure }: { interaction: Interaction; onProp
 
   return (
     <>
+      <pointLight ref={spill} position={[0, 1.14, -1.28]} color="#c1ddff" intensity={0} distance={1.42} />
       <StudioAsset fallback={blocks.filter(({ reviewProp }) => !reviewProp).map(renderBlock)} onFailure={onPropFailure}>
         <BlenderRoom />
       </StudioAsset>
@@ -278,7 +281,10 @@ function Avatar({ input, interaction, onArtFailure }: {
     const p = player.translation();
     view.desiredTarget.set(p.x, p.y + 0.34, p.z);
     view.target.lerp(view.desiredTarget, 1 - Math.exp(-12 * dt));
-    view.direction.set(Math.sin(input.yaw) * 2.72, 1.36, Math.cos(input.yaw) * 2.72).normalize();
+    // Orbit around the same collision-tested pivot. The left shoulder opens
+    // a sightline to the power button as the player approaches from the right.
+    const azimuth = input.yaw - 0.49;
+    view.direction.set(Math.sin(azimuth), 0.36, Math.cos(azimuth)).normalize();
     const hit = world.castShape(
       view.target, { x: 0, y: 0, z: 0, w: 1 }, view.direction, view.sphere,
       0, 3.04, true, undefined, frontCameraGroups, capsule.current, player,
@@ -304,6 +310,9 @@ function Avatar({ input, interaction, onArtFailure }: {
     animation.current.reduced = reduced;
     let seating = 0;
     cameraLook.copy(view.target);
+    const framing = Math.min(1, view.distance / 3.04);
+    cameraLook.x -= Math.cos(azimuth) * 0.42 * framing;
+    cameraLook.z += Math.sin(azimuth) * 0.42 * framing;
 
     if (stage === 'sit' || stage === 'boot' || stage === 'handoff' || stage === 'exit') {
       const { sit, boot, handoff, exitCamera, stand } = timing;
@@ -428,10 +437,14 @@ export default function StudioCanvas({
       camera={{ near: 0.025, far: 30, fov: 53, position: [0, 2.5, 4.7] }}
     >
       <color attach="background" args={['#161719']} />
-      <hemisphereLight args={['#dfe7ef', '#827366', 2]} />
+      <hemisphereLight args={['#c7d8ed', '#aa8e79', 1.38]} />
+      <pointLight position={[-0.53, 1.27, -1.64]} color="#ffc17d" intensity={2.15} distance={3.15} />
+      {[-0.79, 0.79].map((x) => (
+        <pointLight key={x} position={[x, 2.6, -1.86]} color="#ffb474" intensity={1.45} distance={3.4} />
+      ))}
       <directionalLight
-        position={[1.9, 3.4, 1.8]} color="#ffe0b8" intensity={2}
-        castShadow={high} shadow-mapSize={[512, 512]} shadow-normalBias={0.025}
+        position={[3, 2.8, 1.5]} color="#cfdeff" intensity={1.65}
+        castShadow={high} shadow-mapSize={[512, 512]} shadow-normalBias={0.015} shadow-radius={3}
         shadow-camera-near={0.3} shadow-camera-far={10}
         shadow-camera-left={-4} shadow-camera-right={4} shadow-camera-top={4} shadow-camera-bottom={-4}
       />

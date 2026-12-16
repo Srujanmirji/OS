@@ -163,6 +163,8 @@ p { max-inline-size: 65ch; margin-block: var(--space-sm) 0; overflow-wrap: anywh
 
 .studio {
   position: relative;
+  min-block-size: 100svh;
+  --studio-controls-space: 15rem;
   padding-block: var(--space-md) var(--space-lg);
   border-block-start: 1px solid var(--graphite);
 }
@@ -181,7 +183,7 @@ p { max-inline-size: 65ch; margin-block: var(--space-sm) 0; overflow-wrap: anywh
   isolation: isolate;
   display: grid;
   place-items: center;
-  min-block-size: clamp(20rem, 67svh, 48rem);
+  min-block-size: clamp(16rem, 100svh - var(--studio-controls-space), 48rem);
   margin-block-start: var(--space-sm);
   padding: var(--space-sm);
   background: var(--charcoal);
@@ -227,6 +229,12 @@ p { max-inline-size: 65ch; margin-block: var(--space-sm) 0; overflow-wrap: anywh
 @media (pointer: coarse) {
   .studio-keyboard-hint { display: none; }
   .studio-touch-hint { display: inline; }
+}
+
+@media (max-width: 60rem) {
+  .studio { --studio-controls-space: 19rem; }
+  .studio-toolbar { gap: var(--space-xs); }
+  .studio-actions .studio-button { padding-inline: var(--space-xs); font-size: var(--small); }
 }
 
 .studio-actions { display: flex; flex-wrap: wrap; gap: var(--space-xs); }

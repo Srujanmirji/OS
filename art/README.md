@@ -18,3 +18,12 @@ The editable source is art/source/blender/studio.blend. The shell, chair, walnut
 - Verify names, skin weights, animation clips, seat clearance and button reach with node scripts/check-blender-studio.mjs.
 - Open /art/review/avatar.html on the Vite dev server for the front, profile, back, and seated turnaround.
 - Review the actual studio screenshots in art/previews/review and record final art signoff before Phase 6.
+
+## Phase 9 · After Hours
+
+The original lamp, plant, floor shading and window geometry are in art/source/blender/after_hours.py and the editable studio.blend. The window is a shallow skyline relief. The floor and side walls extend behind the player boundary to hide the edge of the set. No external imagery or downloaded models were used. The room uses vertex colours without texture maps. The same studio export command rebuilds both GLBs. The initial After Hours iteration retained the Phase 5 avatar export. See [in-engine captures and performance](../docs/reviews/phase-9/after-hours/README.md).
+
+
+## Phase 9 · Room and avatar refinement
+
+The updated room and avatar use the existing Blender build command. The original shapes for the desk accessories, chair, wall panels and framed relief live in `art/source/blender/studio_details.py`. The avatar clothing and hair use cross-sections defined in `avatar.py` and lofted by `geometry.py`. The original skeleton, animation contract and gameplay anchors remain in place. No external models, textures or personal photographs were used. See the [turnaround, rendered room and test evidence](../docs/reviews/phase-9/refinement/README.md).

@@ -1,5 +1,5 @@
 import { useFrame, useLoader } from '@react-three/fiber';
-import { useEffect, useMemo, useRef } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import { AnimationMixer, MathUtils, Mesh } from 'three';
 import type { AnimationAction } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -39,22 +39,34 @@ export function AnimatedAvatar({ pose }: { pose: AvatarSample }) {
     result.traverse((node) => { if (node instanceof Mesh) node.castShadow = true; });
     return result;
   }, [scene]);
-  const mixer = useMemo(() => new AnimationMixer(avatar), [avatar]);
-  const actions = useMemo(() => new Map(clips.map((name) => {
-    const clip = animations.find((candidate) => candidate.name === name);
-    if (!clip) throw new Error(`Avatar clip missing: ${name}`);
-    return [name, mixer.clipAction(clip)];
-  })), [animations, mixer]);
+  const playback = useRef<{
+    mixer: AnimationMixer;
+    actions: Map<Clip, AnimationAction>;
+  } | null>(null);
   const current = useRef<AnimationAction | null>(null);
   const previous = useRef<AnimationAction | null>(null);
   const fade = useRef(1);
 
-  useEffect(() => () => {
-    mixer.stopAllAction();
-    mixer.uncacheRoot(avatar);
-  }, [mixer, avatar]);
+  // Bind and release actions together, including Strict Mode's setup replay.
+  useLayoutEffect(() => {
+    const mixer = new AnimationMixer(avatar);
+    const actions = new Map(clips.map((name) => {
+      const clip = animations.find((candidate) => candidate.name === name);
+      if (!clip) throw new Error(`Avatar clip missing: ${name}`);
+      return [name, mixer.clipAction(clip)] as const;
+    }));
+    playback.current = { mixer, actions };
+    return () => {
+      playback.current = null;
+      current.current = previous.current = null;
+      mixer.stopAllAction();
+      mixer.uncacheRoot(avatar);
+    };
+  }, [animations, avatar]);
 
   useFrame((_, dt) => {
+    if (!playback.current) return;
+    const { mixer, actions } = playback.current;
     const { name, sample, loop } = sampleClip(pose);
     const action = actions.get(name);
     if (!action) return;

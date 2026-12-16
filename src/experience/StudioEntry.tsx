@@ -4,7 +4,7 @@ import type { Input } from '../character/movement';
 import { transition } from '../interactions/sequence';
 import type { Advance, Phase, Sequence } from '../interactions/sequence';
 import type { Interaction } from '../world/StudioCanvas';
-import { GuestDesktop } from './GuestDesktop';
+import { SrujanUniverse } from '../universe/SrujanUniverse';
 import { useStudioQuality } from '../preferences/useStudioQuality';
 import { parseQuality } from '../preferences/quality';
 import { useStudioSound } from './useStudioSound';
@@ -23,7 +23,7 @@ const phaseMessages: Partial<Record<Phase, string>> = {
   align: 'Moving to the chair…',
   sit: 'Taking a seat…',
   boot: 'Starting SRUJAN OS…',
-  handoff: 'Opening the guest desktop…',
+  handoff: 'Opening Srujan Universe…',
   exit: 'Returning to the studio…',
 };
 
@@ -70,6 +70,7 @@ export function StudioEntry() {
     const next = transition(current, event);
     if (next === current) return;
     sequence.current = next;
+    if (event.type === 'exit') restoreControls.current = true;
     if (event.type === 'start') {
       restoreControls.current = true;
       setHint('');
@@ -175,7 +176,7 @@ export function StudioEntry() {
   }, [stage, advance]);
 
   useEffect(() => {
-    if (hidden || !inView || stage === 'waiting' || stage === 'explore' || stage === 'fallback' || stage === 'desktop' || stage === 'exit') return;
+    if (hidden || !inView || stage === 'waiting' || stage === 'explore' || stage === 'fallback' || stage === 'universe' || stage === 'exit') return;
     const timeout = window.setTimeout(fail, stage === 'loading' ? 12000 : 6000);
     return () => window.clearTimeout(timeout);
   }, [stage, fail, hidden, inView]);
@@ -232,14 +233,14 @@ export function StudioEntry() {
   }
 
   const hasWorld = stage !== 'waiting' && stage !== 'fallback';
-  const inDesktop = stage === 'desktop';
+  const inUniverse = stage === 'universe';
 
   return (
     <section
       ref={section} id="studio" className="studio" aria-labelledby="studio-title" tabIndex={-1}
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return;
-        if (inDesktop) advance({ type: 'exit' });
+        if (inUniverse) advance({ type: 'exit' });
         else if (stage === 'explore' && input.current.active) {
           release();
           activate.current?.focus({ preventScroll: true });
@@ -250,7 +251,7 @@ export function StudioEntry() {
         <h2 id="studio-title">Srujan Universe</h2>
         <a className="header-link" href="#quick-access">Skip to info</a>
       </header>
-      <div className="studio-stage">
+      <div className="studio-stage" data-universe={inUniverse || undefined}>
         {stage === 'waiting' && <p>Scroll here to load the studio.</p>}
         {stage === 'loading' && <p role="status">Loading the studio…</p>}
         {stage === 'fallback' && <p role="status">The 3D studio is unavailable. <a href="#quick-access">Skip to info</a>.</p>}
@@ -260,7 +261,7 @@ export function StudioEntry() {
             ref={viewport}
             tabIndex={-1}
             role="group"
-            aria-hidden={inDesktop || undefined}
+            aria-hidden={inUniverse || undefined}
             aria-label="Studio movement area"
             aria-describedby="studio-controls"
             className={active ? 'studio-view is-active' : 'studio-view'}
@@ -277,7 +278,7 @@ export function StudioEntry() {
               <Suspense fallback={null}>
                 <StudioCanvas
                   input={input.current} interaction={interaction} quality={quality}
-                  paused={inDesktop || hidden || !inView}
+                  paused={inUniverse || hidden || !inView}
                   adaptive={mode === 'auto' && stage === 'explore'} reportQuality={reportSample}
                   onReady={ready} onFailure={fail} onPropFailure={remindPropFallback}
                 />
@@ -285,7 +286,13 @@ export function StudioEntry() {
             </StudioBoundary>
           </div>
         )}
-        {hasWorld && <GuestDesktop visible={inDesktop} exit={() => advance({ type: 'exit' })} />}
+        {inUniverse && (
+          <SrujanUniverse
+            paused={hidden || !inView}
+            reducedMotion={interaction.reducedMotion}
+            exit={() => advance({ type: 'exit' })}
+          />
+        )}
         {active && stage === 'explore' && (
           <button
             type="button"

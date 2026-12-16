@@ -326,3 +326,10 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - Implemented the portrait slot with initials, existing bio, scroll cue, and Skip to info. Enter Srujan Universe explicitly focuses movement. Graphics and sound are under Settings. The former studio notes and marker are removed.
 - PASS — Keyboard and visual review at 375 and 1280 px. Direct Resume also passed at 320 px. Six axe scans reported zero violations. Hardware-accelerated Chrome passed all 37 checks across the suite and the release-header rerun. TypeScript, lint, build, Impeccable scan and kit validation passed. [Captures and results](docs/reviews/srujan-universe/u1-checks.md).
 - OPEN — The initial software-WebGL suite finished with 28 passes and 9 timeouts. The portrait needs an approved owner photo. Physical iPhone touch and performance checks remain open. U2 remains pending.
+
+### Srujan Universe U2 plaza and PC handoff
+
+- [x] Route the existing PC cinematic to the lazy plaza. Add walkable approaches, a signpost, Institute, Company, Workshop and Contact, map fast travel, accessible building panels, and Back to studio.
+- PASS — All 35 production Playwright checks passed in hardware-accelerated Chrome, including the four building paths, fallback, interrupted handoffs, and 20 reduced-motion round trips. TypeScript, lint, production build, kit validation, and four axe scans passed.
+- PASS — On Apple M5 Chrome, the greybox averaged 47.4–49.4 draws and about 47,000 triangles per frame over two 120-frame idle samples, with a 16.7 ms p95 interval. The plaza added no GLB requests. [U2 captures, results and budget](docs/reviews/srujan-universe/u2/README.md).
+- OPEN — Owner-supplied education, experience, email and résumé PDF remain pending. Physical phone validation and U3 final art remain open.

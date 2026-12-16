@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 
-test.use({ launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } });
+if (process.env.PLAYWRIGHT_HARDWARE_WEBGL !== '1') {
+  test.use({ launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } });
+}
 
 test('release CSP permits the lazy studio and retains protected routes and assets', async ({ page, request }) => {
   const policyViolations: string[] = [];

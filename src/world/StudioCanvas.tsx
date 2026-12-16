@@ -46,7 +46,7 @@ export type Interaction = {
 function Room({ interaction, onPropFailure }: { interaction: Interaction; onPropFailure: () => void }) {
   const canvas = useThree(({ gl }) => gl.domElement);
   const monitor = useMemo(makeMonitor, []);
-  const paintState = useRef<'off' | 'boot' | 'guest'>('off');
+  const paintState = useRef<'off' | 'boot' | 'plaza'>('off');
   const bootTime = useRef(0);
   const spill = useRef<PointLight>(null);
   const caseMaterial = useRef<MeshStandardMaterial>(null);
@@ -55,7 +55,7 @@ function Room({ interaction, onPropFailure }: { interaction: Interaction; onProp
   useFrame((_, dt) => {
     const { phase } = interaction.read();
     bootTime.current = phase === 'boot' ? bootTime.current + Math.min(dt, 0.1) : 0;
-    const painting = phase === 'handoff' || phase === 'desktop' || phase === 'exit' ? 'guest'
+    const painting = phase === 'handoff' || phase === 'universe' || phase === 'exit' ? 'plaza'
       : phase === 'boot' && (interaction.reducedMotion() || bootTime.current > timing.boot * 0.48) ? 'boot' : 'off';
     if (paintState.current !== painting) {
       paintState.current = painting;
@@ -63,7 +63,7 @@ function Room({ interaction, onPropFailure }: { interaction: Interaction; onProp
       if (painting === 'boot') interaction.powerCue();
     }
     if (spill.current) {
-      const level = painting === 'boot' ? 0.77 : painting === 'guest' ? 1.16 : 0;
+      const level = painting === 'boot' ? 0.77 : painting === 'plaza' ? 1.16 : 0;
       spill.current.intensity = interaction.reducedMotion() ? level
         : MathUtils.damp(spill.current.intensity, level, 12, Math.min(dt, 0.1));
     }

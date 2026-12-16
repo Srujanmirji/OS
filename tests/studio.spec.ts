@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 
-test.use({ launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } });
+if (process.env.PLAYWRIGHT_HARDWARE_WEBGL !== '1') {
+  test.use({ launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } });
+}
 
 test('scroll loads the studio, explicit focus enables movement, and Escape returns control', async ({ page }) => {
   await page.goto('/');

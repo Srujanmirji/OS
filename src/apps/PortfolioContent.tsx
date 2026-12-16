@@ -1,6 +1,5 @@
 import { portfolio } from '../content/portfolio';
 import type { Portfolio } from '../content/schema';
-import type { AppId } from '../desktop/apps';
 
 function Profile() {
   return (
@@ -12,7 +11,7 @@ function Profile() {
   );
 }
 
-function ProfileEntries({ title, entries }: { title: string; entries: Portfolio['experience'] }) {
+export function ProfileEntries({ title, entries }: { title: string; entries: Portfolio['experience'] }) {
   if (entries.length === 0) return null;
 
   return (
@@ -44,7 +43,7 @@ function Skills() {
   );
 }
 
-export function PortfolioContent({ app }: { app: AppId }) {
+export function PortfolioContent({ app }: { app: 'about' | 'projects' | 'resume' | 'contact' }) {
   switch (app) {
     case 'about':
       return <><Profile /><Skills /></>;

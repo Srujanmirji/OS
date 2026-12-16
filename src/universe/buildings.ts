@@ -1,0 +1,54 @@
+import type { Point } from '../world/room';
+
+export type BuildingId = 'institute' | 'company' | 'workshop' | 'contact';
+
+export type Building = {
+  id: BuildingId;
+  title: string;
+  label: string;
+  /** Centre of the footprint on the ground. */
+  position: Point;
+  size: Point;
+  color: string;
+  /** Rotation about Y so the door faces the plaza. */
+  facing: number;
+};
+
+const RING = 22;
+
+export const buildings: Building[] = [
+  { id: 'institute', title: 'Institute', label: 'School and college', position: [0, 0, -RING], size: [13, 6.5, 8], color: '#8a6f5a', facing: 0 },
+  { id: 'company', title: 'Company', label: 'Work experience', position: [RING, 0, 0], size: [8, 14, 8], color: '#55606e', facing: -Math.PI / 2 },
+  { id: 'workshop', title: 'Workshop', label: 'Projects', position: [-RING, 0, 0], size: [12, 5.5, 10], color: '#6c5d48', facing: Math.PI / 2 },
+  { id: 'contact', title: 'Contact', label: 'Get in touch', position: [0, 0, RING], size: [7, 5, 7], color: '#4f5d57', facing: Math.PI },
+];
+
+export const buildingById = Object.fromEntries(buildings.map((building) => [building.id, building])) as Record<BuildingId, Building>;
+
+/** Ground point just outside the door, on the plaza side. */
+export function doorstep({ position: [x, , z], size: [, , depth], facing }: Building, gap = 1.6): Point {
+  const reach = depth / 2 + gap;
+  return [x + Math.sin(facing) * reach, 0, z + Math.cos(facing) * reach];
+}
+
+export const DOOR_RADIUS = 2.6;
+
+export function nearestDoor(x: number, z: number): BuildingId | null {
+  let best: BuildingId | null = null;
+  let bestDistance = DOOR_RADIUS;
+  for (const building of buildings) {
+    const [dx, , dz] = doorstep(building);
+    const distance = Math.hypot(dx - x, dz - z);
+    if (distance < bestDistance) {
+      best = building.id;
+      bestDistance = distance;
+    }
+  }
+  return best;
+}
+
+/** Commands and proximity updates shared by the canvas and its DOM controls. */
+export type UniverseLink = {
+  destination: BuildingId | null;
+  near: (id: BuildingId | null) => void;
+};

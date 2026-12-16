@@ -9,7 +9,7 @@ export function makeMonitor() {
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
 
-  function paint(state: 'off' | 'boot' | 'guest') {
+  function paint(state: 'off' | 'boot' | 'plaza') {
     if (!context) return;
     context.fillStyle = state === 'off' ? '#101416' : '#18181b';
     context.fillRect(0, 0, canvas.width, canvas.height);
@@ -19,7 +19,7 @@ export function makeMonitor() {
       context.fillText('SRUJAN OS', 28, 48);
       context.fillStyle = '#a1a1aa';
       context.font = '18px system-ui';
-      context.fillText('Starting guest session', 28, 118);
+      context.fillText('Opening Srujan Universe', 28, 118);
       context.fillStyle = '#45454b';
       context.fillRect(28, 69, canvas.width - 56, 1);
       context.fillStyle = '#ff6a00';

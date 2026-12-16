@@ -1,9 +1,12 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { buildings, doorstep, nearestDoor } from '../src/universe/buildings';
 import { canReachPC, transition } from '../src/interactions/sequence';
 import type { Phase, Sequence } from '../src/interactions/sequence';
 
-test.use({ launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } });
+if (process.env.PLAYWRIGHT_HARDWARE_WEBGL !== '1') {
+  test.use({ launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } });
+}
 
 async function approachComputer(page: Page) {
   await page.goto('/#studio');
@@ -67,25 +70,26 @@ test('far use gives guidance and E runs the animated loop after a safe approach'
   await page.keyboard.press('e');
   await expect(studio.getByRole('status')).toContainText('Taking a seat');
   await expect(studio.getByRole('status')).toContainText('Starting SRUJAN OS');
-  await expect(studio.getByRole('status')).toContainText('Opening the guest desktop');
+  await expect(studio.getByRole('status')).toContainText('Opening Srujan Universe');
   await page.setViewportSize({ width: 375, height: 820 });
-  const exit = studio.getByRole('button', { name: 'Exit to studio' });
-  await expect(exit).toBeFocused();
-  await expect(studio.getByRole('navigation', { name: 'Guest desktop apps' }).getByRole('button', { name: 'Projects' })).toBeVisible();
+  const exit = studio.getByRole('button', { name: 'Back to studio' });
+  await expect(exit).toBeVisible();
+  await expect(studio.getByRole('group', { name: 'Plaza movement area' })).toBeFocused();
+  await expect(studio.getByRole('navigation', { name: 'Plaza map' }).getByRole('button', { name: 'Travel to Workshop' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(studio.getByRole('status')).toContainText('Returning to the studio');
   await expect(viewport).toBeFocused();
   await expect(studio.getByRole('button', { name: 'Release movement' })).toBeVisible();
 });
 
-test('20 reduced-motion computer cycles preserve control and desktop focus', async ({ page }) => {
+test('20 reduced-motion computer cycles preserve plaza and studio focus', async ({ page }) => {
   test.setTimeout(90000);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const { studio, viewport } = await approachComputer(page);
   for (let cycle = 0; cycle < 20; cycle += 1) {
     await studio.getByRole('button', { name: 'Use computer' }).click();
-    const exit = studio.getByRole('button', { name: 'Exit to studio' });
-    await expect(exit, `entry ${cycle + 1}`).toBeFocused();
+    const exit = studio.getByRole('button', { name: 'Back to studio' });
+    await expect(studio.getByRole('group', { name: 'Plaza movement area' }), `entry ${cycle + 1}`).toBeFocused();
     await exit.click();
     await expect(viewport, `return ${cycle + 1}`).toBeFocused();
     await expect(studio.getByRole('button', { name: 'Use computer' })).toHaveAttribute('data-available', 'true');
@@ -109,109 +113,85 @@ test('context loss during a handoff returns to the accessible fallback', async (
 test('Escape cancels seating, startup, and the monitor transition in the live scene', async ({ page }) => {
   test.setTimeout(60000);
   const { studio, viewport } = await approachComputer(page);
-  for (const label of ['Taking a seat', 'Starting SRUJAN OS', 'Opening the guest desktop']) {
+  for (const label of ['Taking a seat', 'Starting SRUJAN OS', 'Opening Srujan Universe']) {
     await expect(studio.getByRole('button', { name: 'Use computer' })).toHaveAttribute('data-available', 'true');
     await page.keyboard.press('e');
     await expect(studio.getByRole('status')).toContainText(label);
     await page.keyboard.press('Escape');
     await expect(viewport).toBeFocused();
-    await expect(studio.getByRole('button', { name: 'Exit to studio' })).toHaveCount(0);
+    await expect(studio.getByRole('button', { name: 'Back to studio' })).toHaveCount(0);
   }
 });
 
-test('desktop windows support pointer and keyboard placement, restore, and studio re-entry', async ({ page }) => {
-  test.setTimeout(60000);
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  const { studio } = await approachComputer(page);
-  await page.keyboard.press('e');
-  const dock = studio.getByRole('navigation', { name: 'Guest desktop apps' });
-  const about = dock.getByRole('button', { name: 'About' });
-  const projects = dock.getByRole('button', { name: 'Projects' });
-  await about.click();
-  const aboutWindow = studio.getByRole('region', { name: 'About', exact: true });
-  const title = aboutWindow.getByRole('heading', { name: 'About' });
-  await expect(title).toBeFocused();
-  await expect(aboutWindow).toContainText('Srujan Mirji');
-  const initial = await aboutWindow.boundingBox();
-  if (!initial) throw new Error('The About window did not render.');
-
-  await title.press('ArrowRight');
-  await expect.poll(async () => (await aboutWindow.boundingBox())?.x).toBe(initial.x + 16);
-  await title.press('Shift+ArrowRight');
-  await expect.poll(async () => (await aboutWindow.boundingBox())?.width).toBe(initial.width + 16);
-
-  const titleBox = await title.boundingBox();
-  if (!titleBox) throw new Error('The window title did not render.');
-  await page.mouse.move(titleBox.x + titleBox.width / 2, titleBox.y + titleBox.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(titleBox.x + titleBox.width / 2 + 80, titleBox.y + titleBox.height / 2 + 30, { steps: 4 });
-  await page.mouse.up();
-  await expect.poll(async () => (await aboutWindow.boundingBox())?.x).toBe(initial.x + 96);
-
-  const resize = await aboutWindow.locator('.window-resize').boundingBox();
-  if (!resize) throw new Error('The window resize handle did not render.');
-  await page.mouse.move(resize.x + resize.width / 2, resize.y + resize.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(resize.x + resize.width / 2 + 55, resize.y + resize.height / 2, { steps: 4 });
-  await page.mouse.up();
-  await expect.poll(async () => (await aboutWindow.boundingBox())?.width).toBe(initial.width + 71);
-  const beforeCancel = await aboutWindow.boundingBox();
-  if (!beforeCancel) throw new Error('The window disappeared before cancellation.');
-  const bar = await title.boundingBox();
-  if (!bar) throw new Error('The window title disappeared before cancellation.');
-  await page.mouse.move(bar.x + bar.width / 2, bar.y + bar.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(bar.x + bar.width / 2 - 46, bar.y + bar.height / 2 + 10);
-  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
-  await page.mouse.up();
-  await expect.poll(async () => (await aboutWindow.boundingBox())?.x).toBe(beforeCancel.x);
-
-  await projects.click();
-  const projectsWindow = studio.getByRole('region', { name: 'Projects', exact: true });
-  await expect(projectsWindow).toHaveAttribute('data-active', 'true');
-  await projectsWindow.getByRole('button', { name: 'Maximize Projects' }).click();
-  await expect(projectsWindow).toHaveAttribute('data-mode', 'maximized');
-  await projectsWindow.getByRole('button', { name: 'Minimize Projects' }).click();
-  await expect(projects).toBeFocused();
-  await expect(projectsWindow).toHaveCount(0);
-  await projects.press('Enter');
-  await expect(projectsWindow).toHaveAttribute('data-mode', 'maximized');
-  await projectsWindow.getByRole('button', { name: 'Restore Projects' }).click();
-  await expect(projectsWindow).toHaveAttribute('data-mode', 'normal');
-  await projectsWindow.getByRole('button', { name: 'Close Projects' }).click();
-  await expect(projects).toBeFocused();
-  await expect(aboutWindow).toHaveAttribute('data-active', 'true');
-
-  await studio.getByRole('button', { name: 'Exit to studio' }).click();
-  const usePC = studio.getByRole('button', { name: 'Use computer' });
-  await expect(usePC).toHaveAttribute('data-available', 'true');
-  await usePC.click();
-  await expect(aboutWindow).toBeVisible();
-  await expect.poll(async () => (await aboutWindow.boundingBox())?.width).toBe(initial.width + 71);
+test('each door anchor resolves to its own building with a walkable gap', () => {
+  expect(nearestDoor(0, 4)).toBeNull();
+  for (const building of buildings) {
+    const [x, , z] = doorstep(building);
+    expect(nearestDoor(x, z)).toBe(building.id);
+    expect(Math.hypot(x - building.position[0], z - building.position[2])).toBeCloseTo(building.size[2] / 2 + 1.6);
+  }
 });
 
-test('compact desktop keeps Exit available and returns to the dock after opening an app', async ({ page }) => {
+test('the plaza supports walking, fast travel, four building panels, and Escape focus return', async ({ page }) => {
+  test.setTimeout(60000);
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  const { studio } = await approachComputer(page);
+  const { studio, viewport } = await approachComputer(page);
+  await page.keyboard.press('e');
+  const movement = studio.getByRole('group', { name: 'Plaza movement area' });
+  const map = studio.getByRole('navigation', { name: 'Plaza map' });
+  await expect(movement).toBeFocused();
+  await expect(studio.getByText('WASD or arrows to walk. Drag to look. Press E at a door.')).toBeVisible({ timeout: 15000 });
+  await page.keyboard.down('w');
+  try {
+    await expect(studio.getByRole('button', { name: 'Enter Institute' })).toBeVisible({ timeout: 12000 });
+  } finally {
+    await page.keyboard.up('w');
+  }
+  await page.keyboard.press('e');
+  const institute = studio.getByRole('region', { name: 'Institute', exact: true });
+  await expect(institute).toBeFocused();
+  await expect(institute).toContainText('Education details are coming soon.');
+  await page.keyboard.press('Escape');
+  await expect(movement).toBeFocused();
+
+  for (const [title, content] of [
+    ['Company', 'Work experience details are coming soon.'],
+    ['Workshop', 'SRUJAN OS'],
+    ['Contact', 'Open Resume'],
+  ] as const) {
+    await map.getByRole('button', { name: `Travel to ${title}` }).click();
+    const door = studio.getByRole('button', { name: `Enter ${title}` });
+    await expect(door).toBeEnabled();
+    await door.click();
+    const building = studio.getByRole('region', { name: title, exact: true });
+    await expect(building).toBeFocused();
+    await expect(building).toContainText(content);
+    await building.getByRole('button', { name: 'Close building' }).click();
+    await expect(movement).toBeFocused();
+  }
+
+  await studio.getByRole('button', { name: 'Back to studio' }).click();
+  await expect(viewport).toBeFocused();
+  await expect(studio.getByRole('button', { name: 'Release movement' })).toBeVisible();
+});
+
+test('a compact plaza keeps its map, Contact, and return path available when its canvas fails', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.route('**/assets/UniverseCanvas-*.js', (route) => route.abort());
+  const { studio, viewport } = await approachComputer(page);
   await page.keyboard.press('e');
   await page.setViewportSize({ width: 375, height: 820 });
-  const dock = studio.getByRole('navigation', { name: 'Guest desktop apps' });
-  const resume = dock.getByRole('button', { name: 'Resume' });
-  await resume.click();
-  const resumeWindow = studio.getByRole('region', { name: 'Resume', exact: true });
-  await expect(resumeWindow).toBeVisible();
-  await expect(resumeWindow).toContainText('Srujan Mirji');
-  await expect(dock).toBeHidden();
-  await expect(studio.getByRole('button', { name: 'Exit to studio' })).toBeVisible();
-  await resumeWindow.getByRole('button', { name: 'Back to apps' }).click();
-  await expect(resume).toBeFocused();
-  const contact = dock.getByRole('button', { name: 'Contact' });
-  await contact.press('Enter');
-  const contactWindow = studio.getByRole('region', { name: 'Contact', exact: true });
-  await expect(resumeWindow).toHaveCount(0);
-  await expect(contactWindow.getByRole('link', { name: 'Open Contact page' })).toHaveAttribute('href', '/contact');
-  await contactWindow.getByRole('link', { name: 'Open Contact page' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Contact' })).toBeVisible();
+  await expect(studio.getByRole('status')).toContainText('The plaza could not load');
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
+  const map = studio.getByRole('navigation', { name: 'Plaza map' });
+  const contact = map.getByRole('button', { name: 'Open Contact' });
+  await contact.click();
+  const panel = studio.getByRole('region', { name: 'Contact', exact: true });
+  await expect(panel.getByRole('link', { name: 'Open Resume' })).toHaveAttribute('href', '/resume');
+  await page.keyboard.press('Escape');
+  await expect(contact).toBeFocused();
+  await studio.getByRole('button', { name: 'Back to studio' }).click();
+  await expect(viewport).toBeFocused();
 });
 
 test('clicking the 3D computer initiates the handoff', async ({ page }) => {
@@ -244,7 +224,7 @@ test('clicking the 3D computer initiates the handoff', async ({ page }) => {
 
   if (!target) throw new Error('No computer surface was visible from the approach.');
   await page.mouse.click(target.x, target.y);
-  await expect(studio.getByRole('button', { name: 'Exit to studio' })).toBeFocused();
+  await expect(studio.getByRole('group', { name: 'Plaza movement area' })).toBeFocused();
 });
 
 test('opting in to sound plays the startup cue and stays muted after reload', async ({ page }) => {
@@ -268,18 +248,18 @@ test('opting in to sound plays the startup cue and stays muted after reload', as
   await expect(viewport).toBeFocused();
   await page.keyboard.press('e');
   // This test runs the full cinematic with software-rendered WebGL.
-  await expect(studio.getByRole('button', { name: 'Exit to studio' })).toBeVisible({ timeout: 10000 });
+  await expect(studio.getByRole('button', { name: 'Back to studio' })).toBeVisible({ timeout: 10000 });
   await expect(page.locator('html')).toHaveAttribute('data-oscillators', '2');
   await page.reload();
   await settings.click({ timeout: 15000 });
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
 });
 
-test('return from the guest desktop restores controls while animation frames are suspended', async ({ page }) => {
+test('return from the plaza restores controls while animation frames are suspended', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const { studio, viewport } = await approachComputer(page);
   await page.keyboard.press('e');
-  await expect(studio.getByRole('button', { name: 'Exit to studio' })).toBeFocused();
+  await expect(studio.getByRole('group', { name: 'Plaza movement area' })).toBeFocused();
 
   // Keep the page visible and its timers running while withholding render frames.
   await page.evaluate(() => {

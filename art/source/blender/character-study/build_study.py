@@ -124,8 +124,7 @@ for vertex, p, normal in zip(body_mesh.vertices, points, normals):
     radial = Vector((normal.x, normal.y, normal.z * .16))
     vertex.co = arm_point(p + radial * (area * (.021 + folds) + trousers * (.013 + folds) + shoe_width(p)))
     vertex.co.z += .010
-# Interpolate fabric boundaries on the single connected mesh. This avoids
-# staircase edges around the cuff, hem and collar after subdivision.
+# Select the base fabric and skin materials on the connected mesh.
 def surface_index(p):
     hand = abs(p.x) > .386 and p.z < .93
     if p.z < .017:
@@ -140,8 +139,19 @@ def surface_index(p):
 
 
 color = body_mesh.color_attributes.new(name="Garment and skin", type="FLOAT_COLOR", domain="POINT")
+skin_pigment = Vector(materials[0].diffuse_color)
+cotton_pigment = Vector(materials[1].diffuse_color)
 for i, point in enumerate(points):
-    color.data[i].color = materials[surface_index(point)].diffuse_color
+    index = surface_index(point)
+    pigment = materials[index].diffuse_color
+    if MOTION and 1.390 < point.z < 1.470 and index in (0, 1):
+        # The bound opening dips at the front. Blend against its rim on
+        # the connected neck surface so there is no jagged skin fringe.
+        front = 1 - smooth_range(point.y, -.085, -.020)
+        opening = 1.449 - .027 * front
+        skin_amount = smooth_range(point.z, opening - .010, opening + .009)
+        pigment = cotton_pigment.lerp(skin_pigment, skin_amount)
+    color.data[i].color = pigment
 for mat in materials:
     vertex_color = mat.node_tree.nodes.new("ShaderNodeVertexColor")
     vertex_color.layer_name = color.name

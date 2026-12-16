@@ -245,3 +245,44 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - PASS — Finish lifecycle, production avatar, room and prop checks, kit validation, scoped lint, production build and the live Chrome handoff passed. Moving p95 was 9.0 ms Low and 9.1 ms High. GLB transfer and draw counts stayed at the prior baseline. [Captures and measurements](docs/reviews/visual-overhaul/lighting/README.md).
 - OPEN — Portable baked texture maps, skin surface detail, Safari and physical phone QA.
 - PASS — All 34 Chrome Playwright tests passed with hardware acceleration, including the 20 reduced-motion handoffs and pointer and keyboard PC activation.
+
+### Avatar skin finish
+
+- [x] Add fine skin relief and tune roughness using the production avatar’s existing UVs and colors. Preserve the rig, GLB and studio handoff.
+- PASS — Asset and cleanup checks, kit validation, scoped lint, TypeScript and production build. [Close-up comparison and verification](docs/reviews/visual-overhaul/skin/README.md).
+- PASS — All 34 Playwright tests passed on the final build in hardware-accelerated Chrome, including PC startup, the desktop handoff, 20 reduced-motion cycles and keyboard navigation at 375 and 1280 px.
+- OPEN — The close-up still shows the existing uneven skin edge at the neckline. Portable baked textures, Safari and physical phone QA remain open.
+
+### Avatar hoodie neckline
+
+- [x] Soften the jagged skin-to-cotton transition along the collar opening in the production avatar. Rebuild the editable Blender source and GLB.
+- PASS — Standing, back, and seated close-ups reviewed. The GLB remains 2,002,856 bytes with 46,190 triangles and 18 draws. Khronos reported zero errors and warnings. Avatar, studio, kit, TypeScript, scoped lint, and production build checks passed. [Comparisons and asset checks](docs/reviews/visual-overhaul/neckline/README.md).
+- PASS — All 34 Playwright tests passed against the final production build in hardware-accelerated Chrome, including startup, handoff, return to the studio, and 20 reduced-motion cycles.
+- OPEN — Some geometric faceting remains visible at the base of the neck in close-up. Portable baked textures, Safari and physical iPhone QA remain open.
+
+### Phase 9 desktop Safari recheck
+
+- PASS — Native Safari 27.2 rendered the latest studio on Low and High. The Low-tier keyboard PC handoff, guest Resume focus, and Exit to studio restored movement. High reached the guest desktop.
+- PARTIAL — Direct Resume and the studio rendered at 200% page zoom. Escape after changing the zoom left the screen at “Returning to the studio…” during the check. Keep P9-05 open for the zoomed return and current-build physical iPhone performance. [Safari QA evidence](docs/reviews/visual-overhaul/safari/README.md).
+
+### Phase 9 return recovery
+
+- [x] Restore studio controls and focus if the 3D return animation stalls. Use the existing token to complete the transition after three seconds when frames are suspended.
+- PASS — All 35 hardware-accelerated Chrome Playwright tests, including the suspended-frame regression, normal handoff and return, and 20 reduced-motion cycles. TypeScript, scoped lint, kit validation, and production build passed.
+- OPEN — Native Safari rendered the revised studio, but the remote retest did not reach the PC reliably. The native 200% return and physical iPhone performance remain pending under P9-05. [Safari QA evidence](docs/reviews/visual-overhaul/safari/README.md).
+
+### Phase 9 native Safari zoom verification
+
+- PASS — Native Safari completed the PC handoff and both return paths at 200% page zoom on pushed revision `90b49ba`. Escape restored movement-area focus and Enable movement. After reopening the desktop, Resume focused its heading and Exit to studio restored movement focus and active controls. [Safari evidence](docs/reviews/visual-overhaul/safari/README.md).
+- OPEN — The paired iPhone was reachable after retry. CoreDevice could not launch Safari because the phone was locked, and iPhone Mirroring requires first-time setup. Current-build physical iPhone performance remains unverified under P9-05.
+
+### Phase 9 mobile performance follow-up
+
+- PASS — On the pushed build, Chrome mobile emulation on the Apple M5 measured 9.3 ms moving p95 on Low and 9.2 ms on High, with 3,432,964 GLB transfer bytes and no offscreen draws. [Profile and setup](docs/reviews/visual-overhaul/mobile/README.md).
+- OPEN — CoreDevice reached the paired iPhone 14 Pro Max but could not launch Safari because the phone was locked. No physical iPhone measurements were collected. P9-05 remains open.
+
+### Phase 9 native iOS retest
+
+- PASS — Physical iPhone 14 Pro Max Safari requested all seven GLBs on revision `90b49ba` (3,430,864 response-body bytes). Safari reported 2,100 transfer bytes on seven warm revalidations with no asset bodies resent.
+- PASS — Native iPhone SE simulator Safari rendered the studio, avatar, primary controls, and direct Resume at the compact layout.
+- OPEN — The physical iPhone did not deliver enough consecutive animation callbacks for a valid frame-time sample. Physical touch progression and movement performance remain open under P9-05. [Native iOS evidence](docs/reviews/visual-overhaul/mobile/README.md).

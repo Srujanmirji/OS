@@ -138,12 +138,9 @@ export function StudioEntry() {
     if (stage === 'exit') viewport.current?.focus({ preventScroll: true });
     if (stage === 'explore' && restoreControls.current) {
       restoreControls.current = false;
+      viewport.current?.focus({ preventScroll: true });
       input.current.active = true;
-      const restoreFocus = requestAnimationFrame(() => {
-        setActive(input.current.active);
-        if (input.current.active) viewport.current?.focus({ preventScroll: true });
-      });
-      return () => cancelAnimationFrame(restoreFocus);
+      setActive(true);
     }
   }, [stage]);
 
@@ -186,7 +183,16 @@ export function StudioEntry() {
   }, [interrupt]);
 
   useEffect(() => {
-    if (hidden || !inView || stage === 'waiting' || stage === 'explore' || stage === 'fallback' || stage === 'desktop') return;
+    if (stage !== 'exit') return;
+    const { token } = sequence.current;
+    // The render loop normally completes the return. A suspended canvas
+    // must still release the transition and give control back to the page.
+    const timeout = window.setTimeout(() => advance({ type: 'complete', phase: 'exit', token }), 3000);
+    return () => window.clearTimeout(timeout);
+  }, [stage, advance]);
+
+  useEffect(() => {
+    if (hidden || !inView || stage === 'waiting' || stage === 'explore' || stage === 'fallback' || stage === 'desktop' || stage === 'exit') return;
     const timeout = window.setTimeout(fail, stage === 'loading' ? 12000 : 6000);
     return () => window.clearTimeout(timeout);
   }, [stage, fail, hidden, inView]);

@@ -62,15 +62,42 @@ function finishMaps(kind: Finish) {
   };
 }
 
+function skinMaps() {
+  // Keep the authored atlas and pigment. Tile only the microstructure so
+  // pores stay attached to the eyelids, fingers and other moving skin.
+  const pores = surfaceMap(128, 128, (_, __, noise) =>
+    144 - 78 * Math.max(0, noise * 2) ** 4);
+  const roughness = surfaceMap(128, 128, (_, __, noise) => 238 + noise * 25);
+  for (const texture of [pores, roughness]) texture.repeat.set(11, 11);
+  return { pores, roughness };
+}
+
 // Project in bind space so the weave follows the skin. Loader-owned resources
 // stay pristine across quality changes, Suspense retries and studio re-entry.
 export function dressSurfaces(root: Object3D) {
   const maps = new Map<Finish, ReturnType<typeof finishMaps>>();
   const restore: Array<() => void> = [];
+  let skin: ReturnType<typeof skinMaps> | undefined;
   root.traverse((node) => {
     if (!(node instanceof Mesh) || !(node.material instanceof MeshStandardMaterial)) return;
     const { material, geometry } = node;
-    const kind = finishes.get(material.name.replace(/\.\d{3}$/, ''));
+    const name = material.name.replace(/\.\d{3}$/, '');
+    if (name === 'Warm skin | neutral study' && geometry.hasAttribute('uv') &&
+        !material.bumpMap && !material.roughnessMap) {
+      skin ??= skinMaps();
+      const finish = material.clone();
+      finish.bumpMap = skin.pores;
+      finish.bumpScale = 0.000085;
+      finish.roughnessMap = skin.roughness;
+      finish.roughness = 0.59;
+      node.material = finish;
+      restore.push(() => {
+        node.material = material;
+        finish.dispose();
+      });
+      return;
+    }
+    const kind = finishes.get(name);
     if (!kind || material.map) return;
     const textures = maps.get(kind) ?? finishMaps(kind);
     maps.set(kind, textures);
@@ -118,5 +145,7 @@ export function dressSurfaces(root: Object3D) {
   return () => {
     restore.forEach((undo) => undo());
     maps.forEach((textures) => Object.values(textures).forEach((texture) => texture.dispose()));
+    skin?.pores.dispose();
+    skin?.roughness.dispose();
   };
 }

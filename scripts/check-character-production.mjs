@@ -39,17 +39,35 @@ const hoodie = scene.getObjectsByProperty('isSkinnedMesh', true).find(
 assert.ok(hoodie, 'Missing production hoodie finish.');
 const originalGeometry = hoodie.geometry;
 const originalMaterial = hoodie.material;
+const skin = scene.getObjectsByProperty('isSkinnedMesh', true).find(
+  ({ material }) => material.name === 'Warm skin | neutral study.001',
+);
+assert.ok(skin, 'Missing production skin finish.');
+const skinGeometry = skin.geometry;
+const skinMaterial = skin.material;
+const skinDisposals = new Set();
 const restoreFinish = dressSurfaces(scene);
 try {
   assert.ok(hoodie.material.map && hoodie.material.roughnessMap && hoodie.material.bumpMap);
   assert.equal(hoodie.material.vertexColors, true, 'Keep the authored skin and garment colors.');
   assert.equal(hoodie.geometry.attributes.skinWeight.count, originalGeometry.attributes.skinWeight.count);
   assert.ok(hoodie.geometry.attributes.uv.array.every(Number.isFinite));
+  assert.equal(skin.geometry, skinGeometry, 'Skin must retain its original UV atlas and weights.');
+  assert.equal(skin.material.vertexColors, skinMaterial.vertexColors);
+  assert.equal(skin.material.map, skinMaterial.map, 'Skin pigment must remain unchanged.');
+  assert.ok(skin.material.bumpScale > 0 && skin.material.bumpScale < 0.001);
+  assert.equal(new Set([skin.material.bumpMap, skin.material.roughnessMap]).size, 2);
+  for (const texture of [skin.material.bumpMap, skin.material.roughnessMap]) {
+    assert.ok(texture.isDataTexture && texture.image.width === 128);
+    texture.addEventListener('dispose', () => skinDisposals.add(texture));
+  }
 } finally {
   restoreFinish();
 }
 assert.equal(hoodie.geometry, originalGeometry);
 assert.equal(hoodie.material, originalMaterial);
+assert.equal(skin.material, skinMaterial);
+assert.equal(skinDisposals.size, 2);
 
 const mixer = new AnimationMixer(scene);
 function sample(name, progress) {

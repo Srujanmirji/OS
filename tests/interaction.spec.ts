@@ -263,3 +263,20 @@ test('opting in to sound plays the startup cue and stays muted after reload', as
   await page.reload();
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
 });
+
+test('return from the guest desktop restores controls while animation frames are suspended', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const { studio, viewport } = await approachComputer(page);
+  await page.keyboard.press('e');
+  await expect(studio.getByRole('button', { name: 'Exit to studio' })).toBeFocused();
+
+  // Keep the page visible and its timers running while withholding render frames.
+  await page.evaluate(() => {
+    window.requestAnimationFrame = () => 0;
+  });
+  await page.keyboard.press('Escape');
+  await expect(studio.getByText('Returning to the studio…')).toBeVisible();
+  await expect(studio.getByRole('button', { name: 'Release movement' })).toBeVisible();
+  await expect(viewport).toBeFocused();
+  await expect(studio.getByRole('link', { name: 'Browse the portfolio' })).toHaveCount(0);
+});

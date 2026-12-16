@@ -1,4 +1,5 @@
 import { FootShadow } from './StudioFloor';
+import { StudioReflections } from './StudioReflections';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import {
   CapsuleCollider, CuboidCollider, interactionGroups, Physics, RigidBody, useBeforePhysicsStep, useRapier,
@@ -56,8 +57,12 @@ function Room({ interaction, onPropFailure }: { interaction: Interaction; onProp
     if (paintState.current !== painting) {
       paintState.current = painting;
       monitor.paint(painting);
-      if (spill.current) spill.current.intensity = painting === 'off' ? 0 : 1.08;
       if (painting === 'boot') interaction.powerCue();
+    }
+    if (spill.current) {
+      const level = painting === 'boot' ? 0.77 : painting === 'guest' ? 1.16 : 0;
+      spill.current.intensity = interaction.reducedMotion() ? level
+        : MathUtils.damp(spill.current.intensity, level, 12, Math.min(dt, 0.1));
     }
     if (caseMaterial.current) caseMaterial.current.emissiveIntensity = interaction.isEligible() ? 0.32 : 0;
     if (phase !== 'explore' && canvas.style.cursor === 'pointer') canvas.style.removeProperty('cursor');
@@ -85,7 +90,7 @@ function Room({ interaction, onPropFailure }: { interaction: Interaction; onProp
 
   return (
     <>
-      <pointLight ref={spill} position={[0, 1.14, -1.28]} color="#c1ddff" intensity={0} distance={1.42} />
+      <pointLight ref={spill} position={[0, 1.18, -1.37]} color="#b3d4ff" intensity={0} distance={1.55} />
       <StudioAsset fallback={blocks.filter(({ reviewProp }) => !reviewProp).map(renderBlock)} onFailure={onPropFailure}>
         <BlenderRoom />
       </StudioAsset>
@@ -455,18 +460,19 @@ export default function StudioCanvas({
       camera={{ near: 0.025, far: 30, fov: 53, position: [0, 2.5, 4.7] }}
     >
       <color attach="background" args={['#161719']} />
-      <hemisphereLight args={['#c7d8ed', '#aa8e79', 1.38]} />
+      <hemisphereLight args={['#cee0f4', '#a79181', 1.29]} />
       <pointLight position={[-0.53, 1.27, -1.64]} color="#ffc17d" intensity={2.15} distance={3.15} />
       {[-0.84, 0.84].map((x) => (
         <pointLight key={x} position={[x, 2.59, -1.97]} color="#ffc08b" intensity={0.91} distance={3.4} />
       ))}
       <pointLight position={[0, 1.04, -1.85]} color="#ffd09b" intensity={0.34} distance={1.72} />
       <directionalLight
-        position={[3, 2.8, 1.5]} color="#cfdeff" intensity={1.65}
-        castShadow={high} shadow-mapSize={[512, 512]} shadow-normalBias={0.015} shadow-radius={3}
+        position={[3, 2.43, 0.36]} color="#c4daff" intensity={1.52}
+        castShadow={high} shadow-mapSize={[1024, 1024]} shadow-normalBias={0.015} shadow-radius={3}
         shadow-camera-near={0.3} shadow-camera-far={10}
         shadow-camera-left={-4} shadow-camera-right={4} shadow-camera-top={4} shadow-camera-bottom={-4}
       />
+      <StudioReflections enabled={high} />
       <StudioQuality active={adaptive && !paused} report={reportQuality} />
       <Suspense fallback={null}>
         <Physics timeStep={STEP} colliders={false}>

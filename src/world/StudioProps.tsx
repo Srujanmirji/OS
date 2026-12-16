@@ -50,8 +50,9 @@ function LoadedProps({ interaction }: { interaction: Interaction }) {
   }), [loaded]);
 
   useLayoutEffect(() => {
-    const desk = props.find((prop) => prop.id === 'desk');
-    if (desk) return dressSurfaces(desk.scene);
+    const restore = props.filter(({ id }) => id === 'desk' || id === 'monitor' || id === 'pc')
+      .map(({ scene }) => dressSurfaces(scene));
+    return () => restore.forEach((undo) => undo());
   }, [props]);
 
   useEffect(() => () => {

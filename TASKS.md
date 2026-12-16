@@ -238,3 +238,10 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - PASS — Room and kit checks, zero Khronos errors and warnings, scoped lint, production build and the Chrome walkthrough. [Cabinet renders and evidence](docs/reviews/visual-overhaul/display/README.md).
 - OPEN — Verified awards and personal photos can be added when supplied and approved. Safari and physical phone checks remain open.
 - PASS — All 34 Playwright tests passed in hardware-accelerated Chrome. Moving p95 was 9.2 ms on both quality tiers on the M5, with zero offscreen draws.
+
+### Materials and lighting first pass
+
+- [x] Separate surface color, roughness and height maps for the main studio finishes. Add a High-tier reflection probe, rebalance warm and cool lights, and tune monitor spill under the existing handoff.
+- PASS — Finish lifecycle, production avatar, room and prop checks, kit validation, scoped lint, production build and the live Chrome handoff passed. Moving p95 was 9.0 ms Low and 9.1 ms High. GLB transfer and draw counts stayed at the prior baseline. [Captures and measurements](docs/reviews/visual-overhaul/lighting/README.md).
+- OPEN — Portable baked texture maps, skin surface detail, Safari and physical phone QA.
+- PASS — All 34 Chrome Playwright tests passed with hardware acceleration, including the 20 reduced-motion handoffs and pointer and keyboard PC activation.

@@ -40,14 +40,16 @@ function checkFinish(root, name) {
   assert.notEqual(target.material, material);
   assert.equal(target.geometry.attributes.uv.count, geometry.attributes.position.count);
   assert.ok(target.geometry.attributes.uv.array.every(Number.isFinite));
-  const texture = target.material.map;
-  assert.ok(texture.isDataTexture && texture.image.width <= 512);
+  const textures = [target.material.map, target.material.roughnessMap, target.material.bumpMap];
+  assert.equal(new Set(textures).size, 3);
+  for (const texture of textures) assert.ok(texture.isDataTexture && texture.image.width <= 512);
+  assert.ok(target.material.bumpScale > 0 && target.material.bumpScale < 0.001);
   const disposed = new Set();
-  for (const resource of [texture, target.geometry, target.material]) {
+  for (const resource of [...textures, target.geometry, target.material]) {
     resource.addEventListener('dispose', () => disposed.add(resource));
   }
   restore();
-  assert.equal(disposed.size, 3);
+  assert.equal(disposed.size, 5);
   assert.equal(target.geometry, geometry);
   assert.equal(target.material, material);
 }

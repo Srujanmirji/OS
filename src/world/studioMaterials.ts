@@ -3,12 +3,17 @@ import {
   Mesh, MeshStandardMaterial, RepeatWrapping, type Object3D,
 } from 'three';
 
-type Finish = 'walnut' | 'cloth' | 'plaster';
+type Finish = 'walnut' | 'cloth' | 'plaster' | 'leather' | 'metal' | 'rubber';
 const finishes = new Map<string, Finish>([
   ['Warm walnut', 'walnut'], ['Oiled walnut', 'walnut'], ['Walnut veneer', 'walnut'],
   ['Soft charcoal', 'plaster'], ['Slate upholstery', 'cloth'],
   ['Avatar black hoodie', 'cloth'], ['Avatar black cargo', 'cloth'],
   ['Avatar hoodie rib', 'cloth'],
+  ['Hoodie | brushed charcoal cotton', 'cloth'], ['Trousers | graphite twill', 'cloth'],
+  ['Cuff and hem | ribbed knit', 'cloth'], ['Chair black leather', 'leather'],
+  ['Sneakers | chalk leather', 'leather'], ['Sneakers | gum rubber', 'rubber'],
+  ['Graphite aluminum', 'metal'], ['Anodized charcoal', 'metal'],
+  ['Powder-coated graphite', 'metal'], ['Hardware | anodized graphite', 'metal'],
 ]);
 
 export function surfaceMap(width: number, height: number, ink: (x: number, y: number, noise: number) => number) {
@@ -30,31 +35,45 @@ export function surfaceMap(width: number, height: number, ink: (x: number, y: nu
   return texture;
 }
 
-function finishMap(kind: Finish) {
-  if (kind === 'cloth') return surfaceMap(128, 128, (x, y, n) =>
-    207 + 23 * Math.cos((x + y) * Math.PI / 4) + 17 * Math.cos(y * Math.PI) + n * 62);
-  if (kind === 'plaster') return surfaceMap(128, 128, (_, __, n) => 207 + 73 * n);
-  return surfaceMap(512, 256, (x, y, n) => {
-    const u = Math.PI * x / 256;
-    const v = Math.PI * y / 128;
-    const ring = v * 12 + 2.3 * Math.sin(u + v * 3) + 0.9 * Math.sin(3 * u - v * 2);
-    return 205 + 21 * Math.sin(ring) + 15 * Math.cos(ring * 3 + v)
-      - 39 * Math.pow(Math.cos(ring * 2 + u), 12) + n * 42;
-  });
+const relief: Record<Finish, number> = {
+  walnut: 0.00024, cloth: 0.00010, plaster: 0.00032,
+  leather: 0.00022, metal: 0.000065, rubber: 0.00012,
+};
+
+function grain(kind: Finish, x: number, y: number, noise: number) {
+  if (kind === 'cloth') return 23 * Math.cos((x + y) * Math.PI / 4) + 17 * Math.cos(y * Math.PI) + noise * 42;
+  if (kind === 'metal') return 15 * Math.cos(y * Math.PI / 4) + noise * 20;
+  if (kind === 'leather') return 10 * Math.cos(x * Math.PI / 2) * Math.cos(y * Math.PI / 2) + noise * 45;
+  if (kind === 'plaster' || kind === 'rubber') return noise * 61;
+  const u = Math.PI * x / 256;
+  const v = Math.PI * y / 128;
+  const ring = v * 12 + 2.3 * Math.sin(u + v * 3) + 0.9 * Math.sin(3 * u - v * 2);
+  return 20 * Math.sin(ring) + 13 * Math.cos(ring * 3 + v)
+    - 36 * Math.pow(Math.cos(ring * 2 + u), 12) + noise * 33;
+}
+
+function finishMaps(kind: Finish) {
+  const width = kind === 'walnut' ? 512 : 128;
+  const height = kind === 'walnut' ? 256 : 128;
+  return {
+    albedo: surfaceMap(width, height, (x, y, n) => 222 + grain(kind, x, y, n) * 0.66),
+    roughness: surfaceMap(width, height, (x, y, n) => 236 - grain(kind, x, y, n) * 0.48),
+    height: surfaceMap(width, height, (x, y, n) => 128 + grain(kind, x, y, n) * 1.25),
+  };
 }
 
 // Project in bind space so the weave follows the skin. Loader-owned resources
 // stay pristine across quality changes, Suspense retries and studio re-entry.
 export function dressSurfaces(root: Object3D) {
-  const maps = new Map<Finish, DataTexture>();
+  const maps = new Map<Finish, ReturnType<typeof finishMaps>>();
   const restore: Array<() => void> = [];
   root.traverse((node) => {
     if (!(node instanceof Mesh) || !(node.material instanceof MeshStandardMaterial)) return;
     const { material, geometry } = node;
-    const kind = finishes.get(material.name);
+    const kind = finishes.get(material.name.replace(/\.\d{3}$/, ''));
     if (!kind || material.map) return;
-    const map = maps.get(kind) ?? finishMap(kind);
-    maps.set(kind, map);
+    const textures = maps.get(kind) ?? finishMaps(kind);
+    maps.set(kind, textures);
     const surface = geometry.clone();
     const points = surface.getAttribute('position');
     const uv = new Float32BufferAttribute(new Float32Array(points.count * 2), 2);
@@ -70,7 +89,7 @@ export function dressSurfaces(root: Object3D) {
         courses[a] = courses[b] = courses[c] = Math.floor((depth + 2.5) / 0.2) * 0.382;
       }
     }
-    const repeat = kind === 'cloth' ? 3 : 1;
+    const repeat = kind === 'cloth' || kind === 'leather' ? 3 : 1;
     for (let i = 0; i < points.count; i++) {
       const x = points.getX(i), y = points.getY(i), z = points.getZ(i);
       if (kind === 'walnut') {
@@ -81,10 +100,12 @@ export function dressSurfaces(root: Object3D) {
     }
     surface.setAttribute('uv', uv);
     const finish = material.clone();
-    finish.map = map;
-    if (!courses) finish.roughnessMap = map;
-    finish.color.multiplyScalar(1.23);
-    finish.roughness = courses ? 0.74 : Math.min(1, material.roughness * 1.16);
+    finish.map = textures.albedo;
+    finish.roughnessMap = textures.roughness;
+    finish.bumpMap = textures.height;
+    finish.bumpScale = relief[kind];
+    finish.color.multiplyScalar(kind === 'cloth' ? 1.22 : 1.14);
+    finish.roughness = courses ? 0.78 : material.roughness;
     node.geometry = surface;
     node.material = finish;
     restore.push(() => {
@@ -96,6 +117,6 @@ export function dressSurfaces(root: Object3D) {
   });
   return () => {
     restore.forEach((undo) => undo());
-    maps.forEach((map) => map.dispose());
+    maps.forEach((textures) => Object.values(textures).forEach((texture) => texture.dispose()));
   };
 }

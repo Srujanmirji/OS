@@ -1,10 +1,19 @@
 import { expect, test } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { QUALITY_STORAGE_KEY } from '../src/preferences/quality';
+
+async function useLowQualityOnSoftware(page: Page) {
+  if (process.env.PLAYWRIGHT_HARDWARE_WEBGL !== '1') {
+    await page.addInitScript((key) => localStorage.setItem(key, 'low'), QUALITY_STORAGE_KEY);
+  }
+}
 
 if (process.env.PLAYWRIGHT_HARDWARE_WEBGL !== '1') {
   test.use({ launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } });
 }
 
 test('scroll loads the studio, explicit focus enables movement, and Escape returns control', async ({ page }) => {
+  await useLowQualityOnSoftware(page);
   await page.goto('/');
   const studio = page.getByRole('region', { name: 'Srujan Universe', exact: true });
   await expect(studio.locator('canvas')).toHaveCount(0);
@@ -46,6 +55,7 @@ test.describe('touch controls', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 810 } });
 
   test('the movement pad drives the studio and the release button restores page controls', async ({ page, context }) => {
+    await useLowQualityOnSoftware(page);
     await page.goto('/');
     await page.getByRole('link', { name: 'Scroll to know more about me' }).tap();
     const studio = page.getByRole('region', { name: 'Srujan Universe', exact: true });
@@ -82,6 +92,7 @@ test.describe('touch controls', () => {
 });
 
 test('studio art is lazy and a failed prop export preserves greybox movement', async ({ page }) => {
+  await useLowQualityOnSoftware(page);
   const glbs = new Set<string>();
   page.on('response', (response) => {
     const url = new URL(response.url());

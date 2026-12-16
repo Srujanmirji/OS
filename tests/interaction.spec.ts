@@ -3,9 +3,15 @@ import type { Page } from '@playwright/test';
 import { buildings, doorstep, nearestDoor } from '../src/universe/buildings';
 import { canReachPC, transition } from '../src/interactions/sequence';
 import type { Phase, Sequence } from '../src/interactions/sequence';
+import { QUALITY_STORAGE_KEY } from '../src/preferences/quality';
 
-if (process.env.PLAYWRIGHT_HARDWARE_WEBGL !== '1') {
+const software = process.env.PLAYWRIGHT_HARDWARE_WEBGL !== '1';
+
+if (software) {
   test.use({ launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } });
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript((key) => localStorage.setItem(key, 'low'), QUALITY_STORAGE_KEY);
+  });
 }
 
 async function approachComputer(page: Page) {
@@ -16,14 +22,24 @@ async function approachComputer(page: Page) {
   await enable.click();
   const viewport = studio.getByRole('group', { name: 'Studio movement area' });
   await expect(viewport).toBeFocused();
-  // The controls can mount before the first WebGL draw. Let the browser
-  // present the scene before timing the short strafe past the chair.
+  // Measure the strafe on render frames. Rapier clamps the delta on slow
+  // frames, so a wall-clock hold can finish before the capsule clears the chair.
   await page.evaluate(() => new Promise<void>((resolve) => {
-    requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
   }));
   await page.keyboard.down('d');
   try {
-    await page.waitForTimeout(460);
+    await page.evaluate(() => new Promise<void>((resolve) => {
+      let previous = performance.now();
+      let elapsed = 0;
+      function frame(now: number) {
+        elapsed += Math.max(0, Math.min(500, now - previous));
+        previous = now;
+        if (elapsed >= 430) resolve();
+        else requestAnimationFrame(frame);
+      }
+      requestAnimationFrame(frame);
+    }));
   } finally {
     await page.keyboard.up('d');
   }
@@ -327,7 +343,7 @@ test('opting in to sound plays the startup cue and stays muted after reload', as
 
   const { studio, viewport } = await approachComputer(page);
   const settings = studio.locator('summary').filter({ hasText: 'Settings' });
-  await settings.click({ timeout: 15000 });
+  await settings.press('Enter', { timeout: 15000 });
   const toggle = studio.getByRole('button', { name: 'Studio sound' });
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('html')).not.toHaveAttribute('data-oscillators', /./);
@@ -340,7 +356,7 @@ test('opting in to sound plays the startup cue and stays muted after reload', as
   await expect(studio.getByRole('button', { name: 'Back to studio' })).toBeVisible({ timeout: 10000 });
   await expect(page.locator('html')).toHaveAttribute('data-oscillators', '2');
   await page.reload();
-  await settings.click({ timeout: 15000 });
+  await settings.press('Enter', { timeout: 15000 });
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
 });
 

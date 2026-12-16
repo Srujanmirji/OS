@@ -303,3 +303,8 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - PASS — All eight sampled headings retained a usable view in the Chrome replay. PC startup, animated monitor handoff, and return to movement also passed. [Before and after](docs/reviews/visual-overhaul/camera/README.md).
 - PASS — All 35 Playwright tests passed in hardware-accelerated Chrome. TypeScript, scoped lint, kit validation, and production build passed.
 - OPEN — Native Safari and physical iPhone camera verification remain open. The bookshelf still partially occludes the avatar at shallow angles.
+
+### Phase 9 native Safari camera retest
+
+- PASS — The pushed camera build rendered the window-side orbit in native macOS Safari. Three consecutive drags kept the studio visible at the observed angles. PC handoff and Exit to studio restored movement controls and focus. [Camera QA evidence](docs/reviews/visual-overhaul/camera/README.md).
+- OPEN — Physical iPhone orbit, current-build touch handoff, and sustained mobile performance remain open under P9-05.

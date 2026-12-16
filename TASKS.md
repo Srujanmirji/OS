@@ -270,3 +270,19 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - [x] Restore studio controls and focus if the 3D return animation stalls. Use the existing token to complete the transition after three seconds when frames are suspended.
 - PASS — All 35 hardware-accelerated Chrome Playwright tests, including the suspended-frame regression, normal handoff and return, and 20 reduced-motion cycles. TypeScript, scoped lint, kit validation, and production build passed.
 - OPEN — Native Safari rendered the revised studio, but the remote retest did not reach the PC reliably. The native 200% return and physical iPhone performance remain pending under P9-05. [Safari QA evidence](docs/reviews/visual-overhaul/safari/README.md).
+
+### Phase 9 native Safari zoom verification
+
+- PASS — Native Safari completed the PC handoff and both return paths at 200% page zoom on pushed revision `90b49ba`. Escape restored movement-area focus and Enable movement. After reopening the desktop, Resume focused its heading and Exit to studio restored movement focus and active controls. [Safari evidence](docs/reviews/visual-overhaul/safari/README.md).
+- OPEN — The paired iPhone was reachable after retry. CoreDevice could not launch Safari because the phone was locked, and iPhone Mirroring requires first-time setup. Current-build physical iPhone performance remains unverified under P9-05.
+
+### Phase 9 mobile performance follow-up
+
+- PASS — On the pushed build, Chrome mobile emulation on the Apple M5 measured 9.3 ms moving p95 on Low and 9.2 ms on High, with 3,432,964 GLB transfer bytes and no offscreen draws. [Profile and setup](docs/reviews/visual-overhaul/mobile/README.md).
+- OPEN — CoreDevice reached the paired iPhone 14 Pro Max but could not launch Safari because the phone was locked. No physical iPhone measurements were collected. P9-05 remains open.
+
+### Phase 9 native iOS retest
+
+- PASS — Physical iPhone 14 Pro Max Safari requested all seven GLBs on revision `90b49ba` (3,430,864 response-body bytes). Safari reported 2,100 transfer bytes on seven warm revalidations with no asset bodies resent.
+- PASS — Native iPhone SE simulator Safari rendered the studio, avatar, primary controls, and direct Resume at the compact layout.
+- OPEN — The physical iPhone did not deliver enough consecutive animation callbacks for a valid frame-time sample. Physical touch progression and movement performance remain open under P9-05. [Native iOS evidence](docs/reviews/visual-overhaul/mobile/README.md).

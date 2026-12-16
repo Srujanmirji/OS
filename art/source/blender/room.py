@@ -5,6 +5,7 @@ import bpy
 
 from after_hours import foliage, join_parts, parquet, task_lamp, window_recess
 from studio_details import architecture, camera_wall, chair_details, workstation
+from display_collection import display_collection
 from studio_overhaul import cable_run, recessed_workstation, shelf_lighting
 from geometry import collection, material, move_to, world_box, world_point
 
@@ -25,7 +26,6 @@ def build_room(project, anchors, blocks):
     wood = material("Walnut veneer", (0.145, 0.068, 0.032), 0.53)
     cloth = material("Slate upholstery", (0.055, 0.071, 0.077), 0.93)
     paper = material("Warm paper", (0.52, 0.43, 0.30))
-    moss = material("Moss book cloth", (0.077, 0.128, 0.107))
     amber = material("Frosted amber", (0.62, 0.25, 0.07), emission=0.5)
 
     for item in blocks:
@@ -66,15 +66,11 @@ def build_room(project, anchors, blocks):
     world_box("Bookcase back", (2.17, 0.89, -1.665), (0.58, 1.76, 0.04), graphite, furniture, 0.006)
     for level, height in enumerate((0.05, 0.62, 1.19, 1.75)):
         world_box(f"Bookcase shelf {level}", (2.17, height, -1.45), (0.58, 0.052, 0.46), wood, furniture, 0.006)
-        if level == 3:
-            continue
-        for index, (size, surface) in enumerate(((0.23, moss), (0.29, paper), (0.195, cloth))):
-            world_box(f"Book {level}-{index}", (1.98 + index * 0.071, height + 0.026 + size / 2, -1.37),
-                      (0.055, size, 0.20), surface, furniture, 0.002)
 
-    join_parts([obj for obj in furniture.objects if obj.name.startswith("Book ")], "Books")
     join_parts([obj for obj in furniture.objects if obj.name.startswith("Bookcase ")], "Bookcase frame")
     shelf_lighting(furniture, graphite)
+    display_collection(furniture, graphite,
+                       material("Brushed display bronze", (.46,.235,.083), .38, .58), paper)
 
     for name, position in anchors.items():
         obj = bpy.data.objects.new(name, None)

@@ -87,6 +87,12 @@ assert.ok(shelf, 'Missing recessed shelf lighting');
 const shelfBounds = new Box3().setFromObject(shelf);
 assert.ok(shelfBounds.min.x > 1.86 && shelfBounds.max.x < 2.48 && shelfBounds.max.z < -1.22,
   'Shelf lighting exceeds its cabinet footprint');
+const studies = room.scene.getObjectByName('Cabinet_material_studies');
+assert.ok(studies, 'Missing cabinet material studies');
+const studyBounds = new Box3().setFromObject(studies);
+assert.ok(studyBounds.min.x > 1.90 && studyBounds.max.x < 2.44 &&
+  studyBounds.min.y > 0.07 && studyBounds.max.y < 1.72 &&
+  studyBounds.min.z > -1.65 && studyBounds.max.z < -1.22, 'Display objects leave the cabinet interior');
 const nearTowers = room.scene.getObjectByName('Near_towers');
 const distantTowers = room.scene.getObjectByName('Distant_blue-hour_roofs');
 assert.ok(nearTowers && distantTowers, 'Missing city depth layers');

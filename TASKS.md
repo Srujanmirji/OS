@@ -231,3 +231,10 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - PASS — Strict Sculta exports, Khronos GLB validation, prop checks, room and avatar checks, kit validation, scoped lint, production build and Chrome handoff walkthrough. Local moving p95 was 9.0 ms on both tiers. [Workstation review](docs/reviews/visual-overhaul/workstation/README.md).
 - OPEN — Verified cabinet contents, Safari and physical phone checks.
 - PASS — All 34 Playwright tests passed on the final production build in hardware-accelerated Chrome, including the 20 reduced-motion cycles and touch controls.
+
+### Environment overhaul cabinet display
+
+- [x] Replace repeated book rows in the lit cabinet with original ceramic, bronze and paper studies. Preserve the cabinet footprint, notes marker and studio handoff.
+- PASS — Room and kit checks, zero Khronos errors and warnings, scoped lint, production build and the Chrome walkthrough. [Cabinet renders and evidence](docs/reviews/visual-overhaul/display/README.md).
+- OPEN — Verified awards and personal photos can be added when supplied and approved. Safari and physical phone checks remain open.
+- PASS — All 34 Playwright tests passed in hardware-accelerated Chrome. Moving p95 was 9.2 ms on both quality tiers on the M5, with zero offscreen draws.

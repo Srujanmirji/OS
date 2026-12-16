@@ -245,3 +245,10 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - PASS — Finish lifecycle, production avatar, room and prop checks, kit validation, scoped lint, production build and the live Chrome handoff passed. Moving p95 was 9.0 ms Low and 9.1 ms High. GLB transfer and draw counts stayed at the prior baseline. [Captures and measurements](docs/reviews/visual-overhaul/lighting/README.md).
 - OPEN — Portable baked texture maps, skin surface detail, Safari and physical phone QA.
 - PASS — All 34 Chrome Playwright tests passed with hardware acceleration, including the 20 reduced-motion handoffs and pointer and keyboard PC activation.
+
+### Avatar skin finish
+
+- [x] Add fine skin relief and tune roughness using the production avatar’s existing UVs and colors. Preserve the rig, GLB and studio handoff.
+- PASS — Asset and cleanup checks, kit validation, scoped lint, TypeScript and production build. [Close-up comparison and verification](docs/reviews/visual-overhaul/skin/README.md).
+- PASS — All 34 Playwright tests passed on the final build in hardware-accelerated Chrome, including PC startup, the desktop handoff, 20 reduced-motion cycles and keyboard navigation at 375 and 1280 px.
+- OPEN — The close-up still shows the existing uneven skin edge at the neckline. Portable baked textures, Safari and physical phone QA remain open.

@@ -18,3 +18,21 @@ On the physical iPhone 14 Pro Max running iOS 27.2.1, native Safari opened the s
 Safari delivered an initial animation callback and reached the studio controls during the warm visit. It did not deliver enough consecutive callbacks to produce a valid frame-time sample. The navigation-to-ready interval included time waiting for the remote browser to start delivering frames, so it is excluded from the loading benchmark. Physical-phone touch progression and moving performance remain open.
 
 Native Safari on the iPhone SE (3rd generation) simulator with iOS 26.5 visibly rendered the room, avatar, primary studio controls, and standalone Resume. This check covered rendering and the compact layout. [Studio](ios-se-studio.png) · [Resume](ios-se-resume.png)
+
+## Physical iPhone frame comparison
+
+On the same iPhone 14 Pro Max with Safari 27.2 and iOS 27.2.1, a foreground session finished the plain-page and studio samples back to back. A temporary page measured animation callbacks for roughly 2.5 seconds per window and then imported the existing production bundles in the same tab. The control loaded no WebGL code. The studio was stationary throughout. The viewport was 430 × 775 CSS pixels at DPR 3. [Raw physical-device samples](iphone-frame-comparison.jsonl)
+
+| Sample | Frames in about 2.5 s | Frame p95 | Draws per animation callback |
+| --- | ---: | ---: | ---: |
+| Plain page | 148–150 | 17 ms | 0 |
+| Studio Low, first window including load and warm-up | 88 | 48 ms | Mixed load and render |
+| Studio Low, subsequent windows | 150 | 17 ms | 90 |
+| Studio High, first window including the quality switch | 137 | 19 ms | Mixed transition and render |
+| Studio High, subsequent windows | 150 | 19 ms | 135 |
+
+The steady idle samples meet the 33.3 ms mobile target. The first Low window includes loading and exceeds that threshold. This session showed sustained callbacks on both pages, so the earlier interruption could not be reproduced under these conditions. The comparison does not establish its cause. Physical touch movement, the PC handoff on the current phone build, and a sustained session remain open.
+
+## Compact touch handoff rehearsal
+
+Rehearsed the current build in hardware-accelerated Chrome with a 430 × 775 CSS-pixel touch viewport at DPR 3. Touch input on the movement pad brought the avatar into PC range. Use computer started the cinematic sequence. The guest desktop opened, Resume displayed in the workspace, and Exit to studio restored active movement controls and focus to the studio movement area. The temporary preview recorded the two touch gestures and the state transitions. This run exercised a complete touch journey in emulation. Physical iPhone input and sustained movement remain unverified because the phone was unavailable for the manual lap.

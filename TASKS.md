@@ -286,3 +286,20 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - PASS — Physical iPhone 14 Pro Max Safari requested all seven GLBs on revision `90b49ba` (3,430,864 response-body bytes). Safari reported 2,100 transfer bytes on seven warm revalidations with no asset bodies resent.
 - PASS — Native iPhone SE simulator Safari rendered the studio, avatar, primary controls, and direct Resume at the compact layout.
 - OPEN — The physical iPhone did not deliver enough consecutive animation callbacks for a valid frame-time sample. Physical touch progression and movement performance remain open under P9-05. [Native iOS evidence](docs/reviews/visual-overhaul/mobile/README.md).
+
+### Phase 9 physical iPhone frame comparison
+
+- PASS — Foreground Safari on the iPhone 14 Pro Max completed a plain-page control and both idle studio tiers. Steady frame p95 was 17 ms on Low and 19 ms on High. The first Low window included loading and measured 48 ms p95. [Frame comparison and raw samples](docs/reviews/visual-overhaul/mobile/README.md).
+- OPEN — Physical touch movement, current-build handoff, and sustained mobile performance remain open under P9-05. The cause of the earlier interrupted sampling is unconfirmed.
+
+### Phase 9 compact touch handoff rehearsal
+
+- PASS — In Chrome touch emulation at 430 × 775 and DPR 3, the movement pad brought the avatar into PC range, Use computer opened the guest desktop, Resume displayed, and Exit to studio restored movement controls and focus. [Mobile QA evidence](docs/reviews/visual-overhaul/mobile/README.md).
+- OPEN — The physical iPhone was unavailable for the manual touch lap. Current-build physical touch progression and sustained performance remain open under P9-05.
+
+### Phase 9 window-side camera clearance
+
+- [x] Reproduce and correct the obscured camera angles when orbiting beside the window. Retract the desired camera position before the existing collision cast.
+- PASS — All eight sampled headings retained a usable view in the Chrome replay. PC startup, animated monitor handoff, and return to movement also passed. [Before and after](docs/reviews/visual-overhaul/camera/README.md).
+- PASS — All 35 Playwright tests passed in hardware-accelerated Chrome. TypeScript, scoped lint, kit validation, and production build passed.
+- OPEN — Native Safari and physical iPhone camera verification remain open. The bookshelf still partially occludes the avatar at shallow angles.

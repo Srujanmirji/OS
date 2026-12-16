@@ -1,0 +1,12 @@
+{"client": "physical", "type": "open", "viewport": [430, 775], "dpr": 3, "visibility": "visible"}
+{"client": "physical", "type": "window", "phase": "control", "elapsedMs": 2501, "frames": 148, "draws": 0, "p95Ms": 17, "canvas": 0, "visibility": "visible"}
+{"client": "physical", "type": "window", "phase": "control", "elapsedMs": 2502, "frames": 150, "draws": 0, "p95Ms": 17, "canvas": 0, "visibility": "visible"}
+{"client": "physical", "type": "window", "phase": "control", "elapsedMs": 2500, "frames": 150, "draws": 0, "p95Ms": 17, "canvas": 0, "visibility": "visible"}
+{"client": "physical", "type": "window", "phase": "low", "elapsedMs": 2503, "frames": 88, "draws": 1984, "p95Ms": 48, "canvas": 387, "visibility": "visible"}
+{"client": "physical", "type": "window", "phase": "low", "elapsedMs": 2503, "frames": 150, "draws": 13500, "p95Ms": 17, "canvas": 387, "visibility": "visible"}
+{"client": "physical", "type": "window", "phase": "low", "elapsedMs": 2502, "frames": 150, "draws": 13500, "p95Ms": 17, "canvas": 387, "visibility": "visible"}
+{"client": "physical", "type": "window", "phase": "low", "elapsedMs": 2502, "frames": 150, "draws": 13500, "p95Ms": 17, "canvas": 387, "visibility": "visible"}
+{"client": "physical", "type": "window", "phase": "high", "elapsedMs": 2503, "frames": 137, "draws": 17457, "p95Ms": 19, "canvas": 774, "visibility": "visible"}
+{"client": "physical", "type": "window", "phase": "high", "elapsedMs": 2504, "frames": 150, "draws": 20250, "p95Ms": 19, "canvas": 774, "visibility": "visible"}
+{"client": "physical", "type": "window", "phase": "high", "elapsedMs": 2504, "frames": 150, "draws": 20250, "p95Ms": 19, "canvas": 774, "visibility": "visible"}
+{"client": "physical", "type": "done", "phase": "high", "visibility": "visible"}

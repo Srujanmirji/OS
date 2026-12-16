@@ -48,6 +48,8 @@ export function SrujanUniverse({ exit, paused, reducedMotion }: {
   const [near, setNear] = useState<BuildingId | null>(null);
   const [open, setOpen] = useState<BuildingId | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'fallback'>('loading');
+  const [artFailed, setArtFailed] = useState(false);
+  const noteArtFailure = useCallback(() => setArtFailed(true), []);
   const link = useMemo<UniverseLink>(() => ({ destination: null, near: setNear }), []);
 
   const release = useCallback(() => {
@@ -190,12 +192,15 @@ export function SrujanUniverse({ exit, paused, reducedMotion }: {
             <StudioAsset fallback={null} onFailure={fail}>
               <Suspense fallback={null}>
                 <UniverseCanvas input={input.current} link={link} paused={paused || Boolean(open)}
-                  reducedMotion={reducedMotion} onReady={ready} onFailure={fail} />
+                  reducedMotion={reducedMotion} onReady={ready} onFailure={fail} onArtFailure={noteArtFailure} />
               </Suspense>
             </StudioAsset>
           )}
         </div>
         {status === 'loading' && <p className="universe-status" role="status">Loading the plaza…</p>}
+        {status === 'ready' && artFailed && (
+          <p className="universe-status" role="status">Campus art could not load. You can still explore the plaza.</p>
+        )}
         {status === 'fallback' && (
           <p className="universe-status" role="status">The plaza could not load. Open a building from the map.</p>
         )}

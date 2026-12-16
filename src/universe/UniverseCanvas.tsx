@@ -1,9 +1,11 @@
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
 import { CapsuleCollider, CuboidCollider, Physics, RigidBody, useBeforePhysicsStep, useRapier } from '@react-three/rapier';
 import type { RapierCollider, RapierRigidBody } from '@react-three/rapier';
 import { Suspense, useEffect, useMemo, useRef } from 'react';
-import { MathUtils, Vector3 } from 'three';
+import { CanvasTexture, MathUtils, Vector3 } from 'three';
 import type { Group } from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import campusUrl from '../../art/exports/universe/campus.glb?url';
 import { createMotionState, stepCapsule } from '../character/movement';
 import type { Input } from '../character/movement';
 import { AnimatedAvatar } from '../world/AnimatedAvatar';
@@ -12,7 +14,7 @@ import { StudioAsset } from '../world/StudioAsset';
 import { STRIDE_LENGTH } from '../world/avatar-fit';
 import { CAPSULE_CENTER, CAPSULE_HALF_SEGMENT, CAPSULE_RADIUS, STEP } from '../world/room';
 import type { Point } from '../world/room';
-import { buildingById, buildings, doorstep, nearestDoor } from './buildings';
+import { buildingById, buildings, doorstep, nearestDoor, planting } from './buildings';
 import type { Building, BuildingId, UniverseLink } from './buildings';
 import { makeSign } from './sign';
 
@@ -21,7 +23,7 @@ const WORLD_EDGE = 40;
 const CAMERA_DISTANCE = 5.2;
 const SPAWN: Point = [0, 0, 4];
 const SIGNPOST: Point = [-2.6, 0, 0];
-const palette = { sky: '#28324a', ground: '#323f35', plaza: '#4a4740', path: '#3f3c38', door: '#ff6a00', glass: '#ffd29a' };
+const palette = { sky: '#354364', ground: '#323f35', plaza: '#4a4740', path: '#3f3c38', door: '#ff6a00', glass: '#ffd29a' };
 
 function Roof({ building }: { building: Building }) {
   const [width, height, depth] = building.size;
@@ -91,31 +93,63 @@ function Windows({ building }: { building: Building }) {
   ));
 }
 
-function BuildingModel({ building }: { building: Building }) {
+function BuildingCollider({ building }: { building: Building }) {
   const [width, height, depth] = building.size;
-  const sign = useMemo(() => makeSign(building.title, building.label), [building]);
-  useEffect(() => () => sign.dispose(), [sign]);
-
   return (
     <RigidBody type="fixed" colliders={false} position={building.position} rotation={[0, building.facing, 0]}>
       <CuboidCollider args={[width / 2, height / 2, depth / 2]} position={[0, height / 2, 0]} />
-      <group name={building.title}>
-        <mesh position={[0, height / 2, 0]}>
-          <boxGeometry args={building.size} />
-          <meshStandardMaterial color={building.color} roughness={0.92} />
-        </mesh>
-        <Roof building={building} />
-        <Windows building={building} />
-        <mesh position={[0, 1.3, depth / 2 + 0.03]}>
-          <planeGeometry args={[2, 2.6]} />
-          <meshStandardMaterial color="#141416" emissive={palette.door} emissiveIntensity={0.35} />
-        </mesh>
-        <mesh position={[0, 3.35, depth / 2 + 0.05]}>
-          <planeGeometry args={[3.2, 1]} />
-          <meshBasicMaterial map={sign} toneMapped={false} />
-        </mesh>
-      </group>
     </RigidBody>
+  );
+}
+
+function BuildingSign({ building }: { building: Building }) {
+  const sign = useMemo(() => makeSign(building.title, building.label), [building]);
+  useEffect(() => () => sign.dispose(), [sign]);
+  return (
+    <group position={building.position} rotation={[0, building.facing, 0]}>
+      <mesh position={[0, 3.39, building.size[2] / 2 + 0.328]}>
+        <planeGeometry args={[3.2, 1]} />
+        <meshBasicMaterial map={sign} toneMapped={false} />
+      </mesh>
+    </group>
+  );
+}
+
+function GreyboxBuilding({ building }: { building: Building }) {
+  const [, height, depth] = building.size;
+  return (
+    <group name={building.title} position={building.position} rotation={[0, building.facing, 0]}>
+      <mesh position={[0, height / 2, 0]}>
+        <boxGeometry args={building.size} />
+        <meshStandardMaterial color={building.color} roughness={0.92} />
+      </mesh>
+      <Roof building={building} />
+      <Windows building={building} />
+      <mesh position={[0, 1.3, depth / 2 + 0.03]}>
+        <planeGeometry args={[2, 2.6]} />
+        <meshStandardMaterial color="#141416" emissive={palette.door} emissiveIntensity={0.35} />
+      </mesh>
+    </group>
+  );
+}
+
+function CampusArt() {
+  const { scene } = useLoader(GLTFLoader, campusUrl);
+  return <primitive object={scene} />;
+}
+
+function GreyboxCampus() {
+  return (
+    <>
+      <GreyboxGround />
+      {buildings.map((building) => <GreyboxBuilding key={building.id} building={building} />)}
+      {planting.map(([x, z]) => (
+        <mesh key={`${x},${z}`} position={[x, 0.8, z]}>
+          <boxGeometry args={[0.34, 1.6, 0.34]} />
+          <meshStandardMaterial color={palette.path} />
+        </mesh>
+      ))}
+    </>
   );
 }
 
@@ -152,15 +186,23 @@ function Signpost() {
   );
 }
 
-function Grounds() {
+function GroundColliders() {
+  return (
+    <RigidBody type="fixed" colliders={false}>
+      <CuboidCollider args={[WORLD_EDGE, 0.1, WORLD_EDGE]} position={[0, -0.1, 0]} />
+      {([[WORLD_EDGE, 0], [-WORLD_EDGE, 0], [0, WORLD_EDGE], [0, -WORLD_EDGE]] as const).map(([x, z]) => (
+        <CuboidCollider key={`${x},${z}`} args={[x ? 0.2 : WORLD_EDGE, 3, z ? 0.2 : WORLD_EDGE]} position={[x, 3, z]} />
+      ))}
+      {planting.map(([x, z]) => (
+        <CuboidCollider key={`${x},${z}`} args={[0.17, 0.8, 0.17]} position={[x, 0.8, z]} />
+      ))}
+    </RigidBody>
+  );
+}
+
+function GreyboxGround() {
   return (
     <>
-      <RigidBody type="fixed" colliders={false}>
-        <CuboidCollider args={[WORLD_EDGE, 0.1, WORLD_EDGE]} position={[0, -0.1, 0]} />
-        {([[WORLD_EDGE, 0], [-WORLD_EDGE, 0], [0, WORLD_EDGE], [0, -WORLD_EDGE]] as const).map(([x, z]) => (
-          <CuboidCollider key={`${x},${z}`} args={[x ? 0.2 : WORLD_EDGE, 3, z ? 0.2 : WORLD_EDGE]} position={[x, 3, z]} />
-        ))}
-      </RigidBody>
       <mesh rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[WORLD_EDGE * 2.6, WORLD_EDGE * 2.6]} />
         <meshStandardMaterial color={palette.ground} roughness={1} />
@@ -182,6 +224,30 @@ function Grounds() {
         );
       })}
     </>
+  );
+}
+
+function PlayerShadow() {
+  const texture = useMemo(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 64;
+    const context = canvas.getContext('2d');
+    if (context) {
+      const gradient = context.createRadialGradient(32, 32, 4, 32, 32, 32);
+      gradient.addColorStop(0, 'rgba(8, 8, 12, 0.56)');
+      gradient.addColorStop(0.5, 'rgba(8, 8, 12, 0.26)');
+      gradient.addColorStop(1, 'rgba(8, 8, 12, 0)');
+      context.fillStyle = gradient;
+      context.fillRect(0, 0, 64, 64);
+    }
+    return new CanvasTexture(canvas);
+  }, []);
+  useEffect(() => () => texture.dispose(), [texture]);
+  return (
+    <mesh position={[0, 0.06, 0.1]} rotation={[-Math.PI / 2, 0, 0]}>
+      <planeGeometry args={[1.5, 1.85]} />
+      <meshBasicMaterial map={texture} transparent depthWrite={false} />
+    </mesh>
   );
 }
 
@@ -283,6 +349,7 @@ function Player({ input, link, reducedMotion, onReady }: {
     <RigidBody ref={body} type="kinematicPosition" colliders={false} position={[SPAWN[0], CAPSULE_CENTER + 0.02, SPAWN[2]]}>
       <CapsuleCollider ref={capsule} args={[CAPSULE_HALF_SEGMENT, CAPSULE_RADIUS]} />
       <group ref={visual} position={[0, -CAPSULE_CENTER, 0]}>
+        <PlayerShadow />
         <StudioAsset
           fallback={<mesh position={[0, 0.9, 0]}><capsuleGeometry args={[0.25, 1.2, 4, 12]} /><meshStandardMaterial color="#697d7d" /></mesh>}
           onFailure={() => undefined}
@@ -303,26 +370,31 @@ function CanvasStatus({ onFailure }: { onFailure: () => void }) {
   return null;
 }
 
-export default function UniverseCanvas({ input, link, paused, reducedMotion, onReady, onFailure }: {
+export default function UniverseCanvas({ input, link, paused, reducedMotion, onReady, onFailure, onArtFailure }: {
   input: Input;
   link: UniverseLink;
   paused: boolean;
   reducedMotion: () => boolean;
   onReady: () => void;
   onFailure: () => void;
+  onArtFailure: () => void;
 }) {
   return (
     <Canvas frameloop={paused ? 'never' : 'always'} dpr={[1, 1.5]} camera={{ near: 0.1, far: 140, fov: 55, position: [0, 3, 10] }}>
       <color attach="background" args={[palette.sky]} />
-      <fog attach="fog" args={[palette.sky, 35, 95]} />
+      <fog attach="fog" args={[palette.sky, 32, 82]} />
       <hemisphereLight args={['#d4def0', '#5a4a3c', 2.2]} />
       <directionalLight position={[-18, 22, 12]} color="#ffd2a1" intensity={1.6} />
       <CanvasStatus onFailure={onFailure} />
       <Suspense fallback={null}>
         <Physics timeStep={STEP} colliders={false}>
-          <Grounds />
+          <GroundColliders />
           <Signpost />
-          {buildings.map((building) => <BuildingModel key={building.id} building={building} />)}
+          {buildings.map((building) => <BuildingCollider key={building.id} building={building} />)}
+          {buildings.map((building) => <BuildingSign key={building.id} building={building} />)}
+          <StudioAsset fallback={<GreyboxCampus />} onFailure={onArtFailure}>
+            <CampusArt />
+          </StudioAsset>
           <Player input={input} link={link} reducedMotion={reducedMotion} onReady={onReady} />
         </Physics>
       </Suspense>

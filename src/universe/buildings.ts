@@ -23,6 +23,13 @@ export const buildings: Building[] = [
   { id: 'contact', title: 'Contact', label: 'Get in touch', position: [0, 0, RING], size: [7, 5, 7], color: '#4f5d57', facing: Math.PI },
 ];
 
+// Terrain coordinates feed both Blender placement and the Rapier trunk colliders.
+export const planting = [-13.5, 13.5].flatMap((x) =>
+  [-13.5, 13.5].flatMap((z) =>
+    ([[0, 0], [-2, -2], [2, 2], [2, -2]] as const).map(([dx, dz]) => [x + dx, z + dz] as const),
+  ),
+);
+
 export const buildingById = Object.fromEntries(buildings.map((building) => [building.id, building])) as Record<BuildingId, Building>;
 
 /** Ground point just outside the door, on the plaza side. */

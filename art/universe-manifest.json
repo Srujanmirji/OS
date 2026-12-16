@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "universe-campus",
+  "units": "m",
+  "upAxis": "Y",
+  "producer": "Blender 5.2.5 LTS",
+  "sourcePath": "art/source/blender/universe.blend",
+  "generatorPath": "art/source/blender/build_universe.py",
+  "glbPath": "art/exports/universe/campus.glb",
+  "previewPath": "docs/reviews/srujan-universe/u3/plaza-1280.jpg",
+  "provenance": "Original SRUJAN OS procedural architecture, plaza, trees and skyline. No external models, imagery, or textures.",
+  "origin": "Plaza centre at the walkable ground plane",
+  "dimensions": [170, 17.0861, 170],
+  "anchors": [
+    "Spawn_Plaza", "Plaza_Signpost",
+    "Institute_Door", "Institute_Sign",
+    "Company_Door", "Company_Sign",
+    "Workshop_Door", "Workshop_Sign",
+    "Contact_Door", "Contact_Sign"
+  ],
+  "clips": [],
+  "bytes": 845976,
+  "triangles": 14176,
+  "meshDraws": 45,
+  "textureMaxPx": 0
+}

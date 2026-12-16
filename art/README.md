@@ -27,3 +27,7 @@ The original lamp, plant, floor shading and window geometry are in art/source/bl
 ## Phase 9 · Room and avatar refinement
 
 The updated room and avatar use the existing Blender build command. The original shapes for the desk accessories, chair, wall panels and framed relief live in `art/source/blender/studio_details.py`. The avatar clothing and hair use cross-sections defined in `avatar.py` and lofted by `geometry.py`. The original skeleton, animation contract and gameplay anchors remain in place. No external models, textures or personal photographs were used. See the [turnaround, rendered room and test evidence](../docs/reviews/phase-9/refinement/README.md).
+
+## Srujan Universe campus
+
+The plaza, four buildings, planting, and skyline are original Blender assets. Rebuild the editable scene and campus GLB with `bash scripts/export-blender-universe.sh`, then run `node scripts/check-blender-universe.mjs`. The export reads the same building footprints and tree positions used by the runtime. [Source, captures, and measurements](../docs/reviews/srujan-universe/u3/README.md)

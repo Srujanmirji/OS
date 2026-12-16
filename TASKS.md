@@ -333,3 +333,10 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - PASS — All 35 production Playwright checks passed in hardware-accelerated Chrome, including the four building paths, fallback, interrupted handoffs, and 20 reduced-motion round trips. TypeScript, lint, production build, kit validation, and four axe scans passed.
 - PASS — On Apple M5 Chrome, the greybox averaged 47.4–49.4 draws and about 47,000 triangles per frame over two 120-frame idle samples, with a 16.7 ms p95 interval. The plaza added no GLB requests. [U2 captures, results and budget](docs/reviews/srujan-universe/u2/README.md).
 - OPEN — Owner-supplied education, experience, email and résumé PDF remain pending. Physical phone validation and U3 final art remain open.
+
+### Srujan Universe U3 Blender campus
+
+- [x] Build final Blender art for the plaza, Institute, Company, Workshop, and Contact. Export the campus as one lazy GLB with separate Rapier colliders and a playable greybox on asset failure.
+- PASS — All 36 production Playwright checks passed in hardware-accelerated Chrome. PC handoff, 20 reduced-motion round trips, and the failed-campus fallback passed. TypeScript, lint, kit validation, and production build passed.
+- PASS — The 845,976-byte GLB matched the packaged export. Khronos reported zero errors or warnings, and the runtime checker confirmed all ten anchors. Two moving Chrome samples averaged 52.2–58.4 draws per frame and fewer than 57,000 triangles per frame. [U3 captures and QA](docs/reviews/srujan-universe/u3/README.md).
+- OPEN — Final campus art signoff and physical iPhone checks remain pending. U4 has not started.

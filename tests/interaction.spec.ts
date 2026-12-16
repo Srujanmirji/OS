@@ -194,6 +194,26 @@ test('a compact plaza keeps its map, Contact, and return path available when its
   await expect(viewport).toBeFocused();
 });
 
+test('campus art loads after the handoff and a failed GLB leaves the plaza playable', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  let requests = 0;
+  await page.route('**/assets/campus-*.glb', (route) => {
+    requests += 1;
+    return route.abort();
+  });
+  const { studio, viewport } = await approachComputer(page);
+  expect(requests).toBe(0);
+  await page.keyboard.press('e');
+  const plaza = studio.getByRole('region', { name: 'Plaza', exact: true });
+  await expect(plaza.getByText('Campus art could not load. You can still explore the plaza.')).toBeVisible({ timeout: 15000 });
+  expect(requests).toBe(1);
+  await plaza.getByRole('button', { name: 'Travel to Workshop' }).click();
+  await plaza.getByRole('button', { name: 'Enter Workshop' }).click();
+  await expect(plaza.getByRole('region', { name: 'Workshop' })).toBeFocused();
+  await plaza.getByRole('button', { name: 'Back to studio' }).click();
+  await expect(viewport).toBeFocused();
+});
+
 test('clicking the 3D computer initiates the handoff', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const { studio } = await approachComputer(page);

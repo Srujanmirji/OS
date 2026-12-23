@@ -79,7 +79,7 @@ def save(array, path, data=False):
     image.pixels.foreach_set(rgba.ravel())
     image.filepath_raw = str(path)
     image.file_format = 'WEBP'
-    image.save(quality=84 if path.stem.endswith('base') else 70)
+    image.save(quality=84 if path.stem.endswith('base') else 78 if path.stem.endswith('normal') else 66)
     bpy.data.images.remove(image)
     out = bpy.data.images.load(str(path))
     out.colorspace_settings.name = 'Non-Color' if data else 'sRGB'
@@ -112,10 +112,12 @@ def strand_atlas(size=1024):
             bend = lock_bend[k, 0] * np.sin(v * 3.1) + lock_bend[k, 1] * np.sin(v * 6.3 + 1)
             cx = x + (lock_x[k] - x) * pull + bend + rng.normal(0, .004) * np.sin(v * rng.uniform(6, 14) + rng.uniform(0, 6))
             half = rng.uniform(1.5, 2.7) * ss * .62 * np.clip((end - v) / .16, 0, 1) ** .6 * (.85 + .15 * np.clip(v / .05, 0, 1))
-            begin = rng.uniform(0, .16) ** 1.3
+            begin = rng.uniform(0, .30 if strip > 4 else .16) ** 1.3
             level = rng.uniform(0, 1)
             shade = rng.uniform(.35, 1) ** 1.3
             draw(cover, tone, depth, x0 + np.clip(cx, .02, .98) * strip_w, half, level, shade, (v < end) & (v > begin))
+    under = cover[:, :strip_w] < .9  # strip 0 is solid: dark hair shows between its strands
+    tone[:, :strip_w][under], depth[:, :strip_w][under], cover[:, :strip_w] = .22, .1, 1
     # Strip 7: short facial hairs, many separate strokes.
     x0 = 7 * strip_w
     for _ in range(46):
@@ -130,13 +132,14 @@ def strand_atlas(size=1024):
     height = np.maximum(depth, 0).reshape(H, size, ss).mean(2)
     solid = cover > .05
     tone = np.where(solid, tone, .45)
-    dark, light = linear(hexa('#08080a')), linear(hexa('#1c1c20'))
+    dark, light = linear(hexa('#050506')), linear(hexa('#2b2a2d'))
     root = (.55 + .45 * np.clip(v / .25, 0, 1))[:, None]
     base = srgb(dark + (light - dark) * (np.clip(tone, 0, 1) * root)[..., None] ** 1.5)
     rgba = np.dstack([base, np.clip(cover * 1.25, 0, 1)])
-    normal = to_normal(blur(height * cover, .6), 1.6)
+    assert rgba[:, :size // STRIPS - 1, 3].min() > .9, 'the under-shell strip must stay opaque'
+    normal = to_normal(blur(height * cover, .6), 1.9)
     ao = (.62 + .38 * np.clip(v / .35, 0, 1))[:, None] * (.72 + .28 * height)
-    orm = np.dstack([ao, .74 - .08 * tone, np.zeros_like(ao)])
+    orm = np.dstack([ao, .55 - .08 * tone, np.zeros_like(ao)])
     return rgba, normal, orm
 
 

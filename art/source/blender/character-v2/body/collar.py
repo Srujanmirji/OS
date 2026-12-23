@@ -5,6 +5,7 @@ import bmesh
 import bpy
 import numpy as np
 from mathutils import Vector
+from mathutils.kdtree import KDTree
 
 from bake import set_attribute
 from meshkit import (activate, bvh, copy_weights, delete_faces, join, loft, make_object, normals, points, smoothstep,
@@ -13,9 +14,10 @@ from meshkit import (activate, bvh, copy_weights, delete_faces, join, loft, make
 MIDDLE = .003  # x of the button line on the pack shirt
 AXIS = np.array([0, -.022])  # vertical axis the neck opening is described around
 # Fold line of the open collar by angle from the front (degrees): height in metres, authored for the belt at .967.
-FOLD = np.array([(0, 1.372), (6, 1.379), (14, 1.394), (25, 1.416), (40, 1.445), (55, 1.466), (75, 1.481), (100, 1.489),
+FOLD = np.array([(0, 1.380), (6, 1.386), (14, 1.400), (25, 1.422), (40, 1.448), (55, 1.466), (75, 1.481), (100, 1.489),
                  (130, 1.494), (180, 1.497)], float)
-START = 15.  # degrees: the leaves start here, below it the shirt front edges meet
+LEAF = .060  # length of the front edge of the collar
+START = 23.  # degrees: stand and leaf start here, below it the open shirt front runs down to the first closed button
 PANELS = dict(body=0, sleeve_l=1, sleeve_r=2, cuff_l=3, cuff_r=4, collar=5, placket=6)
 YOKE_FRONT, YOKE_BACK = -.034, 1.345  # the yoke runs from just in front of the shoulder to this height on the back
 
@@ -37,7 +39,7 @@ def fold_point(skin, angle, lift=0., out=0.):
     z = float(np.interp(degrees, FOLD[:, 0], FOLD[:, 1])) + lift
     # Average nearby rays so the line does not follow tendons.
     near = [radial(skin, angle + a, z + b, .16) for a in (-.12, 0, .12) for b in (-.006, .004)]
-    gap = .0045 + .0035 * float(smoothstep(20, 60, degrees))
+    gap = .0040 + .0010 * float(smoothstep(20, 60, degrees))
     p = spot(angle, max(n for n in near if n) + gap + out, z)
     p[0] += MIDDLE * float(smoothstep(30, 0, degrees))
     return p
@@ -136,23 +138,29 @@ def make_collar(skin, cloth, half=26):
     """Stand and leaf as one strip: inside of the stand, fold, leaf draped on the shirt, turned edge."""
     angles = np.radians(np.concatenate([np.linspace(START, 180, half + 1), np.linspace(180, 360 - START, half + 1)[1:]]))
     rows, along = [], []
+
+    def out_from(turn):
+        return np.array([math.sin(turn), -math.cos(turn), 0])
+
+    def hem(turn, width=.042):
+        """Outer edge of the leaf where it lies over the shoulder and back."""
+        return fold_point(skin, turn, .0015, .0010) + (out_from(turn) + [0, 0, -.55]) * width
+    shoulder = 78
     for angle in angles:
         side = 1 if angle <= math.pi else -1
         turn = angle if side > 0 else angle - 2 * math.pi
         degrees = abs(math.degrees(turn))
-        front = float(smoothstep(75, START, degrees))
+        front = float(smoothstep(70, START, degrees))
         fold = fold_point(skin, turn, .0015, .0010)
-        # Leaf direction: straight down at the back, over the shoulders, out towards the point at the front.
-        outward = np.array([math.sin(turn), -math.cos(turn), 0])
-        tip = np.array([side * .97, -.10, -.24])
-        heading = outward * (1 - front) + tip * front
-        heading /= np.linalg.norm(heading)
-        width = .043 + .025 * float(smoothstep(80, START, degrees))
-        inside = [fold_point(skin, turn, -.036 * (1 - .55 * front), -.0034), fold_point(skin, turn, -.010 * (1 - .75 * front), -.0024)]
-        leaf = []
-        for k, lift in ((.05, .0052), (.18, .0066), (.42, .0052), (.72, .0040), (1., .0036)):
-            p = fold + heading * width * k + np.array([0, 0, -.55 * width * k * (1 - front)])
-            leaf.append(drape_point(cloth, p, lift))
+        outward = out_from(turn)
+        edge = hem(turn)
+        if degrees < shoulder:  # a straight edge from the shoulder to the point, which lies on the chest
+            t = (shoulder - degrees) / (shoulder - START)
+            point = fold_point(skin, side * math.radians(START), .0015, .0010) + LEAF * np.array([side * .74, -.10, -.66])
+            edge = hem(side * math.radians(shoulder)) * (1 - t) + point * t
+        inside = [fold_point(skin, turn, -.034 * (1 - .45 * front), -.0030), fold_point(skin, turn, -.010 * (1 - .5 * front), -.0022)]
+        leaf = [drape_point(cloth, fold + (edge - fold) * k, lift)
+                for k, lift in ((.05, .0044), (.18, .0052), (.42, .0042), (.72, .0031), (1., .0026))]
         crown = fold + np.array([0, 0, .0022]) + outward * .0016
         edge = leaf[-1]
         under = [edge + (edge - leaf[-2]) * .02 - np.array([0, 0, .0004]), leaf[-2] * .45 + edge * .55]
@@ -162,7 +170,7 @@ def make_collar(skin, cloth, half=26):
     for _ in range(6):  # iron the leaf along its length
         grid[1:-1, 3:8] = grid[1:-1, 3:8] * .5 + (grid[:-2, 3:8] + grid[2:, 3:8]) * .25
     for row in grid[:, 3:8]:
-        for k, lift in enumerate((.0052, .0060, .0048, .0036, .0030)):
+        for k, lift in enumerate((.0044, .0050, .0040, .0029, .0024)):
             near, normal, _, _ = cloth.find_nearest(Vector(row[k]))
             gap = (Vector(row[k]) - near).dot(normal)
             row[k] += np.array(normal) * max(0, lift - gap)
@@ -179,7 +187,16 @@ def make_collar(skin, cloth, half=26):
     collar = make_object('Shirt', v, f, [(0, 0)] * (4 * len(f)))
     set_attribute(collar, 'along', np.repeat(along, grid.shape[1]))
     set_attribute(collar, 'leaf', np.tile([0, 0, 0, .05, .18, .42, .72, 1, .8, .8], len(grid)))
-    return collar
+    # A turned facing finishes the raw edge of the open front between the two stand ends.
+    rows = []
+    for angle in np.radians(np.linspace(-START - 1.5, START + 1.5, 19)):
+        rows.append(np.array([fold_point(skin, angle, -.030, -.0034), fold_point(skin, angle, -.004, -.0014),
+                              fold_point(skin, angle, .0008, .0004), fold_point(skin, angle, -.0006, .0022), fold_point(skin, angle, -.0060, .0014)]))
+    v, f = loft(rows, closed=False)
+    facing = make_object('Shirt', v, f, [(0, 0)] * (4 * len(f)))
+    set_attribute(facing, 'along', np.repeat(np.linspace(-.05, .05, len(rows)), 5) + along.max())
+    set_attribute(facing, 'leaf', [0.] * len(v))
+    return join(collar, facing)
 
 
 def make_placket(cloth, rows=26, half=.0150, rise=.0019):
@@ -238,12 +255,39 @@ def ease_armpits(shirt, rig):
     set_points(shirt, co)
 
 
+def clear_skin(shirt, skin, gap=.006):
+    """Lift the pack shirt off the shoulders wherever the body shows through or nearly does."""
+    co = points(shirt)
+    for i, p in enumerate(co):
+        if p[2] > 1.24:
+            near, normal, _, _ = skin.find_nearest(Vector(p))
+            away = (Vector(p) - near).dot(normal)
+            if away < gap and (Vector(p) - near).length < .03:
+                co[i] = p + np.array(normal) * (gap - away)
+    from meshkit import set_points
+    set_points(shirt, co)
+
+
 def finish(shirt, collar, placket):
     for obj in (collar, placket):
         set_attribute(obj, 'cuff', [1.] * len(obj.data.vertices))
     set_attribute(collar, 'panel', [PANELS['collar']] * len(collar.data.polygons), 'FACE')
     set_attribute(placket, 'panel', [PANELS['placket']] * len(placket.data.polygons), 'FACE')
-    return join(shirt, collar, placket)
+    join(shirt, collar, placket)
+    # Distance from the sewn armhole, for the seam line where the stripes change direction.
+    panel = np.array([d.value for d in shirt.data.attributes['panel'].data])
+    touching = {}
+    for p in shirt.data.polygons:
+        for v in p.vertices:
+            touching.setdefault(v, set()).add(int(panel[p.index]))
+    co = points(shirt)
+    rim = [co[v] for v, t in touching.items() if 0 in t and t & {PANELS['sleeve_l'], PANELS['sleeve_r']}]
+    tree = KDTree(len(rim))
+    for i, p in enumerate(rim):
+        tree.insert(p, i)
+    tree.balance()
+    set_attribute(shirt, 'armhole', [tree.find(p)[2] for p in co])
+    return shirt
 
 
 def gauss(a, sigma):
@@ -328,7 +372,8 @@ class Grain:
         rel = p[:, :2] - across
         radius = np.interp(z, level, girth)
         s = np.arctan2(rel[:, 1], sign * rel[:, 0]) * radius
-        cap = smoothstep(level[-1] - .05, level[-1] + .01, p[:, 2])
+        # Only the outside of the cap runs straight up to the seam; under the arm the stripes keep going round.
+        cap = smoothstep(level[-1] - .05, level[-1] + .01, p[:, 2]) * smoothstep(-.35, .35, sign * rel[:, 0] / radius)
         t = rel[:, 1] / np.maximum(radius, .02)
         flat = radius * (np.arcsin(np.clip(t, -.85, .85)) + (t - np.clip(t, -.85, .85)) * 1.9)
         return s * (1 - cap) + flat * cap

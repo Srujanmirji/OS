@@ -11,7 +11,7 @@ from mathutils import Vector
 from meshkit import make_object, noise3, smoothstep
 
 CENTRE = np.array([0, -.045, 1.605])
-STRIPS = 8  # columns in the strand atlas: 0-3 dense, 4-5 medium, 6 wisps, 7 short separate hairs
+STRIPS = 8  # columns in the strand atlas: 0 fully opaque (under-shell), 1-3 dense, 4-5 medium, 6 wisps, 7 short separate hairs
 # Hairline elevation (degrees) by azimuth from the front: forehead, temple, sideburn, ear, nape.
 HAIRLINE = np.array([(0, 27), (12, 28.5), (26, 29), (40, 26), (50, 19), (57, 9), (61, -5), (64, -16), (73, -18), (77, -9),
                      (82, -4), (96, -3), (107, -8), (115, -21), (124, -34), (136, -42), (155, -45), (180, -45)], float)
@@ -89,13 +89,13 @@ class Scalp:
         inside = self.inside(d)
         front = smoothstep(78, 40, np.abs(a))
         # Clipped sides: 6 to 9 mm below the temple line, then growing into the swept top.
-        side = .0060 + .0030 * smoothstep(-5, 18, e) + .0185 * smoothstep(14, 44, e)
-        rear = .0055 + .0035 * smoothstep(-30, 0, e) + .0120 * smoothstep(8, 50, e)
+        side = .0048 + .0042 * smoothstep(-8, 16, e) + .0185 * smoothstep(12, 42, e)
+        rear = .0036 + .0054 * smoothstep(-36, -4, e) + .0120 * smoothstep(8, 50, e)
         back = smoothstep(110, 165, np.abs(a))
         base = side * (1 - back) + rear * back
         top = smoothstep(34, 60, e)
         h = base * (1 - top) + (.0225 + .0060 * smoothstep(-.3, .55, -d[:, 1])) * top
-        h = np.maximum(h, front * smoothstep(0, 15, inside) * (.0200 + .0110 * smoothstep(8, 28, inside)))
+        h = np.maximum(h, front * smoothstep(-1, 19, inside) * (.0200 + .0110 * smoothstep(8, 28, inside)))
         # Broad waves along the sweep, a shallow part, and a little irregularity.
         q, along, _ = fan(d)
         crest = np.maximum(top, front * smoothstep(1, 12, inside))
@@ -185,7 +185,7 @@ class Cards:
         return obj
 
 
-def walk(scalp, start, length, steps, levels, wobble):
+def walk(scalp, start, length, steps, levels, wobble, clump=0.):
     """Walk over the hair surface from unit direction start; returns spine points and directions."""
     d = start[None] / np.linalg.norm(start)
     dirs = [d[0]]
@@ -196,6 +196,11 @@ def walk(scalp, start, length, steps, levels, wobble):
         radius = scalp.radius(d) + scalp.height(d) * .8
         d = d + f * (step / radius)[:, None]
         d /= np.linalg.norm(d, axis=1, keepdims=True)
+        if clump:  # strands of one lock close up towards its ridge
+            q, _, spread = fan(d)
+            ridge = (np.round(q * CLUMPS + .22 * np.sin(5 * q + 1)) - .22 * np.sin(5 * q + 1)) / CLUMPS
+            d[:, 0] += (ridge - q) * spread * clump / steps * (i + 1) / steps * 2
+            d /= np.linalg.norm(d, axis=1, keepdims=True)
         dirs.append(d[0])
     dirs = np.array(dirs)
     base = scalp.radius(dirs)
@@ -229,10 +234,9 @@ def make_hair(tree, rig):
     norms = scalp.normal(kept)
     a, e = angles(kept)
     along = np.where((e > 50)[:, None], np.c_[kept[:, 0] * 3, kept[:, 1] * 1.2], np.c_[np.radians(a) * 2.2, np.radians(e) * -1.0])
-    for face in faces:
-        q = along[face]
-        q = q - np.floor(q.min(0))
-        uvs += [((.03 + .94 * (min(x, .999) if x < 1 else x - math.floor(x))) / STRIPS, .12 + .5 * (y % 1)) for x, y in q]
+    # Strip 0 has no transparent texel, so a coordinate folded to stay inside it can never open a hole.
+    fold = np.abs((along + 40) % 2 - 1)
+    uvs = [((.10 + .80 * fold[i, 0]) / STRIPS, .06 + .88 * fold[i, 1]) for face in faces for i in face]
     shell_obj = make_object('Hair', shell, faces, uvs)
     shell_obj.data.normals_split_custom_set_from_vertices([Vector(n) for n in norms])
 
@@ -242,19 +246,20 @@ def make_hair(tree, rig):
 
 
 # Inner layers first. window: degrees inside the hairline. up: True for the swept top, False for the clipped sides.
+# Front strands are the longest and lie over the ones behind, so no row of tips shows across the forehead.
 ZONES = [
-    dict(count=130, up=True, window=(7, 99), length=.072, width=.0240, level=(.35, .84), strips=(0, 1, 2, 3), steps=5),
-    dict(count=210, up=True, window=(4, 99), length=.084, width=.0190, level=(.45, 1.02), strips=(0, 1, 2, 3, 4), steps=6),
-    dict(count=70, up=True, window=(6, 99), length=.074, width=.0125, level=(.75, 1.06), strips=(4, 5, 5), steps=6),
-    dict(count=70, up=True, window=(1.5, 8), length=.060, width=.0110, level=(.0, 1.0), strips=(4, 5), steps=5),
-    dict(count=80, up=True, window=(-.6, 5), length=.036, width=.0065, level=(.0, .8), strips=(5, 6, 6), steps=4),
-    dict(count=460, up=False, window=(7, 99), length=.021, width=.0135, level=(.30, .98), strips=(0, 1, 2, 3), steps=2),
-    dict(count=360, up=False, window=(5, 99), length=.023, width=.0110, level=(.55, 1.08), strips=(3, 4, 5), steps=2),
-    dict(count=300, up=False, window=(1.0, 8), length=.0155, width=.0100, level=(.10, .80), strips=(5, 6), steps=1),
+    dict(count=75, up=True, window=(8, 99), length=.080, width=.0260, level=(.35, .80), strips=(1, 2, 3), steps=5, clump=.3),
+    dict(count=160, up=True, window=(4, 99), length=.095, width=.0190, level=(.45, .96), strips=(1, 2, 3, 4), steps=6, clump=.7),
+    dict(count=125, up=True, window=(.5, 13), length=.112, width=.0160, level=(.0, 1.03), strips=(2, 3, 4), steps=7, clump=.8),
+    dict(count=80, up=True, window=(-2.4, 2.5), length=.080, width=.0075, level=(.0, 1.0), strips=(6, 6, 5), steps=6, clump=.5),
+    dict(count=34, up=True, window=(8, 99), length=.075, width=.0110, level=(.80, 1.05), strips=(5, 6), steps=6, clump=.9),
+    dict(count=180, up=False, window=(7, 99), length=.036, width=.0165, level=(.30, .95), strips=(1, 2, 3), steps=2),
+    dict(count=150, up=False, window=(4, 99), length=.034, width=.0125, level=(.50, 1.04), strips=(3, 4, 5), steps=2),
+    dict(count=185, up=False, window=(-2.5, 6), length=.017, width=.0085, level=(.02, .55), strips=(6, 6, 5), steps=1),
 ]
 
 
-def lay_zone(cards, scalp, rng, count, up, window, length, width, level, strips, steps):
+def lay_zone(cards, scalp, rng, count, up, window, length, width, level, strips, steps, clump=0.):
     """Scatter one layer of cards evenly over the part of the scalp inside the window."""
     cover = fibonacci(6000) @ rotation(rng.uniform(0, 6, 3))
     azimuth, elevation = angles(cover)
@@ -271,18 +276,20 @@ def lay_zone(cards, scalp, rng, count, up, window, length, width, level, strips,
     for d in seeds[picked]:
         az, el = (float(q[0]) for q in angles(d[None]))
         near = float(scalp.inside(d[None])[0])
-        lift = np.interp(near, (0, 9, 26), (0, .10, level[0])) if up else level[0]
+        lift = np.interp(near, (0, 12, 34), (0, .05, level[0])) if up else level[0]
         levels = lift + (level[1] - lift) * ramp ** (.55 if up else .8) + rng.uniform(-.05, .05)
         if up:
             levels[-1] -= rng.uniform(.04, .16)  # tips tuck into the lock
-        reach = length * rng.uniform(.75, 1.15) * (.62 if not up and el < -8 else 1)
-        spine, path = walk(scalp, d, reach, steps, levels, rng.normal(0, .05 if up else .10))
+        reach = length * rng.uniform(.75, 1.15) * (1 if up else .5 if 62 < abs(az) < 112 and el < 8 else .62 if el < -8 else 1)
+        if not up:  # tips stop just past the hairline instead of hanging free below it
+            reach = min(reach, (near + rng.uniform(1, 6)) * .00175)
+        spine, path = walk(scalp, d, reach, steps, levels, rng.normal(0, .05 if up else .10), clump)
         tangent = np.gradient(spine, axis=0)
         tangent /= np.linalg.norm(tangent, axis=1, keepdims=True)
         normal = scalp.normal(path)
         across = np.cross(tangent, normal)
         across /= np.linalg.norm(across, axis=1, keepdims=True)
-        roll = rng.normal(0, .10 if up else .16)
+        roll = rng.normal(0, .08 if up else .12)
         across = across * math.cos(roll) + normal * math.sin(roll)
         shade = normal + across * rng.normal(0, .10)
         cards.add(spine, across, width * rng.uniform(.8, 1.2), shade, int(rng.choice(strips)), taper=.55 if up else .7)

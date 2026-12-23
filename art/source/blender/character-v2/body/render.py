@@ -14,14 +14,15 @@ POSES = {
     'bind': dict(clavicle_l=(1, .03, -.22), clavicle_r=(-1, .03, -.22), thigh_l=(.045, -.02, -1), calf_l=(.03, .03, -1),
                  thigh_r=(-.045, -.02, -1), calf_r=(-.03, .03, -1), upperarm_l=(.42, .02, -1), lowerarm_l=(.26, -.22, -1),
                  upperarm_r=(-.42, .02, -1), lowerarm_r=(-.26, -.22, -1)),
-    # Weight on his right leg: that hip high, the shoulders tipped the other way, the left foot eased forward.
-    'stand': dict(pelvis=(2.4, 3, (-.016, 0, -.006)), spine=-4.2, head=2.0,
-                  feet=dict(l=((.128, -.045, .086), 13), r=((-.108, .018, .086), 7)),
-                  upperarm_l=(.17, .06, -1), lowerarm_l=(.03, -.27, -1), hand_l=(.0, -.20, -1),
-                  upperarm_r=(-.15, .02, -1), lowerarm_r=(-.04, -.22, -1), hand_r=(.0, -.16, -1), curl=1),
-    'stride': dict(pelvis=(0, -5, (0, 0, -.018)), spine=0, head=0,
-                   thigh_l=(.02, -.44, -1), calf_l=(.0, -.16, -1), thigh_r=(-.02, .24, -1), calf_r=(.0, .72, -1),
-                   foot_r=(.0, .05, -1), upperarm_l=(.17, .34, -1), lowerarm_l=(.04, -.02, -1), hand_l=(.0, .02, -1),
+    # Weight on his right leg: that hip high, the shoulders tipped the other way, the left knee eased, both arms bent a little.
+    'stand': dict(pelvis=(3.4, 4, (-.022, 0, -.014)), spine=-6.2, head=2.4, look=6,
+                  feet=dict(l=((.112, -.070, .086), 12), r=((-.092, .022, .086), 7)),
+                  upperarm_l=(.17, .09, -1), lowerarm_l=(.02, -.24, -1), hand_l=(.0, -.20, -1),
+                  upperarm_r=(-.15, .04, -1), lowerarm_r=(-.03, -.17, -1), hand_r=(.0, -.12, -1), curl=1),
+    # Push-off: the rear heel is up and the toes stay flat on the floor.
+    'stride': dict(pelvis=(1.5, -6, (0, 0, -.047)), spine=-1.5, head=0,
+                   feet=dict(l=((.112, -.250, .086), 6), r=((-.104, .285, .147), 6, 36)),
+                   upperarm_l=(.17, .34, -1), lowerarm_l=(.04, -.02, -1), hand_l=(.0, .02, -1),
                    upperarm_r=(-.17, -.26, -1), lowerarm_r=(.02, -.66, -1), hand_r=(.06, -.62, -1), curl=1.1),
     'sit': dict(thigh_l=(.16, -1, -.05), calf_l=(.02, .06, -1), thigh_r=(-.16, -1, -.05), calf_r=(-.02, -.10, -1),
                 upperarm_l=(.17, -.15, -1), lowerarm_l=(-.14, -1, -.44), hand_l=(-.06, -1, -.24),
@@ -85,8 +86,8 @@ def pose(rig, name):
             spin(rig, bone, spec['spine'] / 3, (0, 1, 0))
             spin(rig, bone, -yaw * .6, (0, 0, 1))
         spin(rig, 'neck_01', spec['head'], (0, 1, 0))
-        spin(rig, 'neck_01', yaw * .8, (0, 0, 1))
-    for side, (ankle, toe) in spec.get('feet', {}).items():
+        spin(rig, 'neck_01', yaw * .8 + spec.get('look', 0), (0, 0, 1))
+    for side, (ankle, toe, *_) in spec.get('feet', {}).items():
         plant(rig, side, ankle, math.radians(toe))
     for part in ORDER:
         for side in 'lr':
@@ -97,9 +98,14 @@ def pose(rig, name):
                 # Keep the sole flat with the toes slightly out.
                 bpy.context.view_layer.update()
                 bone = rig.pose.bones[key]
-                toe = spec['feet'][side][1] if 'feet' in spec else 6
+                _, toe, *lift = spec['feet'][side] if 'feet' in spec else (0, 6)
                 turn = Matrix.Rotation(0 if name == 'bind' else math.radians(toe if side == 'l' else -toe), 4, 'Z')
-                bone.matrix = Matrix.Translation(bone.head) @ turn @ bone.bone.matrix_local.to_3x3().to_4x4()
+                heel = Matrix.Rotation(math.radians(lift[0] if lift else 0), 4, 'X')
+                bone.matrix = Matrix.Translation(bone.head) @ turn @ heel @ bone.bone.matrix_local.to_3x3().to_4x4()
+                if lift:
+                    bpy.context.view_layer.update()
+                    ball = rig.pose.bones[f'ball_{side}']
+                    ball.matrix = Matrix.Translation(ball.head) @ turn @ ball.bone.matrix_local.to_3x3().to_4x4()
     bpy.context.view_layer.update()
     if 'grounded' in spec:  # lower the hips until the soles touch the floor
         foot = min((rig.pose.bones[f'foot_{side}'] for side in 'lr'), key=lambda b: b.head.z)
@@ -132,7 +138,7 @@ def relax_hand(rig, side, amount):
     radial = head('index_01') - head('pinky_01')
     radial = (radial - axis * radial.dot(axis)).normalized()
     palm = radial.cross(axis) * (-1 if side == 'l' else 1)
-    for finger, fan, curl in (('index', 2, (14, 20, 9)), ('middle', 0, (18, 25, 11)), ('ring', -2, (23, 30, 13)), ('pinky', -5, (28, 34, 15))):
+    for finger, fan, curl in (('index', 2, (13, 14, 6)), ('middle', 0, (17, 18, 8)), ('ring', -2, (21, 22, 9)), ('pinky', -5, (25, 26, 11))):
         first = bones[f'{finger}_01_{side}']
         now = first.tail - first.head
         now = (now - palm * now.dot(palm)).normalized()

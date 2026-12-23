@@ -75,18 +75,18 @@ def facial_strokes(position, mask, face, tree, rng):
         a, b = skin(x, z), skin(x + dx / norm * length, z + dz / norm * length)
         if a is not None and b is not None and np.linalg.norm(a - b) < length * 2.2:
             pen.line(a, b, weight)
-    # A soft, nearly straight band across the whole upper lip, a little thinner in the middle and at the ends.
-    half = face['corner'] - .0010
-    for _ in range(620):
+    # Two tapered halves that follow the bow of the lip and fall just past the corners.
+    half = face['corner'] + .0035
+    for _ in range(1000):
         a, side = rng.uniform(0, 1), rng.choice((-1, 1))
-        if rng.random() > .62 + .38 * smoothstep(.03, .22, a) - .35 * smoothstep(.80, 1, a):
+        if rng.random() > .30 + .70 * smoothstep(.02, .20, a) - .45 * smoothstep(.80, 1, a):
             continue
         x = a * half
         lip = float(np.interp(min(x, face['corner'] - .002), *face['top'].T))
-        low = max(lip, face['top'][:, 1].min() + .35 * (face['top'][0, 1] - face['top'][:, 1].min())) + .0010
-        thick = .0052 - .0032 * a ** 2
+        low = lip + .0012 - .0022 * float(smoothstep(.86, 1, a))
+        thick = .0054 - .0030 * a ** 2
         z = low + thick * rng.beta(1.3, 1.6)
-        hair_at(side * x, z, side * (.35 + 1.1 * a), -1, rng.uniform(.0022, .0040), rng.uniform(.16, .50) * (1 - .55 * a ** 4))
+        hair_at(side * x, z, side * (.45 + 1.5 * a), -1, rng.uniform(.0028, .0052), rng.uniform(.24, .62) * (1 - .55 * a ** 4))
     brow = face['eye'][2]
     for side in (-1, 1):
         for _ in range(240):
@@ -156,12 +156,16 @@ def paint_skin(baker, sources, face, scalp, tree, joints):
     across = np.clip(np.abs(x) / face['corner'], 0, 1.3)
     lips = blur(smoothstep(.25, .75, baker.attribute('lips')).astype(np.float32), 1.4) * front
     lower = smoothstep(0, -.003, z - parting)
-    lip_tone = linear(hexa('#87543f')) * (1 - lower[..., None]) + linear(hexa('#985f4d')) * lower[..., None]
+    lip_tone = linear(hexa('#8a5644')) * (1 - lower[..., None]) + linear(hexa('#a4685a')) * lower[..., None]
     texture = np.clip(level, .8, 1.2)[..., None]
     colour = colour * (1 - .78 * lips[..., None]) + lip_tone * texture * (.78 * lips)[..., None]
-    near_line = np.exp(-((z - parting) / .0010) ** 2) * smoothstep(1.03, .93, across) * front
-    tint(near_line, (.40, .32, .32))
-    tint(np.exp(-((np.abs(x) - face['corner']) / .0030) ** 2 - ((z - parting) / .0028) ** 2) * front, (.72, .66, .66))
+    near_line = np.exp(-((z - parting) / .0011) ** 2) * smoothstep(1.02, .62, across) * front
+    tint(near_line, (.52, .40, .39))
+    tint(np.exp(-((np.abs(x) - face['corner']) / .0030) ** 2 - ((z - parting) / .0028) ** 2) * front, (.84, .79, .78))
+    # Soft smile folds from the wings of the nose to just outside the corners.
+    t = np.clip((face['nose'] + .006 - z) / (face['nose'] + .006 - face['mouth'] + .004), 0, 1)
+    fold = np.abs(x) - (.0190 + (face['corner'] + .0085 - .0190) * t ** .8)
+    tint(np.exp(-(fold / .0032) ** 2) * front * smoothstep(0, .12, t) * smoothstep(1, .75, t), (.88, .84, .83))
 
     blotch = field(position, mask, 55, 1) * .6 + field(position, mask, 140, 2) * .4
     colour *= (1 + .10 * (blotch - .5))[..., None]
@@ -169,13 +173,13 @@ def paint_skin(baker, sources, face, scalp, tree, joints):
     colour *= np.dstack([1 + .07 * red, 1 - .03 * red, 1 - .05 * red])
 
     # Pores and fine relief, coarser on the nose and cheeks.
-    pore = np.clip((field(position, mask, 1050, 3) - .60) * 3.4, 0, 1)
+    pore = np.clip((field(position, mask, 1700, 3) - .60) * 3.0, 0, 1)
     grain = field(position, mask, 2100, 4)
     creases = field(position * [1, 1, 2.2], mask, 480, 5)
     coarse = .75 + .6 * nose + .4 * cheeks
     height = (-.75 * pore * coarse + .30 * grain + .40 * creases) * (1 - .7 * lips)
     height += lips * (field(position * [1, 1, .22], mask, 1100, 12) - .5) * .9  # lip creases
-    pores = to_normal(blur(height, .5), .85)
+    pores = to_normal(blur(height, .5), .50)
     colour *= (1 - .12 * pore * (1 - lips))[..., None]
 
     # Stubble: separate follicle dots, densest on the chin and jaw, thinning over the cheek.
@@ -185,12 +189,12 @@ def paint_skin(baker, sources, face, scalp, tree, joints):
     amount = beard * (.38 + .62 * chin)
     dots = np.zeros(mask.shape, np.float32)
     rows, columns = np.nonzero(mask & (beard > .05))
-    keep = rng.random(len(rows)) < .085 * amount[rows, columns]
+    keep = rng.random(len(rows)) < .075 * amount[rows, columns]
     dots[rows[keep], columns[keep]] = rng.uniform(.45, 1, keep.sum())
     dots = np.maximum(dots, .45 * np.roll(dots, 1, 0))
-    colour = colour * (1 - (.16 * amount + .62 * dots)[..., None] * np.array([.90, .92, .86]))
+    colour = colour * (1 - (.24 * amount + .52 * dots)[..., None] * np.array([1.0, .93, .84]))
     ink = blur(facial_strokes(position, mask, face, tree, rng), .5) * 1.75
-    shadow = blur(ink, 5) * .48
+    shadow = blur(ink, 5) * .36
     ink = np.clip(ink + shadow, 0, .90)[..., None]
     black = linear(hexa('#15110f'))
     colour = colour * (1 - ink) + black * ink
@@ -216,13 +220,13 @@ def paint_skin(baker, sources, face, scalp, tree, joints):
     colour = colour * (1 - .62 * nails[..., None]) + linear(hexa('#d0a08c')) * (.62 * nails)[..., None]
     pores = add_normals(pores, to_normal(-blur(crease + .8 * rim, .8), 1.6))
 
-    rough = np.full(mask.shape, .56, np.float32)
+    rough = np.full(mask.shape, .53, np.float32)
     rough += -.13 * nose - .11 * spot(0, ez + .038, .040, .024, False) + .07 * smoothstep(1.50, 1.45, z) * head
     rough += .08 * (blotch - .5) + .12 * pore - .05 * lips * lower
     rough = np.where(under > .5, .72, rough) + .06 * beard - .20 * nails
     rough = rough + (.80 - rough) * np.clip(ink[..., 0], 0, 1)
     inner = np.clip(baker.attribute('inner') * 1.3, 0, 1)  # mouth slit: dark and matt
-    colour = colour * (1 - inner[..., None]) + linear(hexa('#1d0f0c')) * inner[..., None]
+    colour = colour * (1 - inner[..., None]) + linear(hexa('#2c1612')) * inner[..., None]
     rough = np.clip(rough * (1 - inner) + inner, .3, 1)
     base = srgb(np.clip(colour * (.80 + .20 * ao)[..., None], 0, 1))
     normal = add_normals(relief, pores)
@@ -298,13 +302,13 @@ def paint_shirt(baker, sources, texel, pitch=.0215):
     line = np.clip((.00055 - distance) / texel + .5, 0, 1)
     fibre = field(position, mask, 900, 2)
     line *= (.66 + .34 * fibre) * (.80 + .20 * field(position, mask, 60, 9))
-    navy, white = linear(hexa('#1a1f33')), linear(hexa('#a9b0c4'))
+    navy, white = linear(hexa('#292e48')), linear(hexa('#b9bfd0'))
     mottling = .88 + .24 * field(position, mask, 26, 1)
     colour = navy * (mottling * detail)[..., None]
     colour = colour * (1 - (line * .50)[..., None]) + white * (detail * line * .50)[..., None]
     weave = cloth_weave(position, mask, sources['poplin_normal'], .16, size, texel)
     normal = add_normals(relief, weave * .5 + flat * .5)
-    rough = .80 + .08 * (fibre - .5)
+    rough = .70 + .08 * (fibre - .5)
     cuff = baker.attribute('cuff')
 
     def stitch(distance, width=.0010):
@@ -314,7 +318,7 @@ def paint_shirt(baker, sources, texel, pitch=.0215):
     foot = low - .012 * (1 - np.clip(px / .050, 0, 1))
     pocket = (stitch(px - .050) * (z < top) * (z > foot) + (stitch(z - top) + stitch(z - top + .022, .0007) + stitch(z - foot)) * (px < .050)) * chest
     band = stitch(cuff - .058, .0014) + .6 * stitch(cuff - .005, .0008) + .6 * stitch(cuff - .053, .0008)
-    lines = np.clip(pocket + band, 0, 1) * (panel != PANELS['collar']) * (panel != PANELS['placket']) + stitch(seam, .0011)
+    lines = np.clip(pocket + band, 0, 1) * (panel != PANELS['collar']) * (panel != PANELS['placket']) + stitch(seam, .0011) + .8 * (stitch(baker.attribute('armhole'), .0014) + .5 * stitch(baker.attribute('armhole') - .006, .0007))
     # Top stitching: 5 mm in from the collar edge and either side of the placket.
     leaf = baker.attribute('leaf')
     lines += .7 * stitch((leaf - .90) * .05, .0008) * (panel == PANELS['collar'])
@@ -341,10 +345,10 @@ def paint_trousers(baker, sources, texel, sculpt, rig):
     weave = cloth_weave(position, mask, sources['suiting_normal'], .14, size, texel)
     loops = baker.attribute('part') > .5
     folds = np.where(loops[..., None], [.5, .5, 1], folds)
-    normal = add_normals(folds, weave * .5 + np.array([.5, .5, 1]) * .5)
+    normal = add_normals(folds, weave * .2 + np.array([.5, .5, 1]) * .8)
     thread = field(position, mask, 1100, 3)
     melange = field(position * [1, 1, .15], mask, 700, 4)
-    charcoal = linear(hexa('#2e3034'))
+    charcoal = linear(hexa('#34373d'))
     colour = charcoal * (.86 + .16 * thread + .14 * melange + .10 * (field(position, mask, 20, 5) - .5))[..., None]
     lateral = np.zeros(mask.shape, np.float32)
     lateral[mask] = leg_frame(position[mask], rig)[:, 0]
@@ -364,7 +368,7 @@ def paint_trousers(baker, sources, texel, sculpt, rig):
     normal = add_normals(normal, to_normal(-blur(lines, .7), 1.5))
     shade = np.clip(ao, 0, 1)
     base = srgb(np.clip(colour * (.66 + .34 * shade)[..., None], 0, 1))
-    return dilate(base, mask), dilate(normal, mask), dilate(orm(shade, .86 + .06 * (thread - .5)), mask)
+    return dilate(base, mask), dilate(normal, mask), dilate(orm(shade, .76 + .06 * (thread - .5)), mask)
 
 
 def paint_gear(baker, sources, texel):
@@ -429,7 +433,7 @@ def paint_gear(baker, sources, texel):
     normal = np.where(soles[..., None], to_normal(blur(.15 * fine - groove, .7), 1.4), normal)
 
     colour = np.where(frame[..., None], paint('#0b0b0c'), colour)
-    rough = np.where(frame, .34, rough)
+    rough = np.where(frame, .50, rough)
     fade = smoothstep(-.02, .02, z - sources['lens_z'])
     colour = np.where(lens[..., None], paint('#0a0c0d') * (1.7 - .9 * fade)[..., None], colour)
     rough = np.where(lens, .07, rough)

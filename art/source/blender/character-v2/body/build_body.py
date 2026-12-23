@@ -13,7 +13,7 @@ from mathutils import Matrix, Vector
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from meshkit import activate, bvh, copy_weights, delete_faces, join, make_object, points, set_points, smoothstep  # noqa: E402
+from meshkit import activate, bvh, copy_weights, delete_faces, join, make_object, points, set_points, smooth_points, smoothstep  # noqa: E402
 from bake import set_attribute  # noqa: E402
 import collar  # noqa: E402
 import garments  # noqa: E402
@@ -33,19 +33,23 @@ HEIGHT = 1.725  # finished, in shoes, to the top of the hair
 FACE = {
     'head/head-oval': .40,
     'forehead/forehead-scale-vert-decr': .2, 'forehead/forehead-temple-incr': .15,
-    'chin/chin-width-decr': .35, 'chin/chin-bones-decr': .35, 'chin/chin-prominent-incr': .15,
+    'chin/chin-width-decr': .30, 'chin/chin-bones-decr': .35, 'chin/chin-prominent-incr': .25, 'chin/chin-height-decr': .10,
     'nose/nose-width2-incr': .2, 'nose/nose-width3-incr': .35, 'nose/nose-flaring-incr': .3,
     'nose/nose-point-width-incr': .3, 'nose/nose-scale-vert-decr': .05,
-    'mouth/mouth-angles-up': .55, 'mouth/mouth-upperlip-volume-decr': .5, 'mouth/mouth-lowerlip-volume-decr': .5,
-    'mouth/mouth-dimples-in': .3, 'neck/neck-scale-horiz-incr': .25,
+    'mouth/mouth-cupidsbow-incr': .45, 'mouth/mouth-philtrum-volume-incr': .25,
+    'mouth/mouth-upperlip-height-decr': .55, 'mouth/mouth-upperlip-volume-decr': .2,
+    'mouth/mouth-lowerlip-width-decr': .5, 'mouth/mouth-angles-up': .75, 'mouth/mouth-laugh-lines-in': .35,
+    'mouth/mouth-dimples-in': .3, 'neck/neck-scale-horiz-incr': .10,
 }
-MOUTH_HALF, MOUTH_LIFT, JAW_WIDEN = .0372, .0045, .035  # metres, metres, fraction
-BUILD = {'torso/measure-shoulder-dist-decr': 1, 'torso/torso-vshape-decr': .25, 'torso/torso-scale-horiz-decr': .20}
+NECK_KEEP = .36  # share of the triangles left on the neck and under the hair
+MOUTH_HALF = .0300  # metres; the photo gives .43 of the cheek width
+BUILD = {'torso/measure-shoulder-dist-decr': .45, 'torso/torso-vshape-incr': .15, 'torso/measure-waist-circ-decr': .25,
+         'torso/torso-scale-horiz-decr': .15}
 for side in 'lr':
-    BUILD |= {f'arms/{side}-upperarm-shoulder-muscle-decr': .5, f'hands/{side}-hand-fingers-distance-decr': .8,
-              f'hands/{side}-hand-fingers-diameter-decr': .35}
-    FACE |= {f'ears/{side}-ear-wing-incr': .85, f'ears/{side}-ear-scale-incr': .25,
-             f'cheek/{side}-cheek-bones-incr': .15, f'cheek/{side}-cheek-volume-incr': .15}
+    BUILD |= {f'arms/{side}-upperarm-shoulder-muscle-decr': .2, f'hands/{side}-hand-fingers-distance-decr': .8,
+              f'hands/{side}-hand-fingers-diameter-decr': .40, f'hands/{side}-hand-fingers-length-incr': .30}
+    FACE |= {f'ears/{side}-ear-wing-incr': .70, f'ears/{side}-ear-scale-incr': .20, f'ears/{side}-ear-shape-round': .5, f'ears/{side}-ear-lobe-incr': .4,
+             f'cheek/{side}-cheek-bones-incr': .15, f'cheek/{side}-cheek-volume-incr': .30}
 
 ASSETS = {
     'Eyes': 'eyes/low-poly/low-poly', 'Suit': 'clothes/male_casualsuit01/male_casualsuit01',
@@ -95,25 +99,49 @@ def make_human():
     for obj in parts.values():
         obj.parent = rig
     sculpt_face(body, points(parts['Eyes'])[:, 2].mean())
+    shape_hands(body, rig)
     return rig, parts
 
 
 def sculpt_face(body, eye_z):
-    """Move the features to the proportions measured on the photo, which the slider targets cannot reach together."""
+    """Bring the mouth to the width and soft closed smile of the photo, which the slider targets cannot reach together."""
     co = points(body)
     lips = np.array([v[:] for v in lip_points(body)])
     x, y, z = co.T.copy()
     mouth = lips[:, 2].mean()
-    front = smoothstep(-.075, -.105, y) * (z > mouth - .05)
-    near = np.exp(-(x / .040) ** 4 - ((z - mouth) / .019) ** 4) * front
+    front = smoothstep(-.075, -.105, y)
+    near = np.exp(-(x / .044) ** 4 - ((z - mouth) / .020) ** 4) * front
     grow = MOUTH_HALF / np.abs(lips[:, 0]).max()
     co[:, 0] = x * (1 + (grow - 1) * near)
-    co[:, 2] += MOUTH_LIFT * np.exp(-(x / .045) ** 4 - ((z - mouth) / .022) ** 2) * front
-    # The cheek stays round where the wider mouth pushes into it.
-    co[:, 1] += .0035 * near * smoothstep(.020, .034, np.abs(co[:, 0]))
-    jaw = np.exp(-((z - mouth + .004) / .030) ** 2) * smoothstep(.030, .055, np.abs(x)) * smoothstep(.02, -.03, y) * (z > 1.45)
-    co[:, 0] *= 1 + JAW_WIDEN * jaw
+    # Ear lobes grow into the jaw instead of ending square, and the palm loses its corners.
+    ears = np.array([sum(g.weight for g in v.groups if g.group == body.vertex_groups['ears'].index) for v in body.data.vertices])
+    low = co[ears > .5, 2].min()
+    lobe = np.minimum(ears * 1.5, 1) * smoothstep(low + .022, low, co[:, 2])
+    co[:, 0] -= np.sign(co[:, 0]) * .0045 * lobe
     set_points(body, co)
+    bottom = co[(ears > .5) & (co[:, 2] < low + .004)]
+    away = np.min([np.linalg.norm((np.c_[np.abs(co[:, 0]), co[:, 1:]]) - [abs(p[0]), p[1], p[2]], axis=1) for p in bottom], axis=0)
+    smooth_points(body, np.maximum(.55 * np.minimum(ears, 1), .9 * smoothstep(.016, .004, away)), 2)
+
+
+def shape_hands(body, rig):
+    """Round the palm and wrist and narrow them a little; runs in the rest pose."""
+    co, amount = points(body), np.zeros(len(body.data.vertices))
+    for side, sign in (('l', 1), ('r', -1)):
+        bones = rig.data.bones
+        wrist, index, pinky = (np.array(bones[f'{n}_{side}'].head_local) for n in ('hand', 'index_01', 'pinky_01'))
+        middle = np.array(bones[f'middle_01_{side}'].head_local)
+        axis = (middle - wrist) / np.linalg.norm(middle - wrist)
+        across = (index - pinky) - axis * ((index - pinky) @ axis)
+        across /= np.linalg.norm(across)
+        rel = co - wrist
+        along, wide = rel @ axis / np.linalg.norm(middle - wrist), rel @ across
+        here = (co[:, 0] * sign > .2)
+        palm = here * smoothstep(-.35, .05, along) * smoothstep(1.02, .80, along)
+        co -= across * (wide * .07 * palm)[:, None]
+        amount += palm
+    set_points(body, co)
+    smooth_points(body, .8 * amount, 3)
 
 
 def rebind(rig, parts):
@@ -133,6 +161,24 @@ def rebind(rig, parts):
         obj.modifiers.new('Armature', 'ARMATURE').object = rig
 
 
+def thin_neck(body):
+    """Coarser mesh on the neck and under the hair. Runs while the body is still closed: later it would eat the cut edges."""
+    co = points(body)
+    ears = body.vertex_groups['ears'].index
+    group = body.vertex_groups.new(name='budget')
+    zone = (co[:, 2] > 1.36) & (np.abs(co[:, 0]) < .12) & ((co[:, 1] > -.03) | (co[:, 2] < 1.46))
+    for v in body.data.vertices:
+        group.add([v.index], float(zone[v.index] and not any(g.group == ears and g.weight > .05 for g in v.groups)), 'REPLACE')
+    body.data.calc_loop_triangles()
+    total = len(body.data.loop_triangles)
+    inside = sum(all(zone[i] for i in t.vertices) for t in body.data.loop_triangles)
+    activate(body)
+    thin = body.modifiers.new('Budget', 'DECIMATE')
+    thin.ratio, thin.vertex_group = 1 - inside * (1 - NECK_KEEP) / total, 'budget'
+    bpy.ops.object.modifier_move_to_index(modifier='Budget', index=0)
+    bpy.ops.object.modifier_apply(modifier='Budget')
+
+
 def cull_body(body, clothing, scalp, face):
     """Delete every body face that clothing hides; only head, neck, open collar and hands survive."""
     groups = {g.index: g.name for g in body.vertex_groups}
@@ -146,7 +192,7 @@ def cull_body(body, clothing, scalp, face):
     def visible(face):
         centre = face.calc_center_median()
         head = max(weight[v.index] for v in face.verts) > .35
-        opening = centre.z > 1.27 and abs(centre.x) < .10 and face.normal.y < .3
+        opening = centre.z > 1.33 and abs(centre.x) < .075 and centre.y < .02
         if not head and not opening:
             return False
         start = centre + face.normal * .0015
@@ -166,26 +212,19 @@ def cull_body(body, clothing, scalp, face):
             keep.add(f.index)
     for _ in range(2):  # margin for when the garment slides over the skin
         keep |= {g.index for f in bm.faces if f.index in keep for v in f.verts for g in v.link_faces
-                 if max(weight[w.index] for w in g.verts) > .02 or g.calc_center_median().z > 1.27}
+                 if max(weight[w.index] for w in g.verts) > .02 or (g.calc_center_median().z > 1.31 and abs(g.calc_center_median().x) < .085)}
+    keep -= {f.index for f in bm.faces if max(weight[v.index] for v in f.verts) < .35
+             and f.calc_center_median().z > 1.2 and abs(f.calc_center_median().x) > .09}  # never the shoulders
     bm.free()
     # The scalp well inside the hairline sits under an opaque hair shell.
     delete_faces(body, lambda f: f.index in keep and min(
-        scalp.inside(np.array([v.co[:] for v in f.verts]) - hair.CENTRE)) < 16)
+        scalp.inside(np.array([v.co[:] for v in f.verts]) - hair.CENTRE)) < 11)
     skin_count = len(body.data.vertices)
     mouth_plug(body, face)
     tree = bvh(body)
     inner = [float(abs(v.co.x) < face['corner'] and abs(v.co.z - slit(face, v.co.x)) < .012 and v.co.y < face['eye'][1] + .02 and (v.index >= skin_count or tree.ray_cast(v.co + Vector((0, -.0006, 0)), Vector((0, -1, 0)), .04)[0] is not None))
              for v in body.data.vertices]
     set_attribute(body, 'inner', inner)
-    co = points(body)
-    hidden = body.vertex_groups.new(name='budget')
-    for v in body.data.vertices:
-        hidden.add([v.index], 1. if co[v.index, 2] < 1.2 or co[v.index, 1] > -.03 or co[v.index, 2] < 1.46 else .0, 'REPLACE')
-    activate(body)
-    thin = body.modifiers.new('Budget', 'DECIMATE')
-    thin.ratio, thin.vertex_group = .74, 'budget'
-    bpy.ops.object.modifier_move_to_index(modifier='Budget', index=0)
-    bpy.ops.object.modifier_apply(modifier='Budget')
 
 
 def mouth_plug(body, face):
@@ -260,10 +299,35 @@ def build_geometry():
     garments.cuffs(shirt, rig)
     collar.name_panels(shirt)
     collar.ease_armpits(shirt, rig)
+    smooth_points(shirt, np.where(np.abs(points(shirt)[:, 0]) > .15, .9, .7), 3, shrink=False)
+    at = points(shirt)
+    smooth_points(shirt, smoothstep(1.30, 1.34, at[:, 2]) * smoothstep(-.01, .03, at[:, 1]) * smoothstep(.13, .08, np.abs(at[:, 0])), 5, shrink=False)
+    collar.clear_skin(shirt, skin)
     grain = collar.Grain(shirt, rig)
     leaf, band = collar.rebuild_neck(shirt, skin, rig)
     collar.finish(shirt, leaf, band)
-    sculpt = garments.shape_trousers(trousers, jeans, rig)
+    # The sides of the neck stay clear of the collar when he turns his head.
+    co = points(body)
+    rel = co[:, :2] - [0, -.022]
+    round_ = np.linalg.norm(rel, axis=1)
+    inside = smoothstep(1.38, 1.42, co[:, 2]) * smoothstep(1.52, 1.475, co[:, 2]) * (round_ < .10) * smoothstep(.55, .85, np.abs(rel[:, 0]) / round_)
+    co[:, :2] -= rel / round_[:, None] * (.0060 * inside)[:, None]
+    set_points(body, co)
+    # Skin just under the cloth of the open neck sinks a little, so it never shows through at the V.
+    cloth, normals = bvh(shirt), np.array([v.normal[:] for v in body.data.vertices])
+    for i in np.nonzero((co[:, 2] > 1.28) & (co[:, 2] < 1.47) & (round_ < .16))[0]:
+        n = Vector(normals[i])
+        hit = cloth.ray_cast(Vector(co[i]) - n * .006, n, .014)[3]
+        if hit is not None and hit < .014:
+            co[i] -= normals[i] * (.014 - hit)
+    set_points(body, co)
+    legs = body.copy()
+    legs.data = body.data.copy()
+    bpy.context.scene.collection.objects.link(legs)
+    legs.modifiers.clear()
+    delete_faces(legs, lambda f: .13 < f.calc_center_median().z < 1.1 and abs(f.calc_center_median().x) < .22)
+    sculpt = garments.shape_trousers(trousers, jeans, rig, [legs])
+    bpy.data.objects.remove(legs)
     belt, buckle, loops = garments.make_belt(trousers, rig)
     buttons = garments.make_buttons(shirt, rig)
     soles, laces = garments.shape_shoes(shoes, rig)
@@ -278,6 +342,9 @@ def build_geometry():
     scalp, shell, cards = hair.make_hair(skin, rig)
     brows = hair.facial_cards(skin, eye).build('Hair')
     face = landmarks(skin, eye, lip_points(body))
+    for part in (shell, cards):  # nape hair stays on the neck when the head tilts
+        copy_weights(part, body, rig)
+    thin_neck(body)
     cull_body(body, [shirt], scalp, face)
     parts = dict(Body=body, Eyes=parts['Eyes'], Shirt=shirt, Trousers=trousers, Sculpt=sculpt, Belt=belt, Buckle=buckle,
                  Loops=loops, Buttons=buttons, Shoes=shoes, Frame=frame, Lens=lens, Laces=laces, Soles=soles, Shell=shell, Cards=cards, Brows=brows)
@@ -287,8 +354,7 @@ def build_geometry():
         bpy.ops.mesh.select_all(action='SELECT')
         bpy.ops.mesh.normals_make_consistent(inside=False)
         bpy.ops.object.mode_set(mode='OBJECT')
-    for name in ('Shell', 'Cards', 'Brows'):
-        garments.rigid(parts[name], rig, 'head')
+    garments.rigid(brows, rig, 'head')
     for name, obj in parts.items():
         obj.name = name
         obj.data.calc_loop_triangles()
@@ -367,6 +433,25 @@ def ease_joints(rig, joined):
     pit = np.array(rig.data.bones['upperarm_l'].head_local) + [-.005, .0, -.075]
     away = np.linalg.norm((np.c_[np.abs(co[:, 0]), co[:, 1:]] - pit) * [1, .8, .9], axis=1)
     relax_weights(shirt, .95 * smoothstep(.18, .07, away), 80)
+    # Collar and the cloth under it share one weight per height, read off the neck skin, so stand, leaf and
+    # shirt never slide against each other and the neck stays inside them. The arm has no say here.
+    skin, levels, share = joined['Skin'], np.arange(1.36, 1.53, .01), []
+    names = [g.name for g in skin.vertex_groups]
+    ring_co = points(skin)
+    ring_neck = np.array([sum(g.weight for g in v.groups if names[g.group] in ('neck_01', 'head')) for v in skin.data.vertices])
+    central = np.hypot(ring_co[:, 0], ring_co[:, 1] + .022) < .08
+    for z in levels:
+        here = central & (np.abs(ring_co[:, 2] - z) < .012)
+        share.append(ring_neck[here].mean() if here.any() else 0)
+    share = np.maximum.accumulate(share)
+    print('neck share by height', np.round(share, 2))
+    panel = np.array([d.value for d in shirt.data.attributes['panel'].data])
+    stand = np.zeros(len(co))
+    stand[sorted({v for p in shirt.data.polygons if panel[p.index] == collar.PANELS['collar'] for v in p.vertices})] = 1
+    near = np.maximum(stand, smoothstep(.125, .085, np.hypot(co[:, 0], co[:, 1] + .022))) * smoothstep(1.35, 1.40, co[:, 2])
+    turn = np.interp(co[:, 2], levels, share)
+    for index in np.nonzero(near > .001)[0]:
+        blend_weights(shirt, .9 * near, {'neck_01': turn[index], 'spine_03': 1 - turn[index]}, only=[index])
     # Below the armhole the side of the body does not follow the arm.
     panel = np.array([d.value for d in shirt.data.attributes['panel'].data])
     arms = [g for g in shirt.vertex_groups if g.name.startswith(('upperarm', 'lowerarm'))]
@@ -391,6 +476,64 @@ def ease_joints(rig, joined):
                     group.add([int(index)], new, 'REPLACE')
                 elif old:
                     group.remove([int(index)])
+    seat_hips(rig, joined)
+    shoe_weights(rig, joined['Gear'])
+
+
+def blend_weights(obj, amount, target, only=None):
+    """Pull each vertex towards the bone shares in target by amount (0..1)."""
+    for name in target:
+        if name not in obj.vertex_groups:
+            obj.vertex_groups.new(name=name)
+    for index in np.nonzero(amount > .001)[0] if only is None else only:
+        t, held = float(amount[index]), {g.group: g.weight for g in obj.data.vertices[index].groups}
+        for group in obj.vertex_groups:
+            new = held.get(group.index, 0) * (1 - t) + t * target.get(group.name, 0)
+            if new > .001:
+                group.add([int(index)], new, 'REPLACE')
+            elif group.index in held:
+                group.remove([int(index)])
+
+
+def seat_hips(rig, joined):
+    """Belt, waistband and shirt hem turn as one ring; the thigh takes over slowly down the front, so a seated lap stays flat."""
+    trousers, shirt, gear, belt = joined['Trousers'], joined['Shirt'], joined['Gear'], garments.FIT['belt']
+    co = points(trousers)
+    hip = rig.data.bones['thigh_l'].head_local.z
+    front = smoothstep(.075, -.075, co[:, 1])
+    limit = smoothstep(hip + .015, hip - .24, co[:, 2])
+    for side, sign in (('l', 1), ('r', -1)):
+        group = trousers.vertex_groups[f'thigh_{side}']
+        held = np.array([sum(g.weight for g in v.groups if g.group == group.index) for v in trousers.data.vertices])
+        spare = np.maximum(held - limit, 0) * front
+        for index in np.nonzero(spare > .001)[0]:
+            group.add([int(index)], float(held[index] - spare[index]), 'REPLACE')
+            trousers.vertex_groups['pelvis'].add([int(index)], float(spare[index]), 'ADD')
+    relax_weights(trousers, .8 * smoothstep(hip - .30, hip - .20, co[:, 2]), 14)
+    ring = {'pelvis': 1.}
+    start = belt - np.where(co[:, 1] > .02, .100, .060)
+    blend_weights(trousers, smoothstep(start, belt - .022, co[:, 2]), ring)
+    co = points(shirt)
+    torso = np.abs(co[:, 0]) < .19
+    blend_weights(shirt, smoothstep(belt + .070, belt + .018, co[:, 2]) * torso, ring)
+    part = np.array([d.value for d in gear.data.attributes['part'].data])
+    blend_weights(gear, (part < 1.5).astype(float), ring)
+
+
+def shoe_weights(rig, gear):
+    """Sneakers follow the foot, bend across the ball of the foot and never the shin."""
+    co, part = points(gear), np.array([d.value for d in gear.data.attributes['part'].data])
+    ankle, ball = (rig.data.bones[n].head_local for n in ('foot_l', 'ball_l'))
+    toe = smoothstep(ball.y + .026, ball.y - .014, co[:, 1])
+    shin = .55 * smoothstep(ankle.z - .012, ankle.z + .022, co[:, 2]) * (part == 2)
+    for side, sign in (('l', 1), ('r', -1)):
+        for index in np.nonzero(np.isin(part, (2, 5, 6)) & (co[:, 0] * sign > 0))[0]:
+            for group in gear.vertex_groups:
+                group.remove([int(index)])
+            shares = {'ball': toe[index], 'calf': (1 - toe[index]) * shin[index], 'foot': (1 - toe[index]) * (1 - shin[index])}
+            for bone, weight in shares.items():
+                if weight > .001:
+                    gear.vertex_groups[f'{bone}_{side}'].add([int(index)], float(weight), 'REPLACE')
 
 
 def clean_weights(rig, joined):

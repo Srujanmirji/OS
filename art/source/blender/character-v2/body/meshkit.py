@@ -134,6 +134,20 @@ def bvh(obj):
     return BVHTree.FromPolygons([v.co for v in obj.data.vertices], [p.vertices for p in obj.data.polygons])
 
 
+def smooth_points(obj, amount, rounds, shrink=True):
+    """Average vertices with their neighbours by amount (0..1) each; shrink=False keeps the volume (Taubin)."""
+    co = points(obj)
+    pairs = np.array([e.vertices[:] for e in obj.data.edges])
+    count = np.bincount(pairs.ravel(), minlength=len(co))[:, None]
+    for i in range(rounds * (1 if shrink else 2)):
+        total = np.zeros_like(co)
+        np.add.at(total, pairs[:, 0], co[pairs[:, 1]])
+        np.add.at(total, pairs[:, 1], co[pairs[:, 0]])
+        step = .5 if shrink or i % 2 == 0 else -.53
+        co = co + (total / np.maximum(count, 1) - co) * step * np.asarray(amount)[:, None]
+    set_points(obj, co)
+
+
 def noise3(p, scale, seed=0):
     """Smooth value noise in -1..1 for an (n, 3) array."""
     from mathutils import noise

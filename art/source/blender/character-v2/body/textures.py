@@ -138,7 +138,7 @@ def material(name, folder, base, normal, orm, cutout=False):
     tree = mat.node_tree
     shader = tree.nodes['Principled BSDF']
     if cutout:
-        shader.inputs['Specular IOR Level'].default_value = .20
+        shader.inputs['Specular IOR Level'].default_value = .13
 
     def image(key):
         node = tree.nodes.new('ShaderNodeTexImage')
@@ -166,7 +166,7 @@ def material(name, folder, base, normal, orm, cutout=False):
         clip.inputs[1].default_value = .45
         tree.links.new(colour.outputs['Alpha'], clip.inputs[0])
         tree.links.new(clip.outputs[0], shader.inputs['Alpha'])
-    mat.use_backface_culling = not cutout
+    mat.use_backface_culling = not cutout and name != 'Shirt'  # the open neck shows the inside of the shirt
     return mat
 
 
@@ -204,7 +204,7 @@ def texture_all(joined, rig, sculpt, info, sources, folder, only=None):
         if 'Atlas' in layers:
             layers.remove(layers['Source'])
             layers['Atlas'].name = 'UVMap'
-        for attribute in ('part', 'lips', 'nail', 'ears', 'cuff', 'inner', 'panel', 'made', 'along', 'leaf', 'side'):
+        for attribute in ('part', 'lips', 'nail', 'ears', 'cuff', 'inner', 'panel', 'made', 'along', 'leaf', 'side', 'armhole'):
             if attribute in obj.data.attributes:
                 obj.data.attributes.remove(obj.data.attributes[attribute])
         obj.hide_render = False

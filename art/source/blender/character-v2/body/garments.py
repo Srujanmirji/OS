@@ -212,6 +212,17 @@ def clear_shoes(shoes, *cloth):
             grow = np.interp(spin, grid, push, period=2 * np.pi) * smoothstep(.19, low + .02, co[:, 2]) * low_leg
             co[:, :2] += rel * (grow / np.maximum(size, 1e-6))[:, None]
             set_points(obj, co)
+    # Over the instep the hem lies on the shoe instead of cutting into it.
+    tree = bvh(shoes)
+    for obj in cloth:
+        co = points(obj)
+        for i in np.nonzero(co[:, 2] < .17)[0]:
+            near, normal, _, distance = tree.find_nearest(Vector(co[i]))
+            if normal.z > -.2 and distance < .03:
+                away = (Vector(co[i]) - near).dot(normal)
+                if away < .003:
+                    co[i] += np.array(normal) * (.003 - away)
+        set_points(obj, co)
 
 
 def rel_flat(rel, axis):
@@ -315,21 +326,88 @@ def drape(co, rig):
     lateral, depth = leg_frame(co, rig).T
     z = authored(co[:, 2])
     leg = smoothstep(.93, .80, z)
-    crease = np.exp(-(lateral / .005) ** 2) * leg * (.0040 - .0014 * (depth > 0))
-    side = np.exp(-(lateral / .026) ** 2) * leg * .0024
+    crease = np.exp(-(lateral / .0045) ** 2) * leg * (.0046 - .0012 * (depth > 0))
+    side = np.exp(-(lateral / .024) ** 2) * leg * .0030
     warp = co + .012 * np.c_[noise3(co, 9, 1), noise3(co, 9, 2), noise3(co, 9, 3)]
-    height, back, front = authored(warp[:, 2]), smoothstep(.0, .05, depth), smoothstep(.01, -.04, depth)
+    height, back, front = authored(warp[:, 2]), smoothstep(-.01, .04, depth), smoothstep(.015, -.035, depth)
     ridge = lambda at, width: np.exp(-((height - at) / width) ** 2)
-    # Two folds behind the knee, one break over the shoe, soft diagonal pulls at the crotch.
-    knee = back * smoothstep(.075, .02, np.abs(lateral)) * (.0022 * ridge(.520 + .35 * lateral, .010) - .0022 * ridge(.499 + .35 * lateral, .010) + .0018 * ridge(.472 - .30 * lateral, .011))
-    brk = front * (.0030 * ridge(.158 + .35 * np.abs(lateral), .018) - .0034 * ridge(.122 + .35 * np.abs(lateral), .014))
+    tilt = np.where(co[:, 0] > 0, 1, -1) * lateral  # positive on the outside of each leg
+    # Folds behind and beside the knee, a break with a small stack over the shoe, soft diagonal pulls from the crotch.
+    knee = back * (.0050 * ridge(.545 + .45 * tilt, .011) - .0046 * ridge(.522 + .40 * tilt, .010) + .0052 * ridge(.500 + .25 * tilt, .011)
+                   - .0040 * ridge(.477 + .10 * tilt, .010) + .0038 * ridge(.455 - .30 * tilt, .013))
+    around = smoothstep(.045, -.03, depth) * (.6 + .4 * front)
+    brk = around * (.0040 * ridge(.215 + .50 * tilt, .018) - .0020 * ridge(.182 + .55 * tilt, .013) + .0062 * ridge(.150 + .35 * tilt, .017)
+                    - .0024 * ridge(.118 + .30 * np.abs(lateral), .011))
+    heel = back * .0035 * ridge(.160 - .30 * tilt, .035)
     x = np.abs(warp[:, 0])
-    pull = np.sin((height + .75 * x) * 2 * np.pi / .034) * np.exp(-((height - .845) / .045) ** 2) * smoothstep(.0, .03, x) * smoothstep(.12, .05, x)
-    calm = noise3(warp * [1, 1, .55], 8, 4) * .0016 * smoothstep(1.0, .90, z)
-    return crease + side + knee + brk + .0007 * pull + calm
+    pull = sum(a * np.exp(-((height - h0 - slope * x) / w) ** 2) * smoothstep(.004, .03, x) * smoothstep(reach, reach - .06, x)
+               for h0, slope, a, w, reach in ((.800, .55, .0042, .0075, .13), (.776, .35, .0048, .0085, .15), (.750, .12, .0036, .0090, .13)))
+    pull = pull * (1 - .3 * (co[:, 1] > 0)) * smoothstep(1.0, .93, z)
+    calm = noise3(warp * [1, 1, .40], 8, 4) * .0030 * smoothstep(.98, .86, z)
+    return crease + side + knee + brk + heel + pull + calm
 
 
-def shape_trousers(trousers, jeans_co, rig):
+def refine(obj, levels):
+    activate(obj)
+    obj.modifiers.new('Density', 'SUBSURF').levels = levels
+    bpy.ops.object.modifier_apply(modifier='Density')
+
+
+def hang(cloth, solids, frames=60, slack=.012):
+    """Let the wool settle under gravity on legs and shoes: legs cut slightly long give real knee folds and a break at the hem."""
+    co = points(cloth)
+    activate(cloth)
+    cloth.shape_key_add(name='Basis')
+    longer = co.copy()
+    longer[:, 2] -= slack * smoothstep(.72, .44, co[:, 2])
+    key = cloth.shape_key_add(name='Cut')
+    key.data.foreach_set('co', longer.ravel())
+    pin = cloth.vertex_groups.new(name='pin')
+    calf = .22 * np.exp(-((co[:, 2] - .40) / .03) ** 2)  # the calf holds the cloth up, else all of it slides to the ankle
+    # The waistband is held by the belt and the hem is stiff; the slack buckles in between.
+    low = co[:, 2].min()
+    hold = np.maximum(smoothstep(FIT['belt'] - .07, FIT['belt'] - .03, co[:, 2]), smoothstep(low + .060, low + .012, co[:, 2]))
+    hold = np.maximum(hold, calf)
+    for index in np.nonzero(hold > .01)[0]:
+        pin.add([int(index)], float(hold[index]), 'REPLACE')
+    settings = cloth.modifiers.new('Hang', 'CLOTH')
+    s, c = settings.settings, settings.collision_settings
+    s.quality, s.mass, s.air_damping = 8, .30, 2
+    s.tension_stiffness = s.compression_stiffness = 30
+    s.shear_stiffness, s.bending_stiffness = 12, 1.
+    s.tension_damping = s.compression_damping = s.shear_damping = 10
+    s.vertex_group_mass, s.pin_stiffness = 'pin', 5
+    s.rest_shape_key = key
+    c.distance_min, c.collision_quality, c.use_self_collision = .002, 4, False
+    added = []
+    for obj in solids:
+        added.append((obj, obj.modifiers.new('Solid', 'COLLISION')))
+        obj.collision.thickness_outer, obj.collision.cloth_friction = .003, 12
+    scene = bpy.context.scene
+    scene.frame_start, scene.frame_end = 1, frames
+    settings.point_cache.frame_end = frames
+    for frame, value in ((1, 1), (35, 0)):
+        key.value = value
+        key.keyframe_insert('value', frame=frame)
+    # Start from the long cut and lift the pinned hem to its place, so the extra length has to fold.
+    for frame in range(1, frames + 1):
+        scene.frame_set(frame)
+    settled = np.empty(co.size)
+    cloth.evaluated_get(bpy.context.evaluated_depsgraph_get()).data.vertices.foreach_get('co', settled)
+    settled = settled.reshape(-1, 3)
+    for obj, modifier in added:
+        obj.modifiers.remove(modifier)
+    scene.frame_set(1)
+    cloth.modifiers.remove(settings)
+    cloth.shape_key_clear()
+    cloth.vertex_groups.remove(cloth.vertex_groups['pin'])
+    move = np.linalg.norm(settled - co, axis=1)
+    print(f'trousers settled: moved {move.mean() * 1000:.1f} mm on average, {move.max() * 1000:.1f} mm at most')
+    assert move.max() < .08, 'the cloth simulation ran away'
+    set_points(cloth, settled)
+
+
+def shape_trousers(trousers, jeans_co, rig, solids):
     """Straight tailored leg on the pack trousers; returns a high-poly copy to bake folds from."""
     co = points(trousers)
     centre = np.array([0, -.02, 0])
@@ -371,9 +449,11 @@ def shape_trousers(trousers, jeans_co, rig):
     sculpt.name = 'Trousers sculpt'
     bpy.context.scene.collection.objects.link(sculpt)
     sculpt.modifiers.clear()
-    activate(sculpt)
-    sculpt.modifiers.new('Density', 'SUBSURF').levels = 3
-    bpy.ops.object.modifier_apply(modifier='Density')
+    refine(sculpt, 1)
+    hang(sculpt, solids)
+    # Subdivision keeps the coarse vertices first, so the game mesh takes the same folds.
+    set_points(trousers, points(sculpt)[:len(trousers.data.vertices)])
+    refine(sculpt, 2)
     for obj in (sculpt, trousers):
         co = points(obj)
         set_points(obj, co + normals(obj) * drape(co, rig)[:, None])
@@ -461,7 +541,7 @@ def make_buttons(shirt, rig):
     """Four-hole shirt buttons on the placket and one per cuff."""
     tree = bvh(shirt)
     discs = []
-    for z in (1.350, 1.264, 1.178, 1.092, 1.006):
+    for z in (1.362, 1.273, 1.184, 1.095, 1.006):
         hit, normal, *_ = tree.ray_cast(Vector((MIDDLE, -.6, z)), Vector((0, 1, 0)))
         discs.append((hit, normal))
     out = []
@@ -556,20 +636,20 @@ def optical(lens):
 def make_glasses(eye, tree, rig):
     """One-piece black sunglasses: straight brow bar, flush keyhole bridge, lenses narrower at the bottom."""
     count = 28
-    half_w, half_h = .0266, .0194
-    cx, cz = .0347, eye[2] - .0045
+    half_w, half_h = .0284, .0197
+    cx, cz = .0363, eye[2] - .0045
     front = eye[1] - .0218
     t = np.linspace(0, 2 * np.pi, count, endpoint=False) + np.pi / count
 
     def outline(grow=0., top=0.):
         """Lens edge pushed out by grow; the rim is heavier along the brow by top."""
         c, s = np.cos(t), np.sin(t)
-        bend = np.where(s > 0, .34, .58)  # square shoulders, softer lower corners
+        bend = np.where(s > 0, .32, .64)  # square shoulders, softer lower corners
         x = np.sign(c) * np.abs(c) ** bend * half_w
         z = np.sign(s) * np.abs(s) ** bend * half_h
         fall = (1 - z / half_h) / 2  # 0 at the brow, 1 at the bottom
-        x = x - fall * np.where(x > 0, .0040, -.0050) * np.abs(x) / half_w
-        z = z + .0010 * (x / half_w) * (1 - fall)
+        x = x - fall * np.where(x > 0, .0062, -.0056) * np.abs(x) / half_w
+        z = z + .0013 * (x / half_w) * (1 - fall)
         size = np.hypot(x / half_w, z / half_h)
         return x + grow * x / half_w / size, z + (grow + top * (1 - fall) ** 2) * z / half_h / size
 
@@ -577,7 +657,7 @@ def make_glasses(eye, tree, rig):
         gx = cx + x
         return np.c_[gx, front + y + 2.6 * gx ** 2 + .06 * (z + .02), cz + z]
     rings = [place(*outline(), .0030), place(*outline(), -.0002), place(*outline(.0004), -.0010),
-             place(*outline(.0021, .0014), -.0010), place(*outline(.0026, .0017), -.0004), place(*outline(.0026, .0017), .0034)]
+             place(*outline(.0013, .0030), -.0010), place(*outline(.0018, .0034), -.0004), place(*outline(.0018, .0034), .0034)]
     v, f = loft(rings)
     parts = [make_object('Frame', v, [q[::-1] for q in f], [(0, 0)] * (4 * len(f)))]
     x, z = outline(.0003)
@@ -623,12 +703,12 @@ def make_glasses(eye, tree, rig):
     optical(mirrored[2])
     # Bridge: a solid block between the rims, level with the brow bar, arched underneath.
     inner = cx - half_w + .0022
-    roof = cz + half_h + .0024
+    roof = cz + half_h + .0030
     arch = []
     for s in np.linspace(-1, 1, 9):
         x = s * inner
-        low = cz + half_h * .30 + .0066 * (1 - s * s) ** .7
-        top = roof - .0010 * (1 - s * s) - .0010 * abs(s)
+        low = cz + half_h * .42 + .0056 * (1 - s * s) ** .7
+        top = roof - .0012 * abs(s)
         y = front + 2.6 * x * x + .06 * (half_h + .02) - .0004
         arch.append(np.array([[x, y - .0002, top], [x, y - .0008, top - .0010], [x, y - .0014, low + .0010], [x, y - .0008, low], [x, y + .0034, low], [x, y + .0034, top]]))
     v, f = loft(arch)

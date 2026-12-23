@@ -22,6 +22,9 @@ const SETTLE_TIME = 0.3;
 const LOCK_REACH = 0.24;
 /** Lowest path of a travelling foot, for steps too short to lift it by themselves. */
 const CLEARANCE = 0.032;
+/** Most the hips give to keep a planted foot in reach. */
+const HIP_SINK = 0.1;
+/** Radians a planted shoe holds before it pivots on its ball. */
 const LOCK_TWIST = 0.75;
 const BALL_AHEAD = 0.13;
 const HEEL_BEHIND = 0.06;
@@ -313,7 +316,7 @@ export function createAnimator(avatar: Object3D, animations: AnimationClip[], ta
     const still = pose.reduced ? 0 : 1;
     const run = clamp((shown.Run ?? 0) + (shown.Sprint ?? 0), 0, 1);
     let grounded = 0;
-    for (const [name, weight] of Object.entries(shown)) if (motions[name] || name.startsWith('Turn')) grounded += weight;
+    for (const [name, weight] of Object.entries(shown)) if (motions[name] || /^(Idle|Turn)/.test(name)) grounded += weight;
     grounded = clamp(grounded, 0, 1);
     const stepping = clamp(blendedStride(shown, motions) > 0 ? grounded - (shown.Idle ?? 0) - (shown.IdleB ?? 0) - (shown.TurnLeft ?? 0) - (shown.TurnRight ?? 0) : 0, 0, 1);
     const polish = procedural ? stepping : 0;
@@ -397,9 +400,15 @@ export function createAnimator(avatar: Object3D, animations: AnimationClip[], ta
       foot.thigh.getWorldPosition(b);
       const length = (b.distanceTo(foot.shin.getWorldPosition(c)) + c.distanceTo(foot.foot.getWorldPosition(d))) * 0.998;
       const across = Math.hypot(b.x - foot.ankle.x, b.z - foot.ankle.z);
-      if (foot.planted) drop = Math.max(drop, b.y - foot.ankle.y - Math.sqrt(Math.max(0, length * length - across * across)));
+      const sink = b.y - foot.ankle.y - Math.sqrt(Math.max(0, length * length - across * across));
+      if (foot.planted) drop = Math.max(drop, sink);
+      // Too far to hold without squatting, so take a quick step instead.
+      if (foot.locked && sink > HIP_SINK) {
+        foot.locked = false;
+        foot.settle = 0;
+      }
     });
-    if (drop > 0) shift(pelvis, 0, -Math.min(drop, 0.12) * grounded, 0);
+    if (drop > 0) shift(pelvis, 0, -Math.min(drop, HIP_SINK) * grounded, 0);
     pelvis.updateWorldMatrix(false, true);
     feet.forEach(solveLeg);
   }

@@ -36,7 +36,7 @@ const CAMERA_SHOULDER = 0.62;
 const PORTRAIT_DISTANCE = 6;
 const PORTRAIT_AIM_DROP = 0.6;
 const ROOM_CAMERA_DISTANCE = 3.4;
-const ROOM_AIM_DROP = 0.25;
+const ROOM_AIM_DROP = 0.42;
 // Keeps the feet above the plaza map.
 const AIM_DROP = 0.18;
 const FOV = 52;

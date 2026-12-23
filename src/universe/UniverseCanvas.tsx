@@ -30,8 +30,8 @@ const PLAZA_SPEED = 3.2;
 const WORLD_EDGE = 40;
 const CAMERA_DISTANCE = 4.9;
 const CAMERA_SHOULDER = 0.5;
-// Portrait screens stand further back and look lower, lifting the avatar above the controls.
-const PORTRAIT_DISTANCE = 6;
+// Portrait screens stand far enough back to fit a whole sign, and look lower, lifting the avatar above the controls.
+const PORTRAIT_DISTANCE = 6.9;
 const PORTRAIT_AIM_DROP = 0.6;
 const ROOM_CAMERA_DISTANCE = 3.4;
 const ROOM_AIM_DROP = 0.25;
@@ -154,12 +154,20 @@ function GreyboxBuilding({ building }: { building: Building }) {
   );
 }
 
+const readMeshopt = (loader: GLTFLoader) => { loader.setMeshoptDecoder(MeshoptDecoder); };
+
+/** Starts the campus download, or does nothing if it has begun already. */
+export function preloadCampus(high: boolean) {
+  useLoader.preload(GLTFLoader, campusUrl, readMeshopt);
+  useLoader.preload(TextureLoader, campusMapUrls(high));
+}
+
 function CampusArt({ high, reducedMotion }: { high: boolean; reducedMotion: () => boolean }) {
   // A new quality loads behind the current one, so the campus never drops back to its greybox.
   const tier = useDeferredValue(high);
   const urls = useMemo(() => campusMapUrls(tier), [tier]);
-  useLoader.preload(TextureLoader, urls);
-  const { scene } = useLoader(GLTFLoader, campusUrl, (loader) => loader.setMeshoptDecoder(MeshoptDecoder));
+  preloadCampus(tier);
+  const { scene } = useLoader(GLTFLoader, campusUrl, readMeshopt);
   const maps = useLoader(TextureLoader, urls);
   const anisotropy = useThree(({ gl }) => gl.capabilities.getMaxAnisotropy());
   useLayoutEffect(() => applyFinishes(scene, maps, tier, anisotropy), [scene, maps, tier, anisotropy]);

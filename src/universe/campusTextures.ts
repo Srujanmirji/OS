@@ -67,6 +67,9 @@ function leafShader(shader: Shader) {
       float gust = sin(uBreeze * .9 + phase * .7 + dot(root.xz, vec2(.33, .21))) + .5 * sin(uBreeze * 2.6 + phase * 2.1 + root.y);
       // Quantised vertices live in a unit box, so metres are divided by the mesh's scale.
       transformed += vec3(1., .3, .55) * gust * sway * .022 / length(modelMatrix[0].xyz);`);
+  // The normals fan out from each crown, so it lights as one volume. Flipping them on back faces would break it into patches.
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.;\nvec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;');
 }
 
 /** Panes turn to mirrors at a glancing angle, as real glazing does. */

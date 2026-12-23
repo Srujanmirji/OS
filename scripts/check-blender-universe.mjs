@@ -1,37 +1,80 @@
 import assert from 'node:assert/strict';
 import console from 'node:console';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
+import process from 'node:process';
 import { URL } from 'node:url';
 import { Box3, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { buildings, doorstep } from '../src/universe/buildings.ts';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { buildings, doorstep, lamps } from '../src/universe/buildings.ts';
 
 const root = new URL('../', import.meta.url);
-const manifest = JSON.parse(await readFile(new URL('art/universe-manifest.json', root), 'utf8'));
+const text = async (path) => JSON.parse(await readFile(new URL(path, root), 'utf8'));
+const manifest = await text('art/universe-manifest.json');
+const { materials } = await text(manifest.materialsPath);
+const obstacles = await text(manifest.collidersPath);
+const TIERS = { high: ['Core', 'HighOnly'], low: ['Core', 'LowOnly'] };
+const LIMITS = { high: 180_000, low: 60_000, draws: 60, glb: 3_500_000, download: 7_000_000 };
+
 const bytes = await readFile(new URL(manifest.glbPath, root));
 const gltf = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)).toString());
 assert.equal(bytes.toString('ascii', 0, 4), 'glTF');
-assert.equal(gltf.images?.length ?? 0, 0, 'Campus must use the authored material palette without image textures.');
-assert.equal(bytes.length, manifest.bytes);
-assert.ok(bytes.length <= 1_000_000, 'The campus GLB exceeds its incremental transfer budget.');
+assert.equal(gltf.images?.length ?? 0, 0, 'The site blocks blob: images, so textures must stay outside the GLB.');
+assert.ok(bytes.length <= LIMITS.glb, 'The campus GLB exceeds its transfer budget.');
 
-const { scene, animations } = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '');
+const { scene, animations } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(Uint8Array.from(bytes).buffer, '');
 assert.deepEqual(animations.map(({ name }) => name), manifest.clips);
-let triangles = 0;
-let draws = 0;
+scene.updateMatrixWorld(true);
+
+const used = new Set();
+const spot = new Vector3();
+const inTier = (tier, visit) => TIERS[tier].forEach((name) => scene.getObjectByName(name)?.traverse((node) => { if (node.isMesh) visit(node); }));
 scene.traverse((node) => {
   if (!node.isMesh) return;
-  const { geometry } = node;
-  assert.equal(geometry.attributes.position.count, geometry.attributes.normal.count);
-  assert.ok(geometry.attributes.position.array.every(Number.isFinite));
-  assert.ok(geometry.attributes.normal.array.every(Number.isFinite));
-  triangles += (geometry.index?.count ?? geometry.attributes.position.count) / 3;
-  draws += 1;
+  const { position, normal, uv, color } = node.geometry.attributes;
+  for (const attribute of [normal, uv, color]) assert.equal(attribute.count, position.count, `${node.name} has an incomplete vertex stream.`);
+  for (const attribute of [position, normal, uv]) assert.ok(attribute.array.every(Number.isFinite), `${node.name} has an invalid vertex.`);
+  assert.ok(materials[node.material.name], `Unknown finish ${node.material.name}.`);
+  assert.ok(Object.values(TIERS).flat().includes(node.parent.name), `${node.name} belongs to no quality tier.`);
+  used.add(node.material.name);
+  // Bounds declared in the file drive culling. Wrong ones make whole finishes vanish at close range.
+  const drawn = new Box3().setFromBufferAttribute(position);
+  assert.ok(drawn.min.distanceTo(node.geometry.boundingBox.min) + drawn.max.distanceTo(node.geometry.boundingBox.max) < 0.001,
+    `${node.name} declares bounds that do not match its vertices.`);
 });
-assert.equal(triangles, manifest.triangles);
-assert.equal(draws, manifest.meshDraws);
-const dimensions = new Box3().setFromObject(scene, true).getSize(new Vector3());
-assert.ok(dimensions.distanceTo(new Vector3(...manifest.dimensions)) < 0.001);
+
+const tiers = {};
+for (const tier of Object.keys(TIERS)) {
+  let triangles = 0;
+  let draws = 0;
+  inTier(tier, ({ geometry }) => {
+    triangles += geometry.index.count / 3;
+    draws += 1;
+  });
+  tiers[tier] = { triangles, draws };
+  assert.ok(triangles <= LIMITS[tier] && draws <= LIMITS.draws, `${tier} exceeds its budget: ${triangles} triangles in ${draws} draws.`);
+}
+const dimensions = new Box3();
+inTier('high', (node) => dimensions.expandByObject(node, true));
+const size = dimensions.getSize(new Vector3());
+
+// The picker and colliders use the heights in buildings.ts, so they must follow the art to within a metre.
+for (const building of buildings) {
+  const [width, height, depth] = building.size;
+  const turned = Math.abs(Math.sin(building.facing)) > 0.5;
+  const [halfX, halfZ] = (turned ? [depth, width] : [width, depth]).map((length) => length / 2);
+  let top = 0;
+  inTier('high', (node) => {
+    // Masts, flues and aerials may rise higher, so only walls, glass and roofs count.
+    if (!/Limestone|Brick|Corten|glass|concrete|^Roof/i.test(node.material.name)) return;
+    const { position } = node.geometry.attributes;
+    for (let index = 0; index < position.count; index += 1) {
+      spot.fromBufferAttribute(position, index).applyMatrix4(node.matrixWorld);
+      if (Math.abs(spot.x - building.position[0]) < halfX && Math.abs(spot.z - building.position[2]) < halfZ) top = Math.max(top, spot.y);
+    }
+  });
+  assert.ok(Math.abs(top - height) < 1, `${building.title} is ${top.toFixed(2)} m tall but buildings.ts says ${height} m.`);
+}
 
 const anchors = [];
 function checkAnchor(name, expected) {
@@ -50,5 +93,37 @@ for (const building of buildings) {
   checkAnchor(`${building.title}_Door`, door);
   checkAnchor(`${building.title}_Sign`, [x, 3.39, z]);
 }
-assert.deepEqual(anchors, manifest.anchors);
-console.log(JSON.stringify({ bytes: bytes.length, triangles, draws, dimensions: dimensions.toArray(), anchors }, null, 2));
+
+// A player capsule must fit at the spawn, on every doorstep and all along each path.
+const REACH = 0.35;
+const stops = [[0, 4], ...buildings.flatMap((building) => {
+  const [x, , z] = doorstep(building);
+  return Array.from({ length: 40 }, (_, step) => [x * step / 39, z * step / 39]);
+})];
+for (const { name, position, half, yaw } of [...obstacles, ...lamps.map(([x, z]) => ({ name: 'lamp', position: [x, 0, z], half: [0.09, 1.7, 0.09], yaw: 0 }))]) {
+  for (const [x, z] of stops) {
+    const [dx, dz] = [x - position[0], z - position[2]];
+    const across = Math.abs(dx * Math.cos(yaw) - dz * Math.sin(yaw));
+    const along = Math.abs(dx * Math.sin(yaw) + dz * Math.cos(yaw));
+    assert.ok(across > half[0] + REACH || along > half[2] + REACH, `The ${name} at ${position} blocks ${x.toFixed(1)}, ${z.toFixed(1)}.`);
+  }
+}
+
+const maps = new Set([...used].flatMap((name) => ['map', 'normalMap', 'armMap', 'emissiveMap'].map((key) => materials[name][key])).filter(Boolean));
+const folder = new URL(manifest.texturesPath, root);
+const files = (await readdir(folder)).filter((name) => name.endsWith('.webp'));
+assert.deepEqual(files.sort(), [...maps].map((name) => `${name}.webp`).sort(), 'The texture folder must hold exactly the maps the campus uses.');
+const images = await Promise.all(files.map((name) => readFile(new URL(name, folder))));
+for (const [index, image] of images.entries()) assert.equal(image.toString('ascii', 8, 12), 'WEBP', `${files[index]} is not a WebP image.`);
+const textureBytes = images.reduce((total, { length }) => total + length, 0);
+assert.ok(bytes.length + textureBytes <= LIMITS.download, 'The campus exceeds its total download budget.');
+
+const measured = {
+  dimensions: size.toArray().map((value) => +value.toFixed(3)), anchors, bytes: bytes.length, tiers,
+  textures: files.length, textureBytes, downloadBytes: bytes.length + textureBytes, colliders: obstacles.length,
+};
+console.log(JSON.stringify(measured, null, 2));
+// `--print` shows the figures for a new export before they are copied into the manifest.
+if (!process.argv.includes('--print')) {
+  for (const [key, value] of Object.entries(measured)) assert.deepEqual(manifest[key], value, `Manifest ${key} is out of date.`);
+}

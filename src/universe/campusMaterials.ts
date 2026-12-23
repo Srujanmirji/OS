@@ -54,7 +54,7 @@ export function wetShader(shader: Shader) {
         // Shifting the taps per pixel turns the seven copies into one soft streak.
         float dither = cellHash(gl_FragCoord.xy) - .5;
         vec3 reflected = vec3(0.);
-        for (int i = -3; i <= 3; i++) reflected += texture2D(uMirror, mirrorUv + vec2(0., (float(i) + dither) * spread)).rgb;
+        for (int i = -3; i <= 3; i++) reflected += min(texture2D(uMirror, mirrorUv + vec2(0., (float(i) + dither) * spread)).rgb, 2.4);
         float upward = step(.5, normalize(cross(dFdx(vGround), dFdy(vGround))).y);
         outgoingLight += reflected / 7. * fresnel * mix(.17, 1., wet) * upward;
       }

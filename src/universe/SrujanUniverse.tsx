@@ -15,6 +15,12 @@ const UniverseCanvas = lazy(async () => {
   const [canvas] = await Promise.all([import('./UniverseCanvas'), fonts]);
   return canvas;
 });
+
+/** Fetches the plaza early. Any failure is reported when the plaza itself opens. */
+export function prepareUniverse(quality: Quality) {
+  import('./UniverseCanvas').then(({ preloadCampus }) => preloadCampus(quality === 'high')).catch(() => undefined);
+}
+
 const TAP_SLOP = 8;
 const movementKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight']);
 

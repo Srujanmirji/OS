@@ -24,7 +24,7 @@
     "Clear glass": {"tile": null, "color": "#1a2024", "roughness": 0.05, "metalness": 0, "opacity": 0.16, "fresnelOpacity": 0.75, "use": "Transparent pane in front of a room. Opacity rises to fresnelOpacity at grazing angles."},
     "Warm glass": {"tile": null, "color": "#0c0b0a", "roughness": 0.18, "metalness": 0, "emissiveMap": "rooms", "emissive": "#ffffff", "emissiveIntensity": 1.1, "use": "Flat lit pane that shows a room picture, for panes nobody can walk up to."},
     "Rooms": {"tile": null, "color": "#ffffff", "roughness": 1, "metalness": 0, "map": "rooms", "unlit": true, "intensity": 1.2, "use": "Interior boxes and blinds. Vertex colour sets each room's brightness."},
-    "Amber light": {"tile": null, "color": "#ffb060", "roughness": 0.5, "metalness": 0, "emissive": "#ffab5e", "emissiveIntensity": 7, "use": "Lamp lenses and light strips. Keep them small."},
+    "Amber light": {"tile": null, "color": "#ffb060", "roughness": 0.5, "metalness": 0, "emissive": "#ffab5e", "emissiveIntensity": 3.2, "use": "Lamp lenses and light strips. Keep them small."},
     "Light wash": {"tile": null, "color": "#ffffff", "roughness": 1, "metalness": 0, "map": "wash-d", "unlit": true, "additive": true, "intensity": 0.55, "use": "Additive lamplight decals on walls and ground."},
     "Foliage": {"tile": null, "color": "#f3f7cf", "roughness": 0.95, "metalness": 0, "alphaTest": 0.42, "doubleSided": true, "map": "foliage-d", "emissiveMap": "foliage-d", "emissive": "#b9c08a", "emissiveIntensity": 0.07, "use": "Trees, hedges, shrubs and grasses. Whole-number UV offsets hold the wind weight."},
     "Lawn": {"tile": 2.0, "color": "#c4e8ae", "roughness": 0.95, "metalness": 0, "ground": true, "map": "lawn-d", "use": "Mown turf."},

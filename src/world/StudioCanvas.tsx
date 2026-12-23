@@ -13,7 +13,7 @@ import type { Advance, Sequence } from '../interactions/sequence';
 import { canReachPC, cinematicDelta, timing } from '../interactions/sequence';
 import { routeLength, seatRoutes } from '../interactions/seat';
 import { boomLift, runningFov, stepBoom } from '../character/followCamera';
-import { damp, facingGoal, headingOf, stepFacing, stepSpring, turnThrottle } from '../character/locomotion';
+import { damp, facingGoal, headingOf, stepFacing, stepSpring, STROLL_SPEED, turnThrottle } from '../character/locomotion';
 import { createMotionState, movementInput, RUN_SPEED, stepCapsule, turnDirection, wantsRun, WALK_SPEED } from '../character/movement';
 import type { Input } from '../character/movement';
 import { anchors, blocks, MONITOR_SIZE, CAPSULE_CENTER, CAPSULE_HALF_SEGMENT, CAPSULE_RADIUS, colliders, STEP } from './room';
@@ -40,6 +40,12 @@ const windowCameraLimit = 2.15;
 const panelCameraLimit = -2.5;
 // Seconds allowed beyond the time the walk to the chair should take.
 const ALIGN_GRACE = 2;
+// A waypoint this close is rounded off rather than turned on.
+const CORNER = 0.2;
+// Seconds to stand still, both feet down, before sitting.
+const SETTLE = 0.5;
+/** The controller keeps the body this far off the floor. The drawn feet go back down to it. */
+const CONTROLLER_GAP = 0.018;
 
 export type Interaction = {
   read: () => Sequence;
@@ -142,6 +148,7 @@ function Avatar({ input, interaction, onArtFailure }: {
   const path = useRef<Point[]>([]);
   const alignAge = useRef(0);
   const alignLimit = useRef(0);
+  const settled = useRef(0);
   const parked = useRef<Point>([0, 0, 0]);
   const frameState = useRef({ phase: 'loading', time: 0 });
   const cameraStart = useMemo(() => new Vector3(), []);
@@ -178,7 +185,7 @@ function Avatar({ input, interaction, onArtFailure }: {
   }), [rapier]);
 
   useEffect(() => {
-    const next = world.createCharacterController(0.018);
+    const next = world.createCharacterController(CONTROLLER_GAP);
     next.enableSnapToGround(0.18);
     controller.current = next;
     return () => {
@@ -220,7 +227,8 @@ function Avatar({ input, interaction, onArtFailure }: {
       }
       path.current = route;
       alignAge.current = 0;
-      alignLimit.current = routeLength(start, route) / WALK_SPEED + ALIGN_GRACE;
+      settled.current = 0;
+      alignLimit.current = routeLength(start, route) / STROLL_SPEED + ALIGN_GRACE;
       interaction.advance({ type: 'start' });
     };
     return () => { interaction.request = null; };
@@ -273,8 +281,14 @@ function Avatar({ input, interaction, onArtFailure }: {
     }
 
     alignAge.current += STEP;
-    const waypoint = path.current[0];
+    const away = ([x, , z]: Point) => Math.hypot(x - pose.x, z - pose.z);
+    // Carry on to the next waypoint within the same step, or the stride would falter at every corner.
+    while (path.current[0] && away(path.current[0]) < (path.current.length > 1 ? CORNER : 0.012)) path.current.shift();
+    const [waypoint] = path.current;
     if (!waypoint) {
+      pace.current = 0;
+      settled.current += STEP;
+      if (settled.current < SETTLE && !interaction.reducedMotion()) return;
       parked.current = [pose.x, pose.y, pose.z];
       animation.current.left = pose.x < 0;
       interaction.advance({ type: 'complete', ...sequence });
@@ -288,18 +302,14 @@ function Avatar({ input, interaction, onArtFailure }: {
     const x = waypoint[0] - pose.x;
     const z = waypoint[2] - pose.z;
     const remaining = Math.hypot(x, z);
-    if (remaining < 0.026) {
-      path.current.shift();
-      return;
-    }
     if (interaction.reducedMotion()) {
       player.setNextKinematicTranslation({ x: waypoint[0], y: pose.y, z: waypoint[2] });
       path.current.shift();
       return;
     }
     // Ease off the mark, around the corner and into the last half step.
-    const arriving = path.current.length === 1 ? MathUtils.clamp(remaining / 0.4, 0.35, 1) : 1;
-    pace.current = damp(pace.current, WALK_SPEED * arriving * turnThrottle(facing.current.yaw, x, z, 0.45), 11, STEP);
+    const arriving = path.current.length === 1 ? MathUtils.clamp(remaining / 0.45, 0.12, 1) : 1;
+    pace.current = damp(pace.current, STROLL_SPEED * arriving * turnThrottle(facing.current.yaw, x, z, 0.45), 11, STEP);
     const scale = Math.min(1, STEP * pace.current / remaining);
     motor.computeColliderMovement(playerCollider, { x: x * scale, y: -0.008, z: z * scale });
     const moved = motor.computedMovement();
@@ -420,7 +430,7 @@ function Avatar({ input, interaction, onArtFailure }: {
     const seatHeight = avatarSeatOffset(seating, anchors.Seat_Root[1]);
     offset.set(
       seated ? MathUtils.lerp(parked.current[0], anchors.Seat_Root[0], seating) - p.x + reach * 0.12 : 0,
-      -CAPSULE_CENTER + seatHeight,
+      -CAPSULE_CENTER - CONTROLLER_GAP + seatHeight,
       seated ? MathUtils.lerp(parked.current[2], anchors.Seat_Root[2], seating) - p.z - reach * 0.13 : 0,
     );
     // Cancelling part-way leaves the chair over a few frames instead of in one.

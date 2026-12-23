@@ -31,7 +31,8 @@ export function canReachPC(wasEligible: boolean, distance: number, visible: bool
   return visible && distance <= (wasEligible ? 1.7 : 1.5);
 }
 
-export const timing = { sit: 0.9, boot: 0.75, handoff: 0.95, exitCamera: 0.7, stand: 0.75 } as const;
+// Seconds. The avatar's clips were captured at 1.7, 1.3, 1.53 and 1.5, so much shorter looks fast-forwarded.
+export const timing = { sit: 1.6, boot: 1.2, handoff: 1.5, exitCamera: 0.7, stand: 1.4 } as const;
 
 // Keep the monitor and pose clocks together on slow renderers. At 2 fps the
 // longest entry phase still finishes in four frames, before the 6 s watchdog.

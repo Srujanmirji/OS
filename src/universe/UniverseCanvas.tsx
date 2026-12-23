@@ -8,7 +8,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import campusUrl from '../../art/exports/universe/campus.glb?url';
 import { boomLift, ROOMY, runningFov, stepBoom, stepRecentre, swingAside } from '../character/followCamera';
 import {
-  damp, facingGoal, INDOOR_WEIGHT, mix, PLAZA_WEIGHT, runShare, stepFacing, stepSpring, stepStriding, turnThrottle, isNewCommand,
+  damp, facingGoal, INDOOR_WEIGHT, mix, PLAZA_SPEED, PLAZA_WEIGHT, runShare, STROLL_SPEED, stepFacing, stepSpring, stepStriding, turnThrottle, isNewCommand,
 } from '../character/locomotion';
 import { createMotionState, movementInput, stepCapsule } from '../character/movement';
 import type { Input } from '../character/movement';
@@ -30,10 +30,6 @@ import { arrivalPoint, interiors, Room, RoomFloor, spotAt } from './interiors';
 import { PlazaLife } from './PlazaLife';
 import { makeSign } from './sign';
 
-const PLAZA_SPEED = 3.2;
-const PLAZA_WALK = 1.7;
-// Rooms are a few strides across, so the avatar strolls in them.
-const ROOM_SPEED = 1.75;
 const WORLD_EDGE = 40;
 const CAMERA_DISTANCE = 4.9;
 const CAMERA_SHOULDER = 0.62;
@@ -46,6 +42,10 @@ const ROOM_AIM_DROP = 0.42;
 const AIM_DROP = 0.18;
 const FOV = 52;
 const UP = new Vector3(0, 1, 0);
+/** The controller keeps the body this far off its colliders. The drawn feet go back down to the ground. */
+const CONTROLLER_GAP = 0.02;
+/** The plaza's paving lies this far over its collider. */
+const PAVING = 0.01;
 // The drawn body never trails the physics by more than a step, which is well under this.
 const TELEPORT_GAP = 0.25;
 const CAMERA_RADIUS = 0.2;
@@ -387,7 +387,7 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
   }
 
   useEffect(() => {
-    const next = world.createCharacterController(0.02);
+    const next = world.createCharacterController(CONTROLLER_GAP);
     next.enableSnapToGround(0.3);
     controller.current = next;
     return () => {
@@ -407,7 +407,7 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
       const building = buildingById[id];
       link.destination = null;
       const [x, floor, z] = inside ? arrivalPoint(interiors[id]) : doorstep(building);
-      player.setNextKinematicTranslation({ x, y: floor + CAPSULE_CENTER + 0.02, z });
+      player.setNextKinematicTranslation({ x, y: floor + CAPSULE_CENTER + CONTROLLER_GAP, z });
       motion.current = createMotionState();
       striding.current = 0;
       input.yaw = inside ? 0 : building.facing;
@@ -429,7 +429,7 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
     command.current = asked;
     const way = movementInput(input);
     striding.current = stepStriding(striding.current, Math.hypot(way.x, way.z) > 0.05 && input.active, STEP);
-    const pace = room.current ? ROOM_SPEED : mix(PLAZA_WALK, PLAZA_SPEED, runShare(striding.current));
+    const pace = room.current ? STROLL_SPEED : mix(STROLL_SPEED, PLAZA_SPEED, runShare(striding.current));
     const throttle = input.active ? turnThrottle(facing.current.yaw, way.x, way.z, 0.4) : 1;
     stepCapsule(player, collider, motor, motion.current, input, pace * throttle, room.current ? INDOOR_WEIGHT : PLAZA_WEIGHT);
 
@@ -469,6 +469,7 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
     const way = input.active ? movementInput(input) : { x: 0, z: 0 };
     facing.current = stepFacing(facing.current, facingGoal(facing.current.yaw, vx, vz, way.x, way.z), speed, turnDelta);
     avatar.rotation.y = facing.current.yaw;
+    avatar.position.y = (room.current ? 0 : PAVING) - CAPSULE_CENTER - CONTROLLER_GAP;
 
     const [goalX, goalY, goalZ] = [p.x, p.y + 0.55, p.z];
     if (snapCamera.current || reduced) {
@@ -554,7 +555,7 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
   }, AVATAR_FRAME.body);
 
   return (
-    <RigidBody ref={body} type="kinematicPosition" colliders={false} position={[SPAWN[0], CAPSULE_CENTER + 0.02, SPAWN[2]]}>
+    <RigidBody ref={body} type="kinematicPosition" colliders={false} position={[SPAWN[0], CAPSULE_CENTER + CONTROLLER_GAP, SPAWN[2]]}>
       <CapsuleCollider ref={capsule} args={[CAPSULE_HALF_SEGMENT, CAPSULE_RADIUS]} />
       <group ref={visual} position={[0, -CAPSULE_CENTER, 0]}>
         {softShadow && <PlayerShadow />}

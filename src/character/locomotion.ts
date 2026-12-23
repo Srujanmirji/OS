@@ -4,20 +4,10 @@
 export type ClipMotion = {
   duration: number;
   metresPerCycle: number;
-  /** Set when the authored steps are shorter than `metresPerCycle` and the leg solver lengthens them. */
-  authoredMetres?: number;
   /** Turn clips only: how far the body turns while the clip plays once. */
   degreesPerCycle?: number;
 };
 export type MotionTable = Record<string, ClipMotion>;
-
-// The 2026 studio clips are all 1.07 s long and take short steps. These are the
-// cadences they should be seen at. An avatar-motion.json beside the GLB replaces them.
-export const FALLBACK_MOTION: MotionTable = {
-  Idle: { duration: 4.2, metresPerCycle: 0 },
-  Walk: { duration: 0.85, metresPerCycle: 1.45, authoredMetres: 1.25 },
-  Run: { duration: 0.62, metresPerCycle: 1.98, authoredMetres: 1.52 },
-};
 
 const TAU = Math.PI * 2;
 export const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
@@ -55,6 +45,13 @@ export function stepVelocity(
   if (limit < 1) { dx *= limit; dz *= limit; }
   return [vx + dx, vz + dz];
 }
+
+/** Top speeds in m/s. Each sits near the pace its clip was captured at, or the legs scurry or float. */
+export const WALK_SPEED = 1.7;
+export const RUN_SPEED = 3.1;
+/** Walking to the chair, across the plaza and around the rooms. */
+export const STROLL_SPEED = 1.5;
+export const PLAZA_SPEED = 3.2;
 
 const WALK_FIRST = 0.9;
 const RUN_BY = 1.9;
@@ -128,11 +125,11 @@ export function gaitWeights(forward: number, right: number, motions: MotionTable
 }
 
 /** Metres per cycle of the blended steps. Standing weight shortens them because those feet stay put. */
-export function blendedStride(weights: GaitWeights, motions: MotionTable, authored = false) {
+export function blendedStride(weights: GaitWeights, motions: MotionTable) {
   let stride = 0;
   for (const [name, weight] of Object.entries(weights)) {
     const motion = motions[name];
-    if (motion) stride += weight * (authored ? motion.authoredMetres ?? motion.metresPerCycle : motion.metresPerCycle);
+    if (motion) stride += weight * motion.metresPerCycle;
   }
   return stride;
 }

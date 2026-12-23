@@ -67,7 +67,7 @@ export function AnimatedAvatar({ pose }: { pose: AvatarSample }) {
 
   // Bind and release together, including Strict Mode's setup replay.
   useLayoutEffect(() => {
-    const next = createAnimator(avatar, animations, motions, false);
+    const next = createAnimator(avatar, animations, motions);
     animator.current = next;
     return () => {
       animator.current = null;

@@ -24,7 +24,7 @@ export const wetStone = {
 
 type Shader = WebGLProgramParametersWithUniforms;
 
-function wetShader(shader: Shader) {
+export function wetShader(shader: Shader) {
   shader.uniforms.uMirror = wetStone.map;
   shader.uniforms.uMirrorMatrix = wetStone.matrix;
   shader.uniforms.uMirrored = wetStone.mirrored;

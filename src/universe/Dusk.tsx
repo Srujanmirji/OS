@@ -82,14 +82,6 @@ function Lamps({ lit }: { lit: boolean }) {
   useEffect(() => () => glow.dispose(), [glow]);
   return lamps.map(([x, z]) => (
     <group key={`${x},${z}`} position={[x, 0, z]}>
-      <mesh position={[0, 1.7, 0]} castShadow>
-        <cylinderGeometry args={[0.045, 0.07, 3.4, 10]} />
-        <meshStandardMaterial color="#1b1c22" metalness={0.6} roughness={0.4} />
-      </mesh>
-      <mesh position={[0, 3.5, 0]}>
-        <sphereGeometry args={[0.17, 20, 14]} />
-        <meshBasicMaterial color={[4, 2.3, 1.1]} />
-      </mesh>
       <sprite position={[0, 3.5, 0]} scale={2.1}>
         <spriteMaterial map={glow} blending={AdditiveBlending} depthWrite={false} opacity={0.65} />
       </sprite>

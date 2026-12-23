@@ -26,6 +26,8 @@
     "Rooms": {"tile": null, "color": "#ffffff", "roughness": 1, "metalness": 0, "map": "rooms", "unlit": true, "intensity": 1.2, "use": "Interior boxes and blinds. Vertex colour sets each room's brightness."},
     "Amber light": {"tile": null, "color": "#ffb060", "roughness": 0.5, "metalness": 0, "emissive": "#ffab5e", "emissiveIntensity": 7, "use": "Lamp lenses and light strips. Keep them small."},
     "Light wash": {"tile": null, "color": "#ffffff", "roughness": 1, "metalness": 0, "map": "wash-d", "unlit": true, "additive": true, "intensity": 0.55, "use": "Additive lamplight decals on walls and ground."},
-    "Distant facade": {"tile": 38.4, "color": "#ffffff", "roughness": 0.7, "metalness": 0, "map": "facade-d", "emissiveMap": "facade-e", "emissive": "#ffffff", "emissiveIntensity": 1.3, "use": "Skyline towers: 12 floors and 12 bays per tile."}
+    "Foliage": {"tile": null, "color": "#f3f7cf", "roughness": 0.95, "metalness": 0, "alphaTest": 0.42, "doubleSided": true, "map": "foliage-d", "emissiveMap": "foliage-d", "emissive": "#b9c08a", "emissiveIntensity": 0.07, "use": "Trees, hedges, shrubs and grasses. Whole-number UV offsets hold the wind weight."},
+    "Lawn": {"tile": 2.0, "color": "#c4e8ae", "roughness": 0.95, "metalness": 0, "ground": true, "map": "lawn-d", "use": "Mown turf."},
+    "Distant city": {"tile": null, "color": "#8d919b", "roughness": 0.5, "metalness": 0, "map": "city-d", "emissiveMap": "city-e", "emissive": "#ffffff", "emissiveIntensity": 1.9, "use": "Skyline atlas: four facades, shopfronts, swatches."}
   }
 }

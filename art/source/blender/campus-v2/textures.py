@@ -336,32 +336,7 @@ def leaves():
     save("leaves-d", atlas, quality=78)
 
 
-# ---- skyline ---------------------------------------------------------------
-
-def facade():
-    """Distant office elevation: 12 bays by 12 floors, tile 38.4 m. Lit panes go in the emissive map."""
-    size, count = 1024, 12
-    rng = np.random.default_rng(15)
-    axis = (np.arange(size) + 0.5) / size * count
-    u, v = np.meshgrid(axis, axis)
-    column, row = np.floor(u).astype(int), np.floor(v).astype(int)
-    fu, fv = u - column, v - row
-    pane = (smooth(0.05, 0.09, fu) * smooth(0.95, 0.91, fu)) * (smooth(0.20, 0.23, fv) * smooth(0.90, 0.87, fv))
-    pane = pane * (1 - smooth(0.022, 0.012, np.abs(fu - 0.5)))
-    wall = rgb("47444a") * (0.85 + noise(size, 2.2, 1, 80, 16) * 0.3)[..., None]
-    sky = mix(rgb("171b24"), rgb("2d3444"), rng.uniform(0, 1, (count, count))[row, column])
-    save("facade-d", mix(wall, sky, pane), 512, 74)
-    lit = rng.random((count, count)) < 0.36
-    lit[rng.integers(0, count, 2)] = True
-    lamps = np.array([rgb(c) for c in ("ffb469", "ffd19a", "ff9d50", "d7e2ff")])
-    color = lamps[rng.choice(4, (count, count), p=(.42, .3, .2, .08))] * rng.uniform(0.35, 1, (count, count))[..., None]
-    # Ceilings are brighter than desks, and blinds cut off part of some panes.
-    fall = 1.0 - 0.55 * smooth(0.23, 0.9, fv)
-    blind = rng.uniform(0, 0.75, (count, count)) * (rng.random((count, count)) < 0.4)
-    veil = 1 - 0.45 * (fv < (0.22 + 0.68 * blind[row, column]))
-    clutter = 0.72 + 0.4 * noise(size, 0.9, 10, 200, 17)
-    save("facade-e", color[row, column] * (lit[row, column] * pane * fall * veil * clutter)[..., None], quality=72)
-
+# ---- light ------------------------------------------------------------------
 
 def wash():
     """Baked lamplight for additive decals: a wall scallop on the left, a ground pool on the right."""
@@ -377,7 +352,7 @@ def wash():
     save("wash-d", (warm * np.array([1.0, 0.58, 0.27])) ** (1 / 2.2), quality=88)
 
 
-GENERATORS = (limestone, ashlar, granite, concrete, paving, asphalt, brick, corten, metal, walnut, bark, leaves, facade, wash)
+GENERATORS = (limestone, ashlar, granite, concrete, paving, asphalt, brick, corten, metal, walnut, bark, leaves, wash)
 
 if __name__ == "__main__":
     if POLY is None or not POLY.is_dir():

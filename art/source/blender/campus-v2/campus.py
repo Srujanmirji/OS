@@ -26,10 +26,10 @@ from kit import ROOT, Kit  # noqa: E402
 
 # Module file -> building id. Landscape modules are built in campus coordinates.
 BUILDINGS = {"institute": "institute", "company": "company", "workshop": "workshop", "contact": "contact"}
-LANDSCAPE = ("plaza", "skyline")
+LANDSCAPE = ("grounds",)
 TIERS = ("Core", "HighOnly", "LowOnly")
 RAW = ROOT / "art/exports/universe/campus-raw.glb"
-BUDGET = {"institute": 25000, "company": 25000, "workshop": 25000, "contact": 25000, "plaza": 50000, "skyline": 25000}
+BUDGET = {"institute": 25000, "company": 25000, "workshop": 25000, "contact": 25000, "grounds": 76000}
 
 
 def build(kit, name):
@@ -60,7 +60,7 @@ def preview(options):
         raise SystemExit("Keep previews at 1280 px or less; other jobs share this machine.")
     views = [getattr(module, "VIEWS", {}).get(name, name) for name in options.views.split(",")]
     kit.preview(built, options.out, bounds, views, "Low" if options.low else "High", facing, size,
-                ground=options.module != "plaza", label=label)
+                ground=options.module not in LANDSCAPE, label=label)
 
 
 def place(module, item):
@@ -143,8 +143,9 @@ def write_glb(path, merged, anchors, lights):
         pad = lambda values, kind: np.pad(values, ((0, 0), (0, 1))).astype(kind)
         spot = unique[:, :3]
         attributes = {
+            # glTF stores these bounds raw even for normalised data; loaders scale them.
             "POSITION": accessor(pad(spot, np.int16), 5122, "VEC3", count, stride=8, normalized=True,
-                                 min=(spot.min(0) / 32767).tolist(), max=(spot.max(0) / 32767).tolist()),
+                                 min=spot.min(0).tolist(), max=spot.max(0).tolist()),
             "NORMAL": accessor(pad(unique[:, 3:6], np.int8), 5120, "VEC3", count, stride=4, normalized=True),
             "TEXCOORD_0": accessor((unique[:, 6:8] / 2048).astype(np.float32), 5126, "VEC2", count),
             "COLOR_0": accessor(np.concatenate((unique[:, 8:11], np.full((count, 1), 255)), 1).astype(np.uint8), 5121, "VEC4", count, normalized=True),

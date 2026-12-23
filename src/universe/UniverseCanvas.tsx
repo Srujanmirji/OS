@@ -1,11 +1,13 @@
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
 import { CapsuleCollider, CuboidCollider, Physics, RigidBody, useBeforePhysicsStep, useRapier } from '@react-three/rapier';
 import type { RapierCollider, RapierRigidBody } from '@react-three/rapier';
-import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { Box3, CanvasTexture, MathUtils, Raycaster, Vector2, Vector3 } from 'three';
+import { Suspense, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { Box3, CanvasTexture, MathUtils, Raycaster, TextureLoader, Vector2, Vector3 } from 'three';
 import type { Group, PerspectiveCamera } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import campusUrl from '../../art/exports/universe/campus.glb?url';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import campusUrl from '../../art/exports/universe/campus-v2.glb?url';
+import colliderBoxes from '../../art/exports/universe/campus-colliders.json';
 import { createMotionState, stepCapsule } from '../character/movement';
 import type { Input } from '../character/movement';
 import { AnimatedAvatar } from '../world/AnimatedAvatar';
@@ -18,7 +20,7 @@ import { CAPSULE_CENTER, CAPSULE_HALF_SEGMENT, CAPSULE_RADIUS, STEP } from '../w
 import type { Point } from '../world/room';
 import { buildingById, buildings, doorstep, lamps, nearestDoor, planting } from './buildings';
 import type { Building, BuildingId, UniverseLink } from './buildings';
-import { dressCampus } from './campusMaterials';
+import { breeze, campusMapUrls, applyFinishes } from './campusTextures';
 import { Dusk, WetStoneMirror } from './Dusk';
 import { arrivalPoint, interiors, Room, RoomFloor, spotAt } from './interiors';
 import { PlazaLife } from './PlazaLife';
@@ -38,6 +40,10 @@ const FOV = 52;
 const PORTRAIT_ROOM_FOV = 70;
 const SPAWN: Point = [0, 0, 4];
 const SIGNPOST: Point = [-2.6, 0, 0];
+/** Planters, benches, bollards, bins, trees and the bike rack, written by the campus build. */
+const obstacles = colliderBoxes as unknown as { position: Point; half: Point; yaw: number }[];
+// Finger plates on the post, in the order of the buildings.
+const BOARD_HEIGHTS = [3.32, 2.91, 2.5, 2.09];
 const palette = { ground: '#323f35', plaza: '#4a4740', path: '#3f3c38', door: '#ff6a00', glass: '#ffd29a' };
 
 function Roof({ building }: { building: Building }) {
@@ -148,9 +154,18 @@ function GreyboxBuilding({ building }: { building: Building }) {
   );
 }
 
-function CampusArt() {
-  const { scene } = useLoader(GLTFLoader, campusUrl);
-  useLayoutEffect(() => dressCampus(scene), [scene]);
+function CampusArt({ high, reducedMotion }: { high: boolean; reducedMotion: () => boolean }) {
+  // A new quality loads behind the current one, so the campus never drops back to its greybox.
+  const tier = useDeferredValue(high);
+  const urls = useMemo(() => campusMapUrls(tier), [tier]);
+  useLoader.preload(TextureLoader, urls);
+  const { scene } = useLoader(GLTFLoader, campusUrl, (loader) => loader.setMeshoptDecoder(MeshoptDecoder));
+  const maps = useLoader(TextureLoader, urls);
+  const anisotropy = useThree(({ gl }) => gl.capabilities.getMaxAnisotropy());
+  useLayoutEffect(() => applyFinishes(scene, maps, tier, anisotropy), [scene, maps, tier, anisotropy]);
+  useFrame((_, delta) => {
+    if (!reducedMotion()) breeze.value += Math.min(delta, 0.05);
+  });
   return <primitive object={scene} />;
 }
 
@@ -165,6 +180,18 @@ function GreyboxCampus() {
           <meshStandardMaterial color={palette.path} />
         </mesh>
       ))}
+      {obstacles.map(({ position, half, yaw }) => (
+        <mesh key={position.join()} position={position} rotation={[0, yaw, 0]} scale={2}>
+          <boxGeometry args={half} />
+          <meshStandardMaterial color={palette.path} />
+        </mesh>
+      ))}
+      {[SIGNPOST, ...lamps.map(([x, z]): Point => [x, 0, z])].map(([x, y, z]) => (
+        <mesh key={`${x},${z}`} position={[x, y + 1.75, z]}>
+          <cylinderGeometry args={[0.06, 0.08, 3.5, 10]} />
+          <meshStandardMaterial color="#2b2b2f" />
+        </mesh>
+      ))}
     </>
   );
 }
@@ -177,21 +204,13 @@ function Signpost() {
       <RigidBody type="fixed" colliders={false}>
         <CuboidCollider args={[0.14, 1.6, 0.14]} position={[0, 1.6, 0]} />
       </RigidBody>
-      <mesh position={[0, 1.6, 0]}>
-        <cylinderGeometry args={[0.07, 0.09, 3.2, 10]} />
-        <meshStandardMaterial color="#6b6158" />
-      </mesh>
       {boards.map(({ building, texture }, index) => {
         const [x, , z] = building.position;
         return (
-          <group key={building.id} position={[0, 2.8 - index * 0.34, 0]} rotation={[0, Math.atan2(x, z) - Math.PI / 2, 0]}>
-            <mesh position={[0.6, 0, 0]}>
-              <boxGeometry args={[1.3, 0.3, 0.04]} />
-              <meshStandardMaterial color="#2b2b2f" />
-            </mesh>
+          <group key={building.id} position={[0, BOARD_HEIGHTS[index] ?? 0, 0]} rotation={[0, Math.atan2(x, z) - Math.PI / 2, 0]}>
             {[0, Math.PI].map((turn) => (
-              <mesh key={turn} position={[0.6, 0, turn ? -0.021 : 0.021]} rotation={[0, turn, 0]}>
-                <planeGeometry args={[1.26, 0.27]} />
+              <mesh key={turn} position={[0.72, 0, turn ? -0.028 : 0.028]} rotation={[0, turn, 0]}>
+                <planeGeometry args={[1.2, 0.375]} />
                 <meshBasicMaterial map={texture} toneMapped={false} />
               </mesh>
             ))}
@@ -214,6 +233,9 @@ function GroundColliders() {
       ))}
       {lamps.map(([x, z]) => (
         <CuboidCollider key={`lamp ${x},${z}`} args={[0.09, 1.7, 0.09]} position={[x, 1.7, z]} />
+      ))}
+      {obstacles.map(({ position, half, yaw }) => (
+        <CuboidCollider key={`obstacle ${position.join()}`} args={half} position={position} rotation={[0, yaw, 0]} />
       ))}
     </RigidBody>
   );
@@ -495,7 +517,7 @@ export default function UniverseCanvas({ input, link, inside, paused, quality, a
             {buildings.map((building) => <BuildingCollider key={building.id} building={building} />)}
             {buildings.map((building) => <BuildingSign key={building.id} building={building} />)}
             <StudioAsset fallback={<GreyboxCampus />} onFailure={onArtFailure}>
-              <CampusArt />
+              <CampusArt high={high} reducedMotion={reducedMotion} />
             </StudioAsset>
           </group>
           {!inside && <PlazaLife high={high} reducedMotion={reducedMotion} />}

@@ -18,7 +18,7 @@ const BIRDS = 9;
 // The patrol circles between a lamp and the north-east trees, so it never
 // passes over a path, a door, the signpost or the spawn point.
 const PATROL_CENTRE = [9.1, -9.1] as const;
-const PATROL_RADIUS = 4;
+const PATROL_RADIUS = 3.4;
 const PATROL_HEIGHT = 4;
 const PATROL_TURN = 0.12;
 const POOL_CLEARANCE = 0.08;

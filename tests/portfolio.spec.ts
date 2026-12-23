@@ -28,14 +28,14 @@ test('the project index and case studies are readable with WebGL disabled', asyn
   expect(glbs).toEqual([]);
 });
 
-test('the HTML resume omits unapproved entries and the contact page has the known profiles', async ({ page }) => {
+test('the HTML resume shows approved entries and the contact page has the known profiles', async ({ page }) => {
   await page.goto('/resume');
   const main = page.getByRole('main');
   await expect(main.getByRole('heading', { name: 'Technologies used' })).toBeVisible();
-  await expect(main.getByRole('heading', { name: 'Experience', exact: true })).toHaveCount(0);
+  await expect(main.getByRole('heading', { name: 'Experience', exact: true })).toBeVisible();
   await expect(main.getByRole('link', { name: 'Download resume PDF' })).toHaveCount(0);
   await page.goto('/contact');
   await expect(main.getByRole('link', { name: 'GitHub' })).toHaveAttribute('href', 'https://github.com/Srujanmirji');
   await expect(main.getByRole('link', { name: 'LinkedIn' })).toHaveAttribute('href', 'https://www.linkedin.com/in/srujanmirji');
-  await expect(main.locator('a[href^="mailto:"]')).toHaveCount(0);
+  await expect(main.locator('a[href^="mailto:"]')).toHaveAttribute('href', 'mailto:Srujanmirji10@gmail.com');
 });

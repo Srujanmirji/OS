@@ -179,12 +179,12 @@ test('the plaza supports walking, fast travel, four building panels, and Escape 
   await page.keyboard.press('e');
   const institute = studio.getByRole('region', { name: 'Institute', exact: true });
   await expect(institute).toBeFocused();
-  await expect(institute).toContainText('Education details are coming soon.');
+  await expect(institute).toContainText('Jain College of Engineering and Technology');
   await page.keyboard.press('Escape');
   await expect(movement).toBeFocused();
 
   for (const [title, content] of [
-    ['Company', 'Work experience details are coming soon.'],
+    ['Company', 'AXILEX Group of Companies'],
     ['Workshop', 'SRUJAN OS'],
     ['Contact', 'Open Resume'],
   ] as const) {

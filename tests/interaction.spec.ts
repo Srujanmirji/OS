@@ -166,15 +166,18 @@ test('far use gives guidance and E runs the animated loop after a safe approach'
 test('20 reduced-motion computer cycles preserve plaza and studio focus', async ({ page }) => {
   // The aggregate budget includes 20 plaza mounts on the software renderer.
   // Keep individual clicks and focus checks bounded so a stalled lap fails early.
-  test.setTimeout(process.env.CI && software ? 210_000 : 90_000);
+  // A software mount of the plaza with its ambient life can take over 10 seconds on the shared runner.
+  const slow = Boolean(process.env.CI) && software;
+  const step = slow ? 30_000 : 15_000;
+  test.setTimeout(slow ? 420_000 : 90_000);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const { studio, viewport } = await approachComputer(page);
   const useComputer = studio.getByRole('button', { name: 'Use computer' });
   const exit = studio.getByRole('button', { name: 'Leave' });
   for (let cycle = 0; cycle < 20; cycle += 1) {
-    await useComputer.click({ timeout: 15_000 });
+    await useComputer.click({ timeout: step });
     await expect(studio.getByRole('group', { name: 'Plaza movement area' }), `entry ${cycle + 1}`).toBeFocused();
-    await exit.click({ timeout: 15_000 });
+    await exit.click({ timeout: step });
     await expect(viewport, `return ${cycle + 1}`).toBeFocused();
     await expect(useComputer).toHaveAttribute('data-available', 'true');
   }

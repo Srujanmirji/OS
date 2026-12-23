@@ -374,3 +374,12 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - RESOLVED — Code review found that losing the 3D view inside a room left phones without the map, and two smaller key-hint and focus faults. All three are fixed; three new tests cover the map, focus after the loss, and the key hint.
 - PASS — Four rounds through all four rooms left texture, buffer, framebuffer and program counts unchanged. Rooms measured 29 to 57 draws and 66k to 133k triangles, shadows and avatar included.
 - OPEN — Owner review of the rooms, software-rendering run, physical phone, Safari and Firefox. The four room files are 507 to 643 lines, over the 400-line target.
+
+### Srujan Universe U7 plaza signage interface
+
+- [x] Restyle the interface as the plaza's signage: Archivo type, night plates, cream reading boards. See [ADR 0013](docs/decisions/0013-plaza-signage-interface.md).
+- [x] Put a still of the real plaza behind the name on the first screen, and replace the round map with a street sign.
+- [x] Restyle About, Projects, Resume, Contact and the directory to match.
+- PASS — All 45 Playwright tests passed in hardware Chrome. TypeScript, lint and build passed. [Captures and measurements](docs/reviews/srujan-universe/u7/README.md).
+- RESOLVED — GitHub's check on the rooms failed once on a 15-second click limit and was cancelled once at its 15-minute cap. On the software renderer the 20-cycle plaza test took 59 s before the rooms and 71 s after. The job limit is now 30 minutes and that test allows 30 seconds a step on the runner. The new limits are untested on GitHub.
+- OPEN — Owner review, GitHub's software-rendering run, physical phone, Safari and Firefox. The owner's photo is still missing; the avatar stands in on the first screen.

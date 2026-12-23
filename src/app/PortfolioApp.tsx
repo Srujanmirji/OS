@@ -85,7 +85,7 @@ export function PortfolioApp({ route = resolveRoute(window.location.pathname) }:
       <div className={landing ? 'site-frame landing-frame' : 'site-frame'}>
         {landing && (
           <picture className="landing-scene">
-            <source media="(min-width: 48rem)" srcSet={plazaWide} />
+            <source media="(min-width: 64rem)" srcSet={plazaWide} />
             <img src={plazaTall} alt="" fetchPriority="high" />
           </picture>
         )}

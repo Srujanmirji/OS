@@ -199,7 +199,19 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(to top, var(--night) 38%, rgb(20 21 28 / 0.7) 46%, transparent 62%);
+  background:
+    linear-gradient(var(--shade) 2.5rem, transparent 8rem),
+    linear-gradient(to top, var(--night) 38%, transparent 56%);
+}
+
+/* The text always stands on solid night, however short the screen is. */
+.landing-description { position: relative; }
+.landing-description::before {
+  content: "";
+  position: absolute;
+  inset: -7rem calc(-1 * var(--edge)) calc(-1 * var(--space-md));
+  z-index: -1;
+  background: linear-gradient(to top, var(--night) calc(100% - 7rem), transparent);
 }
 
 [data-page="landing"] {
@@ -247,11 +259,19 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
 .landing-scroll { inline-size: 100%; margin-block-start: var(--space-md); }
 
 @media (min-width: 48rem) {
+  .landing-scroll { inline-size: auto; }
+}
+
+@media (min-width: 64rem) {
   .landing-scene { inset: 0; block-size: auto; }
   .landing-scene img { object-position: 50% 88%; }
-  .landing-frame::before { background: linear-gradient(to right, var(--shade), rgb(16 20 42 / 0.62) 36%, transparent 60%); }
+  .landing-frame::before {
+    background:
+      linear-gradient(var(--shade) 2.5rem, transparent 8rem),
+      linear-gradient(to right, var(--shade) 26rem, rgb(16 20 42 / 0.8) 31rem, transparent calc(31rem + 24vw));
+  }
+  .landing-description::before { content: none; }
   [data-page="landing"] { align-content: center; padding-block: var(--space-lg) clamp(3rem, 12svh, 7rem); }
-  .landing-scroll { inline-size: auto; }
 }
 
 .studio {

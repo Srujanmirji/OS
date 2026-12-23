@@ -31,6 +31,7 @@ POSES = {
                   upperarm_l=(.17, .05, -1), lowerarm_l=(.03, -.22, -1), hand_l=(.0, -.20, -1),
                   upperarm_r=(-.22, -1, .05), lowerarm_r=(.05, -1, .22), hand_r=(.08, -1, .15), curl=.8),
 }
+POSES['turn'] = {**POSES['stand'], 'look': 35, 'head': 12}  # head over the shoulder and down, to test collar and nape
 ORDER = ['thigh', 'calf', 'foot', 'clavicle', 'upperarm', 'lowerarm', 'hand']
 
 

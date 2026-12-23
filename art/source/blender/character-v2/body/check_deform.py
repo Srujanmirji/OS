@@ -43,7 +43,7 @@ def waist_gap(graph):
 
 def main():
     rig, worst = bpy.data.objects['Rig'], 0
-    for name in ('stride', 'sit', 'reach'):
+    for name in ('stride', 'sit', 'reach', 'turn'):
         render.pose(rig, name)
         graph = bpy.context.evaluated_depsgraph_get()
         for role in ('Trousers', 'Shirt'):

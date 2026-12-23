@@ -166,7 +166,7 @@ def material(name, folder, base, normal, orm, cutout=False):
         clip.inputs[1].default_value = .45
         tree.links.new(colour.outputs['Alpha'], clip.inputs[0])
         tree.links.new(clip.outputs[0], shader.inputs['Alpha'])
-    mat.use_backface_culling = not cutout and name != 'Shirt'  # the open neck shows the inside of the shirt
+    mat.use_backface_culling = not cutout and name not in ('Shirt', 'Gear')  # the open neck and the lenses are seen from both sides
     return mat
 
 

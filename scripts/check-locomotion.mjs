@@ -19,6 +19,8 @@ const DT = 1 / 60;
 const root = new URL('../', import.meta.url);
 const bytes = await readFile(process.argv[2] ?? new URL('art/exports/studio/avatar-production.glb', root));
 const motions = process.argv[3] ? JSON.parse(await readFile(process.argv[3], 'utf8')) : FALLBACK_MOTION;
+// GLTFLoader looks for a browser global as soon as a GLB carries textures. They still fail to load, harmlessly.
+globalThis.self ??= globalThis;
 const load = () => new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '');
 
 // Seconds, input x, input z, top speed.
@@ -72,6 +74,7 @@ async function measure({ weight, floor, legs }, former, dt) {
   const bones = findBones(scene);
   const body = { vx: 0, vz: 0, facing: { yaw: 0, rate: 0 }, moved: 0, top: 0 };
   scene.updateWorldMatrix(true, true);
+  assert.ok(bones.thighL.getWorldPosition(new Vector3()).x < bones.thighR.getWorldPosition(new Vector3()).x, 'The avatar must face -Z, like the studio one.');
   const soles = ['L', 'R'].flatMap((side) => [0.13, -0.05].map((ahead) => {
     const bone = bones[`foot${side}`];
     assert.ok(bone, `Missing foot ${side}`);

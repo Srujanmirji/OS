@@ -31,8 +31,8 @@ export function stepBoom(length: number, clear: number, beside: number, dt: numb
 /** Shortest boom that still frames the player, and how the view searches for one. */
 const ROOMY = 2.1;
 const SWING_STEP = 0.2;
-const SWING_STEPS = 8;
-const PAST_TRIM = 1.25;
+const SWING_STEPS = 14;
+const PAST_TRIM = 0.33;
 
 /**
  * How far round to stand when a wall is close behind, so the player never drops out of view.
@@ -55,8 +55,9 @@ export function swingAside(clearance: (turn: number) => number, current: number)
         if (clearance(side * middle * SWING_STEP) >= ROOMY) open = middle; else blocked = middle;
       }
       // A little further, past door frames and trim that have no collider.
-      const beyond = side * open * SWING_STEP * PAST_TRIM;
-      return clearance(beyond) >= ROOMY ? beyond : side * open * SWING_STEP;
+      const turn = open * SWING_STEP;
+      const beyond = side * (turn + PAST_TRIM * Math.min(1, turn));
+      return clearance(beyond) >= ROOMY ? beyond : side * turn;
     }
   }
   return best.turn;

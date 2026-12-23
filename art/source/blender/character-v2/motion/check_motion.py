@@ -154,6 +154,7 @@ def main():
         low = ((lowest + shift[::SUBSTEPS, 2]).min() - rig.floor) * 1000 if len(lowest) else sole
         need(slide < LIMITS["slide_mm"], f"{name}: planted foot slides {slide:.1f} mm ({where})")
         need(sole > LIMITS["floor_mm"], f"{name}: sole goes {-sole:.1f} mm under the floor")
+        need(low > LIMITS["floor_mm"], f"{name}: mesh goes {-low:.1f} mm under the floor (if the sole does not, check the shoe's skin weights)")
         def span(key):
             return f"{np.min(angles[key]):.0f}-{np.max(angles[key]):.0f}"
         dash = "-"

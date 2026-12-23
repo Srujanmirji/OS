@@ -48,7 +48,7 @@ function washWalls(shader: WebGLProgramParametersWithUniforms) {
       // Light returned by the floor and ceiling. The desk and window walls face away from the lamps, so they lean on it.
       vec3 bounce = vec3(1., .62, .36) * .05;
       if (face.z > .7) bounce = vec3(1., .66, .42) * .16;
-      if (face.x < -.7) bounce = mix(vec3(.62, .70, 1.), vec3(1., .68, .44), smoothstep(1., 3.4, vWorld.z)) * .30;
+      if (face.x < -.7) bounce = mix(vec3(.62, .70, 1.), vec3(1., .68, .44), smoothstep(1., 3.4, vWorld.z)) * .40;
       totalEmissiveRadiance += diffuseColor.rgb * (vec3(1., .56, .27) * 2.6 * pool + bounce);
       // Corners gather shade where two surfaces meet.
       vec3 inset = vec3(3. - abs(vWorld.x), min(vWorld.y, 3. - vWorld.y), min(vWorld.z + 2.5, 4.7 - vWorld.z)) + abs(face) * 9.;

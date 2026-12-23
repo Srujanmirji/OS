@@ -135,10 +135,10 @@ function plantOut() {
   // Past the walkable square, a hedge rooted below the paving hides where the towers meet the
   // ground, and trees behind it break up its top.
   const around = (i: number, count: number, out: number) => {
-    const angle = (i + next() * 0.7) / count * Math.PI * 2;
-    const x = Math.cos(angle), z = Math.sin(angle);
-    const reach = out / (x ** 8 + z ** 8) ** 0.125;
-    return [x * reach, z * reach] as const;
+    const lap = (i + next() * 0.7) / count * 4;
+    const side = Math.floor(lap), along = ((lap - side) * 2 - 1) * out;
+    const across = side < 2 ? out : -out;
+    return side % 2 ? [across, along] as const : [along, across] as const;
   };
   const hedge = Array.from({ length: HEDGE }, (_, i) => {
     const [x, z] = around(i, HEDGE, 43.4 + next() * 1.6);

@@ -60,8 +60,8 @@ function projectImage(value: unknown) {
   if (value == null) return null;
   const image = record(value, 'Project image');
   const src = requiredText(image.src, 'Project image path');
-  if (!/^\/projects\/[a-z0-9][a-z0-9-]*\.png$/.test(src)) {
-    throw new Error('Project images must be local PNG files under /projects/.');
+  if (!/^\/projects\/[a-z0-9][a-z0-9-]*\.(png|webp)$/.test(src)) {
+    throw new Error('Project images must be local PNG or WebP files under /projects/.');
   }
   function dimension(n: unknown) {
     if (typeof n !== 'number' || !Number.isInteger(n) || n < 1 || n > 4000) {
@@ -69,7 +69,13 @@ function projectImage(value: unknown) {
     }
     return n;
   }
-  return { src, alt: requiredText(image.alt, 'Project image description'), width: dimension(image.width), height: dimension(image.height) };
+  return {
+    src,
+    alt: requiredText(image.alt, 'Project image description'),
+    caption: optionalText(image.caption, 'Project image caption'),
+    width: dimension(image.width),
+    height: dimension(image.height),
+  };
 }
 
 export function parsePortfolio(value: unknown) {
@@ -112,7 +118,9 @@ export function parsePortfolio(value: unknown) {
           body: requiredText(section.body, 'Section body'),
         };
       }),
+      highlights: textList(project.highlights, 'Project highlights'),
       image: projectImage(project.image),
+      gallery: optionalList(project.gallery, 'Project gallery').flatMap((item) => projectImage(item) ?? []),
     };
   });
 
@@ -134,3 +142,8 @@ export function parsePortfolio(value: unknown) {
 
 export type Portfolio = ReturnType<typeof parsePortfolio>;
 export type PortfolioProject = Portfolio['projects'][number];
+export type ProjectImage = NonNullable<PortfolioProject['image']>;
+
+/** Landscape WebP screens ship a half-size copy for phones and small frames. */
+export const smallImage = ({ src, width, height }: ProjectImage) =>
+  src.endsWith('.webp') && width > height ? src.replace('.webp', '-sm.webp') : null;

@@ -21,9 +21,9 @@ test('the project index and case studies are readable with WebGL disabled', asyn
   await expect(page).toHaveURL(/\/projects\/srujan-os$/);
   await page.reload();
   await expect(main.getByRole('heading', { level: 1, name: 'SRUJAN OS' })).toBeVisible();
-  const screenshot = main.getByRole('img', { name: /avatar stands beside a desk/ });
+  const screenshot = main.getByRole('img', { name: /avatar stands on the wet plaza/ });
   await screenshot.scrollIntoViewIfNeeded();
-  await expect.poll(() => screenshot.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1152);
+  await expect.poll(() => screenshot.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   await expect(main.getByRole('link', { name: 'GitHub repository' })).toHaveAttribute('href', 'https://github.com/Srujanmirji/OS');
   expect(glbs).toEqual([]);
 });

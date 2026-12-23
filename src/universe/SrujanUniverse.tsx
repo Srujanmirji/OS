@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent } from 'react';
 import { PortfolioContent, ProfileEntries } from '../apps/PortfolioContent';
+import { WorkshopBoard } from '../apps/Projects';
 import type { Input } from '../character/movement';
 import { portfolio } from '../content/portfolio';
 import { StudioAsset } from '../world/StudioAsset';
@@ -18,7 +19,7 @@ const UniverseCanvas = lazy(async () => {
 const TAP_SLOP = 8;
 const movementKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight']);
 
-function BuildingContent({ id }: { id: BuildingId }) {
+function BuildingContent({ id, spot }: { id: BuildingId; spot: string | null }) {
   switch (id) {
     case 'institute':
       return portfolio.education.length
@@ -29,7 +30,7 @@ function BuildingContent({ id }: { id: BuildingId }) {
         ? <ProfileEntries title="Experience" entries={portfolio.experience} />
         : <p className="muted">Work experience details are coming soon.</p>;
     case 'workshop':
-      return <PortfolioContent app="projects" />;
+      return <WorkshopBoard near={spot} />;
     case 'contact':
       return (
         <>
@@ -292,7 +293,7 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
               <h4 id="plaza-building-title">{buildingById[open].title}</h4>
               <button type="button" className="text-action" onClick={closeBuilding}>Close building</button>
             </header>
-            <BuildingContent id={open} />
+            <BuildingContent id={open} spot={inside ? spot : null} />
           </section>
         )}
         <p id="plaza-controls" className="world-hint">

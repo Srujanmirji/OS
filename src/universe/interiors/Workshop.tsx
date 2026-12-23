@@ -1,14 +1,16 @@
-import { useFrame } from '@react-three/fiber';
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   AdditiveBlending, BoxGeometry, BufferGeometry, CanvasTexture, CapsuleGeometry, Color, CylinderGeometry, Euler, Float32BufferAttribute, IcosahedronGeometry,
-  LatheGeometry, MathUtils, Matrix4, Object3D, PlaneGeometry, Quaternion, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector2, Vector3,
+  LatheGeometry, MathUtils, Matrix4, Object3D, PlaneGeometry, Quaternion, SphereGeometry, SRGBColorSpace, TextureLoader, TorusGeometry, Vector2, Vector3,
 } from 'three';
 import type { ComponentType } from 'react';
-import type { InstancedMesh, Mesh } from 'three';
+import type { InstancedMesh, Mesh, Texture } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { portfolio } from '../../content/portfolio';
+import { smallImage } from '../../content/schema';
+import type { ProjectImage } from '../../content/schema';
 import type { Point } from '../../world/room';
 import { buildings, lamps, planting } from '../buildings';
 import type { Interior } from './types';
@@ -17,10 +19,10 @@ type Project = (typeof portfolio.projects)[number];
 type SceneProps = { high: boolean; reducedMotion: () => boolean };
 type Paint = (context: CanvasRenderingContext2D, width: number, height: number) => void;
 
-const [WIDTH, HEIGHT, DEPTH]: Point = [12, 4.6, 10];
+const [WIDTH, HEIGHT, DEPTH]: Point = [12, 5.6, 17];
 const { PI } = Math;
 const C = {
-  night: '#1c3a63', deep: '#142a49', blue: '#3d6ea3', amber: '#d9a066', glow: '#ffd79a', orange: '#ff6a00', ink: '#080808', board: '#121419', paper: '#f5f5f7',
+  night: '#1c3a63', deep: '#142a49', blue: '#3d6ea3', amber: '#d9a066', glow: '#ffd79a', orange: '#ff6a00', ink: '#080808', plate: '#14151c', bezel: '#0a0b0f', cream: '#f6e9d2', lamp: '#ffb35c', paper: '#f5f5f7',
   timber: '#6b4a36', oak: '#98724f', dark: '#3a2a20', steel: '#77808c', iron: '#2a2e36', stone: '#c79a8c', leaf: '#3f7a72', clay: '#c98d53',
 };
 const FLOORING = ['#54443b', '#4b3c35', '#5e4c41', '#504038'];
@@ -92,7 +94,7 @@ function useMotion(start: number, reducedMotion: () => boolean, pose: (time: num
   });
 }
 
-const SIGN = { height: 1.14, y: 2.78, margin: 48, leading: 1.18 };
+const SIGN = { margin: 40, leading: 1.18, pixels: 1536 };
 function wrap(c: CanvasRenderingContext2D, text: string, width: number) {
   return text.split(/\s+/).reduce<string[]>((lines, word) => {
     const joined = `${lines.at(-1)} ${word}`;
@@ -101,30 +103,65 @@ function wrap(c: CanvasRenderingContext2D, text: string, width: number) {
 }
 const paintSign = ({ title, summary, stack }: Project): Paint => (c, width, height) => {
   const room = width - SIGN.margin * 2;
-  const rows = [{ text: title, size: 104, weight: 700, color: C.paper }, { text: summary, size: 47, weight: 400, color: '#dcdce2' }, { text: stack.join('  ·  '), size: 42, weight: 600, color: C.amber }];
+  const rows = [
+    { text: title, size: 112, weight: 800, stretch: 'expanded', color: C.cream },
+    { text: summary, size: 50, weight: 500, stretch: 'normal', color: C.cream },
+    { text: stack.join('  ·  '), size: 44, weight: 600, stretch: 'normal', color: C.lamp },
+  ] as const;
   const layout = (scale: number) => rows.map((row) => {
     const size = row.size * scale;
+    c.fontStretch = row.stretch;
     const font = c.font = `${row.weight} ${size}px Archivo, system-ui, sans-serif`;
     const lines = wrap(c, row.text, room);
-    return { color: row.color, font, lines, step: size * SIGN.leading, tall: lines.length * size * SIGN.leading + 16 * scale, fits: lines.every((line) => c.measureText(line).width <= room) };
+    return { color: row.color, stretch: row.stretch, font, lines, step: size * SIGN.leading, tall: lines.length * size * SIGN.leading + 16 * scale, fits: lines.every((line) => c.measureText(line).width <= room) };
   });
   const tall = (placed: ReturnType<typeof layout>) => placed.reduce((sum, row) => sum + row.tall, 0);
   // Shrinks everything together until the copy fits both ways.
-  let scale = 1;
+  let scale = 1.9;
   let placed = layout(scale);
   while (scale > 0.2 && (tall(placed) > height - SIGN.margin * 1.4 || placed.some(({ fits }) => !fits))) placed = layout(scale -= 0.04);
-  fill(c, C.board, 0, 0, width, height);
+  fill(c, C.plate, 0, 0, width, height);
+  fill(c, C.orange, 0, height - 12, width, 12);
   c.textBaseline = 'top';
   placed.reduce((y, row) => {
+    c.fontStretch = row.stretch;
     c.font = row.font;
     c.fillStyle = row.color;
     row.lines.forEach((line, index) => c.fillText(line, SIGN.margin, y + index * row.step));
     return y + row.tall;
-  }, (height - tall(placed)) / 2);
+  }, (height - 12 - tall(placed)) / 2);
 };
-function Sign({ project, width }: { project: Project; width: number }) {
-  const map = usePainting(1024, Math.round((1024 * SIGN.height) / width), paintSign(project));
-  return <mesh position={[0, SIGN.y, 0.135]}><planeGeometry args={[width, SIGN.height]} /><meshBasicMaterial map={map} toneMapped={false} /></mesh>;
+function Sign({ project, at, width, height }: { project: Project; at: Point; width: number; height: number }) {
+  const map = usePainting(SIGN.pixels, Math.round((SIGN.pixels * height) / width), paintSign(project));
+  return <mesh position={at}><planeGeometry args={[width, height]} /><meshBasicMaterial map={map} toneMapped={false} /></mesh>;
+}
+
+/** One screenshot on the graphics card, only while its screen is mounted. Until it arrives, or if it never does, the dark glass under its named sign shows instead. */
+function useShot(src: string) {
+  const gl = useThree((state) => state.gl);
+  const [map, setMap] = useState<Texture | null>(null);
+  useEffect(() => {
+    let mounted = true;
+    let owned: Texture | undefined;
+    new TextureLoader().loadAsync(src).then(async (texture) => {
+      // Decoding first keeps the upload from stalling a frame.
+      await texture.image.decode();
+      if (!mounted) return;
+      owned = Object.assign(texture, { colorSpace: SRGBColorSpace, anisotropy: 8 });
+      gl.initTexture(owned);
+      setMap(owned);
+    }).catch((error: unknown) => console.warn(`The Workshop screen ${src} could not load.`, error));
+    return () => {
+      mounted = false;
+      owned?.dispose();
+    };
+  }, [src, gl]);
+  return map;
+}
+/** The picture itself, unlit and outside tone mapping so its colours match the real site. */
+function Shot({ src, at, width, height }: { src: string; at: Point; width: number; height: number }) {
+  const map = useShot(src);
+  return map && <mesh position={at}><planeGeometry args={[width, height]} /><meshBasicMaterial map={map} toneMapped={false} /></mesh>;
 }
 
 // ---- SRUJAN OS: the plaza outside, at 1:20 on a round table ----
@@ -372,21 +409,41 @@ function Tanvo({ reducedMotion }: SceneProps) {
 
 // ---- The room ----
 type Spot = { at: Point; turn: number };
-type Bay = Spot & { slug: string; sign: number; half: Point; out: number; stand: number; build: (k: Kit) => void; Live: ComponentType<SceneProps> };
-const BENCH = { half: [1.25, 0.5, 0.55] as Point, out: 0.55 };
-/** Bays stand against a wall: `at` is where the wall meets the bay and `turn` faces it into the room. */
+type Hung = { at: [x: number, y: number]; width: number };
+/** One project's place in the exhibition. `at` and `turn` set a frame whose +Z faces the visitor. */
+type Bay = Spot & { slug: string; sign: Hung & { height: number }; cover: Hung; phone: Hung; wash: number; stand: number };
+const FIN = { half: [2.15, 1.9, 0.09] as Point, lean: 0.87, aside: 3.8, sign: { at: [0, 3.17], width: 4.1, height: 0.86 }, cover: { at: [-0.5, 1.69], width: 3 }, phone: { at: [1.56, 1.69], width: 0.86 }, wash: 3.74, stand: 3.4 } satisfies Omit<Bay, 'slug' | 'at' | 'turn'> & { half: Point; lean: number; aside: number };
+/** Three panels lean towards the door on alternate sides, so the walk to the plaza table passes each in turn. */
 const PLANS: Bay[] = [
-  { slug: 'srujan-os', at: [0, 0, -DEPTH / 2], turn: 0, sign: 3.1, half: [1.4, 0.5, 1.4], out: TABLE.reach, stand: 4.35, build: plazaTable, Live: Plaza },
-  { slug: 'vision3d', at: [-4.15, 0, -DEPTH / 2], turn: 0, sign: 2.6, ...BENCH, stand: 2.5, build: visionBench, Live: Vision },
-  { slug: 'trust-analyzer', at: [4.15, 0, -DEPTH / 2], turn: 0, sign: 2.6, ...BENCH, stand: 2.5, build: trustBench, Live: Trust },
-  { slug: 'tanvo', at: [WIDTH / 2, 0, 0.4], turn: -PI / 2, sign: 2.5, ...BENCH, stand: 2.2, build: tanvoBench, Live: Tanvo },
+  ...['vision3d', 'trust-analyzer', 'tanvo'].map((slug, i): Bay => {
+    const side = i % 2 ? 1 : -1;
+    return { ...FIN, slug, at: [side * FIN.aside, 0, 1.5 - i * 2.6], turn: -side * FIN.lean };
+  }),
+  { slug: 'srujan-os', at: [0, 0, -DEPTH / 2], turn: 0, sign: { at: [3.95, 2.62], width: 2.8, height: 1.8 }, cover: { at: [0, 2.62], width: 4.3 }, phone: { at: [-2.95, 2.62], width: 1.15 }, wash: 4.2, stand: 4.35 },
 ];
 const BAYS = PLANS.flatMap((plan) => portfolio.projects.filter(({ slug }) => slug === plan.slug).slice(0, 1).map((project) => ({ ...plan, project })));
+const FINS = BAYS.filter(({ stand }) => stand === FIN.stand);
+/** The hanging place of each picture a project really has. */
+const hung = ({ project: { image, gallery }, cover, phone }: (typeof BAYS)[number]) => {
+  const isPhone = ({ width, height }: ProjectImage) => height > width;
+  const pairs: [ProjectImage | null | undefined, Hung | undefined][] = [[image, cover], [gallery.find(isPhone), phone]];
+  return pairs.flatMap(([item, place]) => (item && place ? [{ image: item, ...place, height: (place.width * item.height) / item.width }] : []));
+};
+const TABLE_SPOT: Spot = { at: [0, 0, -DEPTH / 2], turn: 0 };
+/** Working models on benches along the side walls, each beside its project's panel. */
+type Model = Spot & { slug: string; half: Point; out: number; build: (k: Kit) => void; Live: ComponentType<SceneProps> };
+const BENCH = { half: [1.25, 0.5, 0.55] as Point, out: 0.55 };
+const MODELS: Model[] = ([
+  { ...TABLE_SPOT, slug: 'srujan-os', half: [1.4, 0.5, 1.4], out: TABLE.reach, build: plazaTable, Live: Plaza },
+  { ...BENCH, slug: 'vision3d', at: [-WIDTH / 2, 0, 4.72], turn: PI / 2, build: visionBench, Live: Vision },
+  { ...BENCH, slug: 'trust-analyzer', at: [WIDTH / 2, 0, 1.9], turn: -PI / 2, build: trustBench, Live: Trust },
+  { ...BENCH, slug: 'tanvo', at: [-WIDTH / 2, 0, -0.75], turn: PI / 2, build: tanvoBench, Live: Tanvo },
+] satisfies Model[]).filter(({ slug }) => BAYS.some((bay) => bay.slug === slug));
 const DOORWAY: Spot = { at: [0, 0, DEPTH / 2], turn: PI };
-const TOOLS: Spot = { at: [-WIDTH / 2, 0, 0.4], turn: PI / 2 };
+const TOOLS: Spot = { at: [WIDTH / 2, 0, 5], turn: -PI / 2 };
 /** The room position `out` metres in front of a wall spot and `aside` along it. */
 const before = ({ at: [x, , z], turn }: Spot, out: number, y = 0, aside = 0): Point => [x + Math.sin(turn) * out + Math.cos(turn) * aside, y, z + Math.cos(turn) * out - Math.sin(turn) * aside];
-const LAMP_SPOTS: Spot[] = [DOORWAY, TOOLS, ...BAYS.flatMap((bay) => (bay.sign > 3 ? [-0.95, 0.95] : [0]).map((aside) => ({ at: before(bay, 0, 0, aside), turn: bay.turn })))];
+const LAMP_SPOTS: Spot[] = [DOORWAY, TOOLS, ...MODELS.filter(({ slug }) => slug !== 'srujan-os')];
 
 function bench(k: Kit) {
   k.box([2.5, 0.09, 1], [0, 0.88, 0.56], C.oak);
@@ -417,25 +474,25 @@ function buildRoom(k: Kit) {
     for (let i = 0; i < length / BOARD; i += 1) {
       const x = (i + 0.5) * BOARD - length / 2;
       const spans: [number, number][] = isFront ? boardSpans(Math.abs(x)) : [[0, HEIGHT]];
-      spans.forEach(([low, high]) => k.box([isFront ? BOARD : BOARD - 0.02, high - low, 0.06], [x, (low + high) / 2, -0.03 - (i % 3) * 0.008], pick(['#2b5080', '#264873', '#305788'], i * 5 + side)));
+      spans.forEach(([low, high]) => k.box([isFront ? BOARD : BOARD - 0.02, high - low, 0.06], [x, (low + high) / 2, -0.03 - (i % 3) * 0.008], pick(['#22344f', '#1e2e47', '#273a57'], i * 5 + side)));
       if (isFront && Math.abs(x) < DOOR.half) continue;
-      k.box([BOARD - 0.03, 0.85, 0.03], [x, 0.43, 0.012], pick(['#183253', C.deep], i + side));
+      k.box([BOARD - 0.03, 0.85, 0.03], [x, 0.43, 0.012], pick(['#141f31', '#111a2a'], i + side));
       k.box([BOARD, 0.09, 0.08], [x, 0.9, 0.03], C.timber);
     }
     if (!isFront) k.box([length, HEIGHT, 0.02], [0, HEIGHT / 2, -0.09], C.ink);
   });
   k.frame([0, 0, 0]);
-  for (let i = 0; i < WIDTH / BOARD; i += 1) for (let j = 0; j < 3; j += 1) k.box([BOARD - 0.015, 0.06, 3.32], [(i + 0.5) * BOARD - WIDTH / 2, -0.03, (j - 1) * 3.333], pick(FLOORING, i * 3 + j * 7));
+  for (let i = 0; i < WIDTH / BOARD; i += 1) for (let j = 0; j < 5; j += 1) k.box([BOARD - 0.015, 0.06, DEPTH / 5 - 0.013], [(i + 0.5) * BOARD - WIDTH / 2, -0.03, ((j - 2) * DEPTH) / 5], pick(FLOORING, i * 3 + j * 7));
   k.box([WIDTH, 0.04, DEPTH], [0, -0.09, 0], C.ink);
   k.box([WIDTH, 0.06, DEPTH], [0, HEIGHT + 0.03, 0], '#4a3427');
-  for (const z of [-3.35, -1.15, 1.95, 4.5]) {
-    k.block([WIDTH, 0.3, 0.24], [0, 4.2, z], C.timber);
+  for (const z of [-7.6, -4.6, -2.1, 0.55, 3.3, 7]) {
+    k.block([WIDTH, 0.3, 0.24], [0, HEIGHT - 0.4, z], C.timber);
     for (const side of [-1, 1]) {
       k.block([0.22, HEIGHT, 0.24], [side * (WIDTH / 2 - 0.1), HEIGHT / 2, z], C.timber);
-      k.block([0.14, 1.25, 0.16], [side * (WIDTH / 2 - 0.55), 3.68, z], C.oak, [0, 0, -side * PI / 4]);
+      k.block([0.14, 1.25, 0.16], [side * (WIDTH / 2 - 0.55), HEIGHT - 0.92, z], C.oak, [0, 0, -side * PI / 4]);
     }
   }
-  for (const x of [-4.2, -1.4, 1.4, 4.2]) k.block([0.16, 0.18, DEPTH], [x, 4.43, 0], C.oak);
+  for (const x of [-4.2, -1.4, 1.4, 4.2]) k.block([0.16, 0.18, DEPTH], [x, HEIGHT - 0.17, 0], C.oak);
 }
 
 function entrance(k: Kit) {
@@ -459,13 +516,31 @@ function wallLamp(k: Kit, { at, turn }: Spot) {
 }
 function bayFittings(k: Kit, bay: (typeof BAYS)[number]) {
   k.frame(bay.at, bay.turn);
-  bay.build(k);
-  k.box([bay.sign + 0.12, SIGN.height + 0.12, 0.08], [0, SIGN.y, 0.08], C.amber);
-  // Conduit from the ceiling tray down to a socket above the bench.
-  k.rod(0.025, HEIGHT - 1.3, [bay.sign / 2 + 0.16, HEIGHT / 2 + 0.65, 0.05], C.steel, undefined, 6);
-  k.block([0.16, 0.22, 0.1], [bay.sign / 2 + 0.16, 1.3, 0.07], C.iron);
-  // Marking tape on the floor around the bay.
-  const [half] = bay.half, near = bay.out + bay.half[2] + 0.3;
+  const { sign, cover, wash, stand } = bay;
+  k.box([sign.width + 0.08, sign.height + 0.08, 0.08], [sign.at[0], sign.at[1], 0.04], C.iron);
+  // A bar of light over the picture. Its bulb is drawn with the others.
+  k.box([cover.width + 0.6, 0.07, 0.12], [0, wash, 0.5], C.iron);
+  for (const side of [-1, 1]) k.box([0.04, 0.04, 0.5], [side * cover.width * 0.4, wash, 0.26], C.iron);
+  hung(bay).forEach(({ at: [x, y], width, height }) => {
+    k.block([width + 0.16, height + 0.16, 0.12], [x, y, 0.06], C.bezel);
+    k.box([width + 0.2, 0.035, 0.14], [x, y - height / 2 - 0.1, 0.07], C.orange);
+  });
+  if (stand !== FIN.stand) return;
+  // The panel stands on its own: a boarded wall in a timber frame, on two splayed feet.
+  const [half, tall] = FIN.half;
+  for (let i = 0; i < 10; i += 1) k.box([(half * 2) / 10 - 0.012, tall * 2 - 0.1, 0.1], [(i + 0.5) * (half / 5) - half, tall, -0.06], pick(['#1b2333', '#181f2d', '#1e2738'], i));
+  for (const side of [-1, 1]) {
+    k.block([0.14, tall * 2 + 0.06, 0.2], [side * (half + 0.05), tall, -0.06], C.timber);
+    k.block([0.12, 0.1, 1.1], [side * (half - 0.35), 0.05, -0.1], C.iron);
+    k.rod(0.02, 1.5, [side * (half - 0.35), 0.68, -0.38], C.steel, [0.4, 0, 0], 6);
+  }
+  k.block([half * 2 + 0.24, 0.12, 0.24], [0, tall * 2 + 0.04, -0.06], C.timber);
+}
+function modelFittings(k: Kit, model: Model) {
+  k.frame(model.at, model.turn);
+  model.build(k);
+  // Marking tape on the floor around the bench.
+  const [half] = model.half, near = model.out + model.half[2] + 0.3;
   k.box([half * 2 + 0.36, 0.012, 0.06], [0, 0.004, near], C.amber);
   for (const side of [-1, 1]) k.box([0.06, 0.012, near - 0.2], [side * (half + 0.15), 0.004, near / 2 - 0.1], C.amber);
 }
@@ -495,7 +570,7 @@ function stock(k: Kit, kind: number, x: number, y: number, shade: number) {
   if (kind === 2) { k.block([0.34, 0.24, 0.34], [x, y + 0.15, 0.25], pick(tones, shade)); k.box([0.14, 0.07, 0.01], [x, y + 0.17, 0.425], C.dark); }
   if (kind === 3) for (const [dx, dy] of [[-0.08, 0.1], [0.08, 0.1], [0, 0.23]] as const) k.rod(0.07, 0.38, [x + dx, y + dy, 0.24], dy > 0.1 ? C.paper : '#b9c3d0', [PI / 2, 0, 0]);
 }
-const SHELVES: Spot[] = [-1, 1].map((side) => ({ at: [side * WIDTH / 2, 0, -2.25], turn: -side * PI / 2 }));
+const SHELVES: Spot[] = [[-1, -6.4], [1, -6.4], [1, -3.2]].map(([side = 1, z = 0]) => ({ at: [(side * WIDTH) / 2, 0, z], turn: (-side * PI) / 2 }));
 function shelves(k: Kit) {
   SHELVES.forEach(({ at, turn }, side) => {
     k.frame(at, turn);
@@ -509,34 +584,42 @@ function shelves(k: Kit) {
 function clutter(k: Kit) {
   k.frame([0, 0, 0]);
   // Timber stock and a cable drum fill one corner by the door, crates the other.
-  for (let i = 0; i < 6; i += 1) k.box([0.12, 2.3 + (i % 3) * 0.25, 0.05], [-5.7 + i * 0.13, 1.2, 4.72], i % 2 ? C.oak : C.timber, [0.13, 0, 0.03]);
-  for (const x of [-5.6, -5.1]) k.rod(0.42, 0.05, [x, 0.42, 3.5], C.oak, [0, 0, PI / 2], 20);
-  for (let i = 0; i < 6; i += 1) k.rod(0.27, 0.07, [-5.55 + i * 0.08, 0.42, 3.5], i % 2 ? C.night : C.blue, [0, 0, PI / 2], 14);
-  for (const [x, y, z, width] of [[5.4, 0.35, 4.2, 0.84], [5.44, 0.95, 4.25, 0.66], [5.45, 0.35, 3.2, 0.74]] as const) {
+  for (let i = 0; i < 6; i += 1) k.box([0.12, 2.3 + (i % 3) * 0.25, 0.05], [-5.7 + i * 0.13, 1.2, DEPTH / 2 - 0.28], i % 2 ? C.oak : C.timber, [0.13, 0, 0.03]);
+  for (const x of [-5.6, -5.1]) k.rod(0.42, 0.05, [x, 0.42, DEPTH / 2 - 1.3], C.oak, [0, 0, PI / 2], 20);
+  for (let i = 0; i < 6; i += 1) k.rod(0.27, 0.07, [-5.55 + i * 0.08, 0.42, DEPTH / 2 - 1.3], i % 2 ? C.night : C.blue, [0, 0, PI / 2], 14);
+  for (const [x, y, z, width] of [[5.4, 0.35, 7.7, 0.84], [5.44, 0.95, 7.75, 0.66]] as const) {
     k.box([width - 0.06, 0.52, width - 0.06], [x, y - 0.05, z], C.dark);
     for (const dy of [-0.24, -0.06, 0.12]) k.box([width, 0.14, width], [x, y + dy, z], C.oak);
     for (const dx of [-1, 1]) k.box([0.09, 0.56, width + 0.04], [x + dx * (width / 2 - 0.08), y - 0.05, z], C.timber);
   }
   // Cable trays under the beams.
-  for (const x of [-5.3, 5.3]) for (let i = 0; i < 3; i += 1) k.rod(0.03, DEPTH, [x + i * 0.08, 3.98, 0], pick([C.iron, C.amber, C.steel], i), [PI / 2, 0, 0], 6);
-  for (let i = 0; i < 2; i += 1) k.rod(0.03, WIDTH, [0, 3.98 + i * 0.08, -4.9], pick([C.steel, C.iron], i), [0, 0, PI / 2], 6);
+  for (const x of [-5.3, 5.3]) for (let i = 0; i < 3; i += 1) k.rod(0.03, DEPTH, [x + i * 0.08, HEIGHT - 0.62, 0], pick([C.iron, C.amber, C.steel], i), [PI / 2, 0, 0], 6);
+  for (let i = 0; i < 2; i += 1) k.rod(0.03, WIDTH, [0, HEIGHT - 0.62 + i * 0.08, -DEPTH / 2 + 0.1], pick([C.steel, C.iron], i), [0, 0, PI / 2], 6);
 }
 function buildFurniture(k: Kit) {
   [entrance, toolWall, shelves, clutter].forEach((build) => build(k));
   LAMP_SPOTS.forEach((spot) => wallLamp(k, spot));
   BAYS.forEach((bay) => bayFittings(k, bay));
+  MODELS.forEach((model) => modelFittings(k, model));
 }
 function buildBulbs(k: Kit) {
   LAMP_SPOTS.forEach(({ at, turn }) => { k.frame(at, turn); k.rod(0.09, 0.1, [0, 3.6, 0.42], C.glow, undefined, 12, 0.07); });
+  BAYS.forEach(({ at, turn, cover, wash }) => { k.frame(at, turn); k.box([cover.width + 0.5, 0.02, 0.07], [0, wash - 0.04, 0.5], C.glow); });
   k.frame(DOORWAY.at, DOORWAY.turn);
   for (const side of [-1, 1]) k.box([0.03, DOOR.height, 0.05], [side * (DOOR.half - 0.01), DOOR.height / 2, 0.02], C.glow);
   k.box([DOOR.half * 2, 0.03, 0.05], [0, DOOR.height - 0.01, 0.02], C.glow);
 }
 function buildPools(k: Kit) {
-  [...BAYS, DOORWAY, TOOLS].forEach(({ at, turn }) => { k.frame(at, turn); k.add(new PlaneGeometry(5, 3.4), [0, 2.7, 0.03], C.paper); });
+  [...LAMP_SPOTS, TABLE_SPOT].forEach(({ at, turn }) => { k.frame(at, turn); k.add(new PlaneGeometry(5, 3.6), [0, 2.7, 0.03], C.paper); });
+  FINS.forEach((bay) => { k.frame(bay.at, bay.turn); k.add(new PlaneGeometry(4.2, 1.5), [0, 3.4, 0.005], C.paper); });
+}
+/** The screens' cool light on the boards in front of them. */
+function buildSpill(k: Kit) {
+  FINS.forEach((bay) => { k.frame(bay.at, bay.turn); k.add(new PlaneGeometry(4.6, 3.4), [0, 0.014, 1.35], C.paper, [-PI / 2, 0, 0]); });
 }
 function buildShade(k: Kit) {
-  [...BAYS, { ...TOOLS, ...BENCH }].forEach(({ at, turn, half, out }) => { k.frame(at, turn); k.add(new PlaneGeometry(half[0] * 2.9, half[2] * 3.4), [0, 0.012, out], C.paper, [-PI / 2, 0, 0]); });
+  [...MODELS, { ...TOOLS, ...BENCH }].forEach(({ at, turn, half, out }) => { k.frame(at, turn); k.add(new PlaneGeometry(half[0] * 2.9, half[2] * 3.4), [0, 0.012, out], C.paper, [-PI / 2, 0, 0]); });
+  FINS.forEach(({ at, turn }) => { k.frame(at, turn); k.add(new PlaneGeometry(FIN.half[0] * 2.5, 1.5), [0, 0.011, -0.1], C.paper, [-PI / 2, 0, 0]); });
 }
 const paintFade: Paint = (c, width, height) => {
   const fade = c.createRadialGradient(width / 2, height / 2, 0, width / 2, height / 2, width / 2);
@@ -557,7 +640,7 @@ const paintDusk: Paint = (c, width, height) => {
   }
 };
 const paintWayOut: Paint = (c, width, height) => {
-  fill(c, C.board, 0, 0, width, height);
+  fill(c, C.plate, 0, 0, width, height);
   Object.assign(c, { fillStyle: C.glow, font: `600 ${height * 0.6}px Archivo, system-ui, sans-serif`, textAlign: 'center', textBaseline: 'middle' });
   c.fillText('Way out', width / 2, height * 0.53, width * 0.9);
 };
@@ -566,16 +649,17 @@ function Lighting({ high }: { high: boolean }) {
   const target = useMemo(() => new Object3D(), []);
   return (
     <>
-      <hemisphereLight args={['#cfdcff', '#a9764c', high ? 1.15 : 2.3]} />
-      <primitive object={target} position={[0, 0.6, -3.2]} />
-      <spotLight target={target} position={[1.4, 4, 0.6]} angle={0.95} penumbra={0.7} intensity={high ? 120 : 90} color="#ffe2b8" castShadow={high} shadow-mapSize={[1024, 1024]} shadow-bias={-0.0004} shadow-normalBias={0.05} />
-      {high && <pointLight position={[-3.6, 3.2, -0.6]} intensity={34} color="#ffcf9a" />}
-      {high && <pointLight position={[3.4, 3.2, 1.2]} intensity={34} color="#ffcf9a" />}
+      <hemisphereLight args={['#cfdcff', '#a9764c', high ? 0.95 : 2.1]} />
+      <primitive object={target} position={[0, 0.4, -1.6]} />
+      <spotLight target={target} position={[0.9, 5, 4.6]} angle={0.95} penumbra={0.7} intensity={high ? 130 : 100} color="#ffe2b8" castShadow={high} shadow-mapSize={[1024, 1024]} shadow-bias={-0.0004} shadow-normalBias={0.05} />
+      {high && <pointLight position={[-3.4, 3.6, 5]} intensity={30} color="#ffcf9a" />}
+      {high && <pointLight position={[3.4, 3.6, 1.2]} intensity={30} color="#ffcf9a" />}
+      {high && <pointLight position={[0, 4.2, -5.4]} intensity={64} color="#ffcf9a" />}
     </>
   );
 }
 function Scene({ high, reducedMotion }: SceneProps) {
-  const room = useGeometry(buildRoom), furniture = useGeometry(buildFurniture), bulbs = useGeometry(buildBulbs), pools = useGeometry(buildPools), shade = useGeometry(buildShade);
+  const room = useGeometry(buildRoom), furniture = useGeometry(buildFurniture), bulbs = useGeometry(buildBulbs), pools = useGeometry(buildPools), shade = useGeometry(buildShade), spill = useGeometry(buildSpill);
   const fade = usePainting(128, 128, paintFade), dusk = usePainting(1024, 512, paintDusk), wayOut = usePainting(512, 96, paintWayOut);
   return (
     <>
@@ -584,13 +668,18 @@ function Scene({ high, reducedMotion }: SceneProps) {
       <mesh geometry={furniture} castShadow receiveShadow><meshStandardMaterial vertexColors roughness={0.8} /></mesh>
       <mesh geometry={bulbs}><meshBasicMaterial vertexColors toneMapped={false} /></mesh>
       <mesh geometry={pools}><meshBasicMaterial map={fade} color="#b5662c" transparent opacity={0.55} blending={AdditiveBlending} depthWrite={false} /></mesh>
+      <mesh geometry={spill}><meshBasicMaterial map={fade} color="#6f8fc4" transparent opacity={0.3} blending={AdditiveBlending} depthWrite={false} /></mesh>
       <mesh geometry={shade}><meshBasicMaterial map={fade} color={C.ink} transparent opacity={0.6} depthWrite={false} /></mesh>
       <mesh position={[0, 1.9, DEPTH / 2 + 0.6]} rotation={[0, PI, 0]}><planeGeometry args={[WIDTH + 2, 5]} /><meshBasicMaterial map={dusk} toneMapped={false} /></mesh>
       <mesh position={[0, 3.04, DEPTH / 2 - 0.04]} rotation={[0, PI, 0]}><planeGeometry args={[1.6, 0.3]} /><meshBasicMaterial map={wayOut} toneMapped={false} /></mesh>
-      {BAYS.map(({ slug, at, turn, project, sign, Live }) => (
-        <group key={slug} position={at} rotation={[0, turn, 0]}>
-          <Sign project={project} width={sign} />
-          <Live high={high} reducedMotion={reducedMotion} />
+      {MODELS.map(({ slug, at, turn, Live }) => <group key={slug} position={at} rotation={[0, turn, 0]}><Live high={high} reducedMotion={reducedMotion} /></group>)}
+      {BAYS.map((bay) => (
+        <group key={bay.slug} position={bay.at} rotation={[0, bay.turn, 0]}>
+          <Sign project={bay.project} at={[...bay.sign.at, 0.085]} width={bay.sign.width} height={bay.sign.height} />
+          {hung(bay).map(({ image, at: [x, y], width, height }) => {
+            const src = (high ? null : smallImage(image)) ?? image.src;
+            return <Shot key={src} src={src} at={[x, y, 0.125]} width={width} height={height} />;
+          })}
         </group>
       ))}
     </>
@@ -602,12 +691,13 @@ const against = (spot: Spot, [x, y, z]: Point, out: number) => ({ half: (Math.ab
 export const Workshop: Interior = {
   size: [WIDTH, HEIGHT, DEPTH],
   solids: [
-    ...BAYS.map((bay) => against(bay, bay.half, bay.out)),
+    ...FINS.map((fin) => ({ half: FIN.half, position: before(fin, -0.06, FIN.half[1]), turn: fin.turn })),
+    ...MODELS.map((model) => against(model, model.half, model.out)),
     against(TOOLS, BENCH.half, BENCH.out),
     ...SHELVES.map((spot) => against(spot, [0.92, 1.25, 0.24], 0.24)),
-    { half: [0.35, 0.45, 0.45], position: [-5.35, 0.45, 3.5] },
-    { half: [0.45, 0.6, 0.95], position: [5.42, 0.6, 3.75] },
+    { half: [0.35, 0.45, 0.45], position: [-5.35, 0.45, DEPTH / 2 - 1.3] },
+    { half: [0.45, 0.6, 0.45], position: [5.42, 0.6, 7.7] },
   ],
-  exhibits: BAYS.map((bay) => ({ title: bay.project.title, position: before(bay, bay.stand), radius: 1.4 })),
+  exhibits: BAYS.map((bay) => ({ title: bay.project.title, position: before(bay, bay.stand), radius: 1.7 })),
   Scene,
 };

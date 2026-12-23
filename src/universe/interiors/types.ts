@@ -1,8 +1,8 @@
 import type { ComponentType } from 'react';
 import type { Point } from '../../world/room';
 
-/** A solid box: half extents and centre, in room coordinates. */
-export type Solid = { half: Point; position: Point };
+/** A solid box: half extents and centre, in room coordinates, turned about Y when it stands at an angle. */
+export type Solid = { half: Point; position: Point; turn?: number };
 
 /** Somewhere to stop and read. The prompt appears within `radius` of `position` on the floor. */
 export type Exhibit = { title: string; position: Point; radius: number };

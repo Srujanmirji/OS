@@ -75,7 +75,7 @@ export function Room({ id, high, reducedMotion, onFailure }: {
           </group>
         ))}
         <CuboidCollider args={[x, WALL, z]} position={[0, height + WALL, 0]} />
-        {solids.map(({ half, position }) => <CuboidCollider key={position.join()} args={half} position={position} />)}
+        {solids.map(({ half, position, turn = 0 }) => <CuboidCollider key={position.join()} args={half} position={position} rotation={[0, turn, 0]} />)}
       </RigidBody>
       <StudioAsset fallback={null} onFailure={onFailure}>
         <Scene high={high} reducedMotion={reducedMotion} />

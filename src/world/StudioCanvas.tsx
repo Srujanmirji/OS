@@ -9,7 +9,7 @@ import { Suspense, useEffect, useMemo, useRef } from 'react';
 import { MathUtils, Vector3 } from 'three';
 import type { Group, MeshStandardMaterial, PerspectiveCamera, PointLight } from 'three';
 import type { Advance, Sequence } from '../interactions/sequence';
-import { canReachPC, timing } from '../interactions/sequence';
+import { canReachPC, cinematicDelta, timing } from '../interactions/sequence';
 import { seatWaypoints } from '../interactions/seat';
 import { createMotionState, RUN_SPEED, stepCapsule, turnDirection, wantsRun, WALK_SPEED } from '../character/movement';
 import type { Input } from '../character/movement';
@@ -54,7 +54,7 @@ function Room({ interaction, onPropFailure }: { interaction: Interaction; onProp
 
   useFrame((_, dt) => {
     const { phase } = interaction.read();
-    bootTime.current = phase === 'boot' ? bootTime.current + Math.min(dt, 0.1) : 0;
+    bootTime.current = phase === 'boot' ? bootTime.current + cinematicDelta(dt) : 0;
     const painting = phase === 'handoff' || phase === 'universe' || phase === 'exit' ? 'plaza'
       : phase === 'boot' && (interaction.reducedMotion() || bootTime.current > timing.boot * 0.48) ? 'boot' : 'off';
     if (paintState.current !== painting) {
@@ -322,7 +322,7 @@ function Avatar({ input, interaction, onArtFailure }: {
       lookStart.copy(currentLook);
     }
     const reduced = interaction.reducedMotion();
-    clock.time += Math.min(frameDelta, 0.1);
+    clock.time += cinematicDelta(frameDelta);
     animation.current.stage = stage;
     animation.current.time = clock.time;
     animation.current.walking = stride.current > 0.056;

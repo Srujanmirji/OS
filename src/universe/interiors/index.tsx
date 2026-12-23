@@ -1,13 +1,16 @@
 import { CuboidCollider, RigidBody } from '@react-three/rapier';
-import { useLayoutEffect, useRef } from 'react';
+import { useThree } from '@react-three/fiber';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import { SpotLight } from 'three';
-import type { Group } from 'three';
+import type { Camera, Group } from 'three';
 import type { Point } from '../../world/room';
 import { StudioAsset } from '../../world/StudioAsset';
+import { buildings } from '../buildings';
 import type { BuildingId } from '../buildings';
 import { Company } from './Company';
 import { Contact } from './Contact';
 import { Institute } from './Institute';
+import { preloadRoom } from './shellFiles';
 import type { Interior } from './types';
 import { Workshop } from './Workshop';
 
@@ -55,8 +58,30 @@ export function spotAt({ size: [, , depth], exhibits }: Interior, x: number, z: 
 
 export const EXIT = 'exit';
 
+/** The plaza's own files and first frames come before any room's. */
+const PRELOAD_DELAY = 1500;
+
+/** Fetches every room while the visitor is still outside, one at a time and always the nearest first. */
+async function preloadRooms(high: boolean, camera: Camera, wanted: () => boolean) {
+  const away = ({ position }: (typeof buildings)[number]) => Math.hypot(position[0] - camera.position.x, position[2] - camera.position.z);
+  const waiting = [...buildings];
+  while (waiting.length && wanted()) {
+    waiting.sort((a, b) => away(b) - away(a));
+    await preloadRoom(waiting.pop()!.id, high);
+  }
+}
+
 /** Always present, so arriving a frame before the room itself never means falling. */
-export function RoomFloor() {
+export function RoomFloor({ high }: { high: boolean }) {
+  const camera = useThree((state) => state.camera);
+  useEffect(() => {
+    let mounted = true;
+    const timer = window.setTimeout(() => { void preloadRooms(high, camera, () => mounted); }, PRELOAD_DELAY);
+    return () => {
+      mounted = false;
+      window.clearTimeout(timer);
+    };
+  }, [camera, high]);
   return (
     <RigidBody type="fixed" colliders={false}>
       <CuboidCollider args={[FLOOR_HALF, 0.1, FLOOR_HALF]} position={[0, ROOM_FLOOR - 0.1, 0]} />

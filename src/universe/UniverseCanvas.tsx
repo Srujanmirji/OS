@@ -607,7 +607,7 @@ export default function UniverseCanvas({ input, link, inside, paused, quality, a
       <Suspense fallback={null}>
         <Physics timeStep={STEP} colliders={false} updatePriority={AVATAR_FRAME.physics}>
           <GroundColliders />
-          <RoomFloor />
+          <RoomFloor high={high} />
           <group visible={!inside}>
             <Signpost />
             {buildings.map((building) => <BuildingCollider key={building.id} building={building} />)}

@@ -28,6 +28,40 @@ export function stepBoom(length: number, clear: number, beside: number, dt: numb
   return Math.min(clear, damp(length, goal, goal < length ? 9 : 2.6, dt));
 }
 
+/** Shortest boom that still frames the player, and how the view searches for one. */
+const ROOMY = 2.1;
+const SWING_STEP = 0.2;
+const SWING_STEPS = 8;
+const PAST_TRIM = 1.25;
+
+/**
+ * How far round to stand when a wall is close behind, so the player never drops out of view.
+ * `clearance` measures the boom at a given turn. `current` is the present swing, whose side it keeps.
+ */
+export function swingAside(clearance: (turn: number) => number, current: number) {
+  const straight = clearance(0);
+  if (straight >= ROOMY) return 0;
+  const preferred = Math.abs(current) > 0.05 ? Math.sign(current) : clearance(1) >= clearance(-1) ? 1 : -1;
+  let best = { turn: 0, clear: straight };
+  for (const side of [preferred, -preferred]) {
+    for (let step = 1; step <= SWING_STEPS; step += 1) {
+      const clear = clearance(side * step * SWING_STEP);
+      if (clear > best.clear) best = { turn: side * step * SWING_STEP, clear };
+      if (clear < ROOMY) continue;
+      // Close in on the edge of the clear side, so the view glides instead of ticking round.
+      let [blocked, open] = [step - 1, step];
+      for (let half = 0; half < 5; half += 1) {
+        const middle = (blocked + open) / 2;
+        if (clearance(side * middle * SWING_STEP) >= ROOMY) open = middle; else blocked = middle;
+      }
+      // A little further, past door frames and trim that have no collider.
+      const beyond = side * open * SWING_STEP * PAST_TRIM;
+      return clearance(beyond) >= ROOMY ? beyond : side * open * SWING_STEP;
+    }
+  }
+  return best.turn;
+}
+
 /** Raises the camera as the boom shortens, so a wall behind the player never puts it inside the head. */
 export const boomLift = (length: number) => 1 - smoothstep(length, 0.35, 1.35);
 

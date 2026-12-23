@@ -6,6 +6,8 @@ export type ClipMotion = {
   metresPerCycle: number;
   /** Set when the authored steps are shorter than `metresPerCycle` and the leg solver lengthens them. */
   authoredMetres?: number;
+  /** Turn clips only: how far the body turns while the clip plays once. */
+  degreesPerCycle?: number;
 };
 export type MotionTable = Record<string, ClipMotion>;
 
@@ -53,6 +55,14 @@ export function stepVelocity(
   if (limit < 1) { dx *= limit; dz *= limit; }
   return [vx + dx, vz + dz];
 }
+
+const WALK_FIRST = 0.9;
+const RUN_BY = 1.9;
+/** Seconds of steady walking so far. Letting go loses it quickly, but not between two quick key presses. */
+export const stepStriding = (seconds: number, pushing: boolean, dt: number) =>
+  clamp(seconds + (pushing ? dt : -4 * dt), 0, RUN_BY);
+/** The plaza sets off at a walk and breaks into a run once the player keeps going. */
+export const runShare = (seconds: number) => smoothstep(seconds, WALK_FIRST, RUN_BY);
 
 export type Facing = { yaw: number; rate: number };
 /** Turns with a speed limit that tightens as the body moves faster, and eases in and out. */

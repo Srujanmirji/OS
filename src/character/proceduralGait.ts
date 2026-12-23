@@ -9,10 +9,10 @@ const RADIANS = Math.PI / 180;
 
 /** Foot pitch in degrees over one cycle from that foot's contact. Positive raises the heel. */
 const walkPitch: Keys = [[0, -17], [0.09, 0], [0.3, 0], [0.5, 34], [0.58, 50], [0.76, 12], [0.9, -14], [1, -17]];
-const runPitch: Keys = [[0, -6], [0.05, 0], [0.2, 0], [0.42, 42], [0.56, 78], [0.78, 24], [0.92, -4], [1, -6]];
+const runPitch: Keys = [[0, -6], [0.05, 0], [0.2, 0], [0.42, 38], [0.58, 70], [0.8, 22], [0.92, -4], [1, -6]];
 /** Extra ankle height in metres. A run folds the trailing heel up behind the knee. */
 const walkLift: Keys = [[0, 0], [0.5, 0], [0.72, -0.03], [0.95, 0], [1, 0]];
-const runLift: Keys = [[0, 0], [0.42, 0], [0.62, 0.17], [0.82, 0.05], [0.97, 0], [1, 0]];
+const runLift: Keys = [[0, 0], [0.42, 0], [0.65, 0.1], [0.86, 0.04], [0.98, 0], [1, 0]];
 
 function curve(keys: Keys, phase: number) {
   const next = keys.findIndex(([at]) => at >= phase);
@@ -28,6 +28,20 @@ export function footPolish(phase: number, run: number) {
     lift: mix(curve(walkLift, phase), curve(runLift, phase), run),
     /** Share of the authored ankle spacing to keep: people walk on a narrower line. */
     width: mix(0.52, 0.36, run),
+  };
+}
+
+/** Forward tilt of a running torso, shared between the hips and the chest. */
+export const RUN_LEAN = 7.5 * RADIANS;
+
+/** A running arm over one cycle, from its furthest forward. Radians, positive toward the front. */
+export function armPolish(phase: number) {
+  const swing = Math.cos(phase * Math.PI * 2);
+  return {
+    /** From straight down. The elbow drives well behind the ribs. */
+    shoulder: (-14 + 37 * swing) * RADIANS,
+    /** Opens a little on the way back. */
+    elbow: (92 + 12 * swing) * RADIANS,
   };
 }
 

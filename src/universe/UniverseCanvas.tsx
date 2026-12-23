@@ -6,8 +6,10 @@ import { Box3, CanvasTexture, Raycaster, Vector2, Vector3 } from 'three';
 import type { Group, PerspectiveCamera } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import campusUrl from '../../art/exports/universe/campus.glb?url';
-import { boomLift, runningFov, stepBoom, stepRecentre } from '../character/followCamera';
-import { damp, facingGoal, INDOOR_WEIGHT, PLAZA_WEIGHT, stepFacing, stepSpring, turnThrottle } from '../character/locomotion';
+import { boomLift, runningFov, stepBoom, stepRecentre, swingAside } from '../character/followCamera';
+import {
+  damp, facingGoal, INDOOR_WEIGHT, mix, PLAZA_WEIGHT, runShare, stepFacing, stepSpring, stepStriding, turnThrottle,
+} from '../character/locomotion';
 import { createMotionState, movementInput, stepCapsule } from '../character/movement';
 import type { Input } from '../character/movement';
 import { AnimatedAvatar, createAvatarSample } from '../world/AnimatedAvatar';
@@ -26,6 +28,7 @@ import { PlazaLife } from './PlazaLife';
 import { makeSign } from './sign';
 
 const PLAZA_SPEED = 3.2;
+const PLAZA_WALK = 1.7;
 // Rooms are a few strides across, so the avatar strolls in them.
 const ROOM_SPEED = 1.75;
 const WORLD_EDGE = 40;
@@ -39,6 +42,9 @@ const ROOM_AIM_DROP = 0.42;
 // Keeps the feet above the plaza map.
 const AIM_DROP = 0.18;
 const FOV = 52;
+const UP = new Vector3(0, 1, 0);
+// The drawn body never trails the physics by more than a step, which is well under this.
+const TELEPORT_GAP = 0.25;
 const CAMERA_RADIUS = 0.2;
 // Lamp posts and saplings are too thin to pull the camera in for.
 const SLIM = 0.2;
@@ -350,6 +356,7 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
   const capsule = useRef<RapierCollider>(null);
   const visual = useRef<Group>(null);
   const motion = useRef(createMotionState());
+  const striding = useRef(0);
   const ready = useRef(false);
   const facing = useRef({ yaw: 0, rate: 0 });
   const near = useRef<BuildingId | null>(null);
@@ -363,7 +370,7 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
     const still = { value: 0, speed: 0 };
     return {
       target: new Vector3(), direction: new Vector3(), look: new Vector3(), sphere: new rapier.Ball(CAMERA_RADIUS),
-      x: still, y: still, z: still, boom: CAMERA_DISTANCE, fov: FOV, recentre: { yaw: 0, wait: 0 },
+      x: still, y: still, z: still, boom: CAMERA_DISTANCE, fov: FOV, swing: 0, recentre: { yaw: 0, wait: 0 },
     };
   }, [rapier]);
 
@@ -390,6 +397,7 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
       const [x, floor, z] = inside ? arrivalPoint(interiors[id]) : doorstep(building);
       player.setNextKinematicTranslation({ x, y: floor + CAPSULE_CENTER + 0.02, z });
       motion.current = createMotionState();
+      striding.current = 0;
       input.yaw = inside ? 0 : building.facing;
       facing.current = { yaw: input.yaw, rate: 0 };
       snapCamera.current = true;
@@ -403,7 +411,8 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
     }
 
     const way = movementInput(input);
-    const pace = room.current ? ROOM_SPEED : PLAZA_SPEED;
+    striding.current = stepStriding(striding.current, Math.hypot(way.x, way.z) > 0.05 && input.active, STEP);
+    const pace = room.current ? ROOM_SPEED : mix(PLAZA_WALK, PLAZA_SPEED, runShare(striding.current));
     const throttle = input.active ? turnThrottle(facing.current.yaw, way.x, way.z, 0.4) : 1;
     stepCapsule(player, collider, motor, motion.current, input, pace * throttle, room.current ? INDOOR_WEIGHT : PLAZA_WEIGHT);
 
@@ -435,6 +444,10 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
     const speed = Math.hypot(vx, vz);
     // The drawn body, which glides between physics steps. The raw one jumps.
     const p = avatar.parent.position;
+    // Physics also glides the drawn body across a teleport, so put it where it is going until it lands.
+    const lands = player.translation();
+    const inTransit = p.distanceTo(lands) > TELEPORT_GAP;
+    if (snapCamera.current) p.copy(lands);
 
     const way = input.active ? movementInput(input) : { x: 0, z: 0 };
     facing.current = stepFacing(facing.current, facingGoal(facing.current.yaw, vx, vz, way.x, way.z), speed, turnDelta);
@@ -481,20 +494,26 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
       );
       return hit ? Math.max(0.1, hit.time_of_impact - 0.04) : reach;
     };
-    const clear = clearance(0);
+    // Rooms are small enough to back into a wall. Slide along it then, but keep the controls as they were.
+    const swing = room.current ? swingAside(clearance, view.swing) : 0;
+    view.swing = snapCamera.current || reduced ? swing : damp(view.swing, swing, 7, dt);
+    const clear = clearance(view.swing);
     view.boom = snapCamera.current || reduced ? clear
-      : stepBoom(view.boom, clear, Math.min(clearance(0.3), clearance(-0.3)), dt);
-    snapCamera.current = false;
+      // Once it has moved aside there is always a wall next to it, which is no reason to creep closer.
+      : stepBoom(view.boom, clear, swing ? clear : Math.min(clearance(0.3), clearance(-0.3)), dt);
+    view.direction.applyAxisAngle(UP, view.swing);
+    if (!inTransit) snapCamera.current = false;
     const lift = boomLift(view.boom);
     camera.position.copy(view.target).addScaledVector(view.direction, view.boom);
     camera.position.y += lift * 0.62;
     const aside = shoulder * view.boom / reach;
+    const azimuth = input.yaw + view.swing;
     const drop = portrait ? PORTRAIT_AIM_DROP : room.current ? ROOM_AIM_DROP : AIM_DROP;
     // With a wall close behind, look past the player instead of down at the crown of the head.
     camera.lookAt(
-      view.target.x + cos * aside - sin * lift * 2,
+      view.target.x + Math.cos(azimuth) * aside - sin * lift * 2,
       view.target.y + 0.5 - drop + lift * 0.35,
-      view.target.z - sin * aside - cos * lift * 2,
+      view.target.z - Math.sin(azimuth) * aside - cos * lift * 2,
     );
 
     const sample = pose.current;

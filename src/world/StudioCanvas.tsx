@@ -23,7 +23,7 @@ import { StudioAsset } from './StudioAsset';
 import { StudioQuality } from './StudioQuality';
 import type { Quality } from '../preferences/quality';
 import { BlenderRoom } from './BlenderRoom';
-import { AnimatedAvatar, createAvatarSample } from './AnimatedAvatar';
+import { AnimatedAvatar, createAvatarSample, seatProgress } from './AnimatedAvatar';
 import { AVATAR_FRAME, avatarSeatOffset, STRIDE_LENGTH } from './avatar-fit';
 
 const colors = { floor: '#504840', wall: '#383738', wood: '#976745', equipment: '#24252a' };
@@ -384,9 +384,9 @@ function Avatar({ input, interaction, onArtFailure }: {
 
     if (stage === 'sit' || stage === 'boot' || stage === 'handoff' || stage === 'exit') {
       const { sit, boot, handoff, exitCamera, stand } = timing;
-      if (stage === 'sit') seating = reduced ? 1 : MathUtils.smoothstep(clock.time, 0, sit);
+      if (stage === 'sit') seating = reduced ? 1 : seatProgress(clock.time, 0, sit);
       if (stage === 'boot' || stage === 'handoff') seating = 1;
-      if (stage === 'exit') seating = reduced ? 0 : 1 - MathUtils.smoothstep(clock.time, exitCamera, exitCamera + stand);
+      if (stage === 'exit') seating = reduced ? 0 : 1 - seatProgress(clock.time, exitCamera, exitCamera + stand);
 
       if (stage === 'handoff') {
         const perspective = camera as PerspectiveCamera;

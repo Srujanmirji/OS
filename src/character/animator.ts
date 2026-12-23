@@ -5,7 +5,7 @@ import {
   advanceGait, balanceLean, blendedStride, clamp, damp, gaitWeights, headAim, mix, smoothstep, wrapAngle,
 } from './locomotion.ts';
 import type { GaitWeights, MotionTable } from './locomotion.ts';
-import { footPolish, hipPolish } from './proceduralGait.ts';
+import { armPolish, footPolish, hipPolish, RUN_LEAN } from './proceduralGait.ts';
 
 const FADE = 0.2;
 /** Clips the blend tree owns, with the way each one travels in body space. */
@@ -14,16 +14,27 @@ const travel: Record<string, readonly [right: number, back: number]> = {
 };
 /** A jump longer than this in one frame is a teleport, not a step. */
 const TELEPORT = 1.5;
-const TURN_CLIP_ANGLE = Math.PI / 4;
+/** The 2026 turn clips step through 45 degrees. */
+const TURN_CLIP_DEGREES = 45;
 const TURN_RADIUS = 0.22;
 const FIDGET_EVERY = 9;
 const SETTLE_TIME = 0.3;
 /** How far a planted foot may trail its clip before it lets go. */
-const LOCK_REACH = 0.24;
+const LOCK_REACH = 0.2;
 /** Lowest path of a travelling foot, for steps too short to lift it by themselves. */
 const CLEARANCE = 0.032;
 /** Most the hips give to keep a planted foot in reach. */
 const HIP_SINK = 0.1;
+/** Share of the leg's length a planted foot may use. A straighter knee snaps when it folds again. */
+const FULL_REACH = 0.985;
+/** A trailing leg gets shorter than that by rolling up on its ball, as far as this many radians. */
+const TRAIL_REACH = 0.955;
+const HEEL_OFF = 0.85;
+/** A foot in the air slows down between these shares of the leg instead of stopping dead at full stretch. */
+const SWING_EASE = 0.84;
+const SWING_REACH = 0.965;
+/** Seconds a foot takes to leave its lock and rejoin the clip. */
+const RELEASE_TIME = 0.13;
 /** Radians a planted shoe holds before it pivots on its ball. */
 const LOCK_TWIST = 0.75;
 const BALL_AHEAD = 0.13;
@@ -50,6 +61,11 @@ type Foot = {
   planted: boolean; locked: boolean;
   lock: Vector3; lockYaw: number;
   slip: Vector3; twist: number;
+  /** Where the slip and twist started from when the foot let go, and the time since. */
+  let: Vector3; letTwist: number; free: number;
+  heelOff: number;
+  /** How much of the swing's softer reach applies: 1 in the air, easing to 0 on the ground. */
+  loose: number;
   settle: number;
   raise: number; at: Vector3;
   ankle: Vector3; turnTo: Quaternion;
@@ -58,6 +74,8 @@ type Foot = {
 const X = new Vector3(1, 0, 0);
 const Y = new Vector3(0, 1, 0);
 const Z = new Vector3(0, 0, 1);
+
+const turnClipFor = (turn: number) => (turn > 0 ? 'TurnLeft' : 'TurnRight');
 
 export type Animator = ReturnType<typeof createAnimator>;
 
@@ -91,8 +109,14 @@ export function createAnimator(avatar: Object3D, animations: AnimationClip[], ta
       thigh, shin, foot, lead: side === 'L' ? 0 : 0.5, restHeight: ankle.y,
       ball: sole(BALL_AHEAD), heel: sole(-HEEL_BEHIND),
       planted: false, locked: false, lock: new Vector3(), lockYaw: 0,
-      slip: new Vector3(), twist: 0, settle: 1, raise: 0, at: new Vector3(), ankle: new Vector3(), turnTo: new Quaternion(),
+      slip: new Vector3(), twist: 0, let: new Vector3(), letTwist: 0, free: RELEASE_TIME, heelOff: 0, loose: 0, settle: 1, raise: 0, at: new Vector3(), ankle: new Vector3(), turnTo: new Quaternion(),
     }];
+  });
+  const arms = (['L', 'R'] as const).flatMap((side) => {
+    const [upper, fore, hand] = [bones[`arm${side}`], bones[`forearm${side}`], bones[`hand${side}`]];
+    // Each arm swings with the opposite leg. The standing wrist is the relaxed one.
+    return upper && fore && hand
+      ? [{ upper, fore, hand, wrist: hand.quaternion.clone(), side: side === 'L' ? -1 : 1, lead: side === 'L' ? 0.5 : 0 }] : [];
   });
   const rest = feet.map(({ foot }) => foot.getWorldPosition(new Vector3()).applyMatrix4(toLocal));
 
@@ -138,6 +162,7 @@ export function createAnimator(avatar: Object3D, animations: AnimationClip[], ta
   let push = 0;
   let phase = 0.2;
   let turned = 0;
+  let sunk = 0;
   let clock = 0;
   let stillFor = 0;
   let fidget = -1;
@@ -183,7 +208,8 @@ export function createAnimator(avatar: Object3D, animations: AnimationClip[], ta
       for (const foot of feet) {
         foot.locked = foot.planted = false;
         foot.slip.set(0, 0, 0);
-        foot.twist = 0;
+        foot.twist = foot.heelOff = 0;
+        foot.free = RELEASE_TIME;
       }
       return 0;
     }
@@ -194,7 +220,10 @@ export function createAnimator(avatar: Object3D, animations: AnimationClip[], ta
     right = damp(right, moving * (Math.cos(yaw) * dx - Math.sin(yaw) * dz) / dt, 22, dt);
     turnRate = damp(turnRate, swing / dt, 12, dt);
     push = damp(push, (forward - priorForward) / dt, 10, dt);
-    if (pose.turn) turned = (turned + Math.abs(swing) / TURN_CLIP_ANGLE) % 1;
+    if (pose.turn) {
+      const degrees = table[turnClipFor(pose.turn)]?.degreesPerCycle || TURN_CLIP_DEGREES;
+      turned = (turned + Math.abs(swing) * 180 / Math.PI / degrees) % 1;
+    }
     // Turning sweeps the feet through an arc, so it needs steps of its own.
     return moving * (Math.hypot(dx, dz) + (pose.turn ? 0 : Math.abs(swing) * TURN_RADIUS));
   }
@@ -223,7 +252,7 @@ export function createAnimator(avatar: Object3D, animations: AnimationClip[], ta
       if (fidget >= fidgetTime - FADE) { stillFor = 0.001; fidget = -1; }
     }
 
-    const turnClip = pose.turn > 0 ? 'TurnLeft' : 'TurnRight';
+    const turnClip = turnClipFor(pose.turn);
     const next = pose.clip ?? (pose.turn && actions.has(turnClip) ? turnClip : fidget >= 0 ? 'IdleB' : 'gait');
     if (next !== state) {
       if (pose.turn) turned = 0;
@@ -252,13 +281,16 @@ export function createAnimator(avatar: Object3D, animations: AnimationClip[], ta
     }
   }
 
-  function solveLeg({ thigh, shin, foot, ankle, turnTo }: Foot) {
+  function solveLeg({ thigh, shin, foot, ankle, turnTo, loose }: Foot) {
     thigh.getWorldPosition(a);
     shin.getWorldPosition(b);
     foot.getWorldPosition(c);
     const upper = a.distanceTo(b);
     const lower = b.distanceTo(c);
-    const reach = clamp(a.distanceTo(ankle), Math.abs(upper - lower) + 0.01, (upper + lower) * 0.9985);
+    const wanted = a.distanceTo(ankle) / (upper + lower);
+    const give = SWING_REACH - SWING_EASE;
+    const eased = wanted < SWING_EASE ? wanted : SWING_REACH - give * Math.exp((SWING_EASE - wanted) / give);
+    const reach = clamp(mix(wanted, eased, loose) * (upper + lower), Math.abs(upper - lower) + 0.01, (upper + lower) * 0.996);
     const bend = (length: number) => Math.acos(clamp((upper * upper + lower * lower - length * length) / (2 * upper * lower), -1, 1));
     // Knees only fold one way: about the body's left-right axis, taken from the pose when it is clear.
     e.copy(X).applyQuaternion(heading);
@@ -272,12 +304,15 @@ export function createAnimator(avatar: Object3D, animations: AnimationClip[], ta
     if (foot.parent) foot.quaternion.copy(foot.parent.getWorldQuaternion(r).invert().multiply(turnTo));
   }
 
+  const runningShare = () => clamp((shown.Run ?? 0) + (shown.Sprint ?? 0), 0, 1);
+
   /** Holds a planted foot where it landed, and lets it step back under the hips when standing. */
   function plant(foot: Foot, other: Foot | undefined, ball: Vector3, height: number, active: boolean, dt: number) {
-    const standing = (gait.Idle ?? 0) > 0.95;
+    const standing = state === 'gait' && (gait.Idle ?? 0) > 0.95;
     // Short first and last steps barely clear the ground, so the phase says which foot is travelling.
+    // A run leaves the ground sooner than a walk.
     const step = (phase + foot.lead) % 1;
-    const swinging = state === 'gait' && !standing && step > 0.6 && step < 0.98;
+    const swinging = state === 'gait' && !standing && step > mix(0.6, 0.42, runningShare()) && step < 0.98;
     const near = !swinging && height < (foot.planted ? 0.02 : 0.012);
     if (!active || !near) foot.locked = false;
     else if (!foot.planted || (!foot.locked && foot.settle >= 1 && foot.slip.lengthSq() < 1e-4)) {
@@ -300,21 +335,70 @@ export function createAnimator(avatar: Object3D, animations: AnimationClip[], ta
     }
     const hurry = standing ? 1 : 1.7;
     if (foot.settle < 1) foot.settle = Math.min(1, foot.settle + dt * hurry / SETTLE_TIME);
-    if (!foot.locked) {
-      const keep = Math.exp(-14 * hurry * dt);
-      foot.slip.multiplyScalar(keep);
-      foot.twist *= keep;
+    if (foot.locked) {
+      foot.let.copy(foot.slip);
+      foot.letTwist = foot.twist;
+      foot.free = 0;
+    } else {
+      foot.free = Math.min(RELEASE_TIME, foot.free + dt * hurry / 1.7);
+      const keep = 1 - smoothstep(foot.free, 0, RELEASE_TIME);
+      foot.slip.copy(foot.let).multiplyScalar(keep);
+      foot.twist = foot.letTwist * keep;
     }
     // Any foot that is travelling has to clear the ground.
     c.copy(ball).add(foot.slip).setY(0);
     const pace = dt > 0 ? c.distanceTo(foot.at) / dt : 0;
     foot.at.copy(c);
-    foot.raise = damp(foot.raise, foot.locked ? 0 : CLEARANCE * smoothstep(pace, 0.1, 0.8), foot.locked ? 25 : 60, dt);
+    foot.raise = damp(foot.raise, foot.locked ? 0 : CLEARANCE * smoothstep(pace, 0.1, 0.8), 25, dt);
+  }
+
+  /** Turns a bone so that `tip` lies along a direction given in the body's own frame. */
+  function point(bone: Object3D, tip: Object3D, x: number, y: number, z: number, weight: number) {
+    bone.getWorldPosition(a);
+    tip.getWorldPosition(b).sub(a).normalize();
+    c.set(x, y, z).normalize().applyQuaternion(heading);
+    rotate(bone, q.identity().slerp(s.setFromUnitVectors(b, c), weight));
+    bone.updateWorldMatrix(false, true);
+  }
+
+  /** The run clip holds both hands out in front, so runners get a proper arm drive on top. */
+  function swingArms(weight: number) {
+    if (weight < 1e-3) return;
+    for (const { upper, fore, hand, wrist, side, lead } of arms) {
+      const { shoulder, elbow } = armPolish((phase + lead) % 1);
+      point(upper, fore, side * 0.22, -Math.cos(shoulder), -Math.sin(shoulder), weight);
+      point(fore, hand, -side * 0.2, -Math.cos(shoulder + elbow), -Math.sin(shoulder + elbow), weight);
+      hand.quaternion.slerp(wrist, weight);
+    }
+  }
+
+  /** Raises the heel of a trailing foot about its ball, so the leg never has to lock straight. */
+  function rollUp(foot: Foot, dt: number) {
+    foot.thigh.getWorldPosition(a);
+    const leg = a.distanceTo(foot.shin.getWorldPosition(b)) + b.distanceTo(foot.foot.getWorldPosition(c));
+    const trailing = -c.subVectors(a, foot.ankle).applyQuaternion(r.copy(heading).invert()).z;
+    const limit = leg * mix(FULL_REACH, TRAIL_REACH, smoothstep(trailing, 0, 0.35));
+    const pivot = b.copy(foot.ball).applyQuaternion(foot.turnTo);
+    const raised = (angle: number) => c.copy(pivot).negate().applyQuaternion(about(X, -angle)).add(pivot).add(foot.ankle);
+    let need = 0;
+    if (foot.locked && trailing > 0 && raised(0).distanceTo(a) > limit) {
+      let high = HEEL_OFF;
+      for (let step = 0; step < 7; step += 1) {
+        const middle = (need + high) / 2;
+        if (raised(middle).distanceTo(a) > limit) need = middle; else high = middle;
+      }
+      // Out of heel to give: time to lift the foot.
+      if (need > HEEL_OFF * 0.9) foot.locked = false;
+    }
+    foot.heelOff = foot.locked ? Math.max(need, damp(foot.heelOff, need, 12, dt)) : damp(foot.heelOff, 0, 12, dt);
+    if (foot.heelOff < 1e-3) return;
+    foot.ankle.copy(raised(foot.heelOff));
+    foot.turnTo.premultiply(about(X, -foot.heelOff));
   }
 
   function layer(pose: AvatarPose, dt: number) {
     const still = pose.reduced ? 0 : 1;
-    const run = clamp((shown.Run ?? 0) + (shown.Sprint ?? 0), 0, 1);
+    const run = runningShare();
     let grounded = 0;
     for (const [name, weight] of Object.entries(shown)) if (motions[name] || /^(Idle|Turn)/.test(name)) grounded += weight;
     grounded = clamp(grounded, 0, 1);
@@ -352,15 +436,18 @@ export function createAnimator(avatar: Object3D, animations: AnimationClip[], ta
       const hip = pelvis.getWorldPosition(a).y - root.y;
       shift(pelvis, hips.sway * amount + breath - Math.sin(lean.roll) * hip * 0.8, hips.lift * amount, -Math.sin(lean.pitch) * hip * 0.5);
       rotate(pelvis, about(Z, hips.roll * amount + lean.roll));
-      rotate(pelvis, about(X, -lean.pitch));
+      rotate(pelvis, about(X, -lean.pitch - RUN_LEAN * 0.4 * amount * running));
       rotate(pelvis, about(Y, hips.yaw * amount));
       pelvis.updateWorldMatrix(false, true);
       if (chest) {
         rotate(chest, about(Z, -hips.roll * amount * 0.8 - breath * 1.5));
         rotate(chest, about(Y, -hips.yaw * amount * 1.7));
+        rotate(chest, about(X, -RUN_LEAN * 0.6 * amount * running));
         chest.updateWorldMatrix(false, true);
       }
     }
+
+    swingArms(polish * running);
 
     // A glance: the head leads, the neck and chest help.
     let aim = { yaw: 0, pitch: 0 };
@@ -393,12 +480,13 @@ export function createAnimator(avatar: Object3D, animations: AnimationClip[], ta
       foot.ankle.sub(ball).applyQuaternion(twist).add(ball).addScaledVector(foot.slip, grounded);
       foot.ankle.y += foot.settle < 1 ? Math.sin(foot.settle * Math.PI) * 0.035 : 0;
       foot.turnTo.premultiply(twist);
+      rollUp(foot, dt);
       // Blends and heel rolls may dip under the ground by a few millimetres.
       const under = Math.min(c.copy(foot.ball).applyQuaternion(foot.turnTo).y, c.copy(foot.heel).applyQuaternion(foot.turnTo).y);
       foot.ankle.y = Math.max(foot.ankle.y, root.y - under + foot.raise);
       // Sink the hips just enough for the longer steps and leans.
       foot.thigh.getWorldPosition(b);
-      const length = (b.distanceTo(foot.shin.getWorldPosition(c)) + c.distanceTo(foot.foot.getWorldPosition(d))) * 0.998;
+      const length = (b.distanceTo(foot.shin.getWorldPosition(c)) + c.distanceTo(foot.foot.getWorldPosition(d))) * FULL_REACH;
       const across = Math.hypot(b.x - foot.ankle.x, b.z - foot.ankle.z);
       const sink = b.y - foot.ankle.y - Math.sqrt(Math.max(0, length * length - across * across));
       if (foot.planted) drop = Math.max(drop, sink);
@@ -408,9 +496,14 @@ export function createAnimator(avatar: Object3D, animations: AnimationClip[], ta
         foot.settle = 0;
       }
     });
-    if (drop > 0) shift(pelvis, 0, -Math.min(drop, HIP_SINK) * grounded, 0);
+    // Eased, or the hips would bounce each time a stretched foot lets go.
+    sunk = damp(sunk, Math.min(drop, HIP_SINK), 40, dt);
+    if (sunk > 1e-4) shift(pelvis, 0, -sunk * grounded, 0);
     pelvis.updateWorldMatrix(false, true);
-    feet.forEach(solveLeg);
+    for (const foot of feet) {
+      foot.loose = damp(foot.loose, foot.planted ? 0 : 1, foot.planted ? 30 : 16, dt);
+      solveLeg(foot);
+    }
   }
 
   return {

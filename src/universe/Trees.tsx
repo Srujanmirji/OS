@@ -1,3 +1,4 @@
+import { useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import {
   BufferGeometry, CanvasTexture, Color, CylinderGeometry, DoubleSide, Euler, Float32BufferAttribute, Matrix4,
@@ -6,6 +7,7 @@ import {
 import type { InstancedMesh, WebGLProgramParametersWithUniforms } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { air } from './atmosphere';
+import { drawsInSoftware } from '../world/gpu';
 import { lamps, planting } from './buildings';
 
 /** The same trees on every visit. */
@@ -150,14 +152,15 @@ function Leaves({ plants, geometry, material, shadow }: { plants: Plant[]; geome
 /** The planting beds, their undergrowth and a treeline beyond the plaza, in three draws. */
 export function Trees({ high }: { high: boolean }) {
   const trunks = useRef<InstancedMesh>(null);
+  const plain = useThree(({ gl }) => drawsInSoftware(gl));
   const grove = useMemo(() => {
     const map = paintLeaves();
     const material = new MeshStandardMaterial({ map, alphaTest: 0.42, side: DoubleSide, roughness: 0.78 });
     material.onBeforeCompile = (shader) => leafShader(shader, high);
     material.customProgramCacheKey = () => `leaves ${high}`;
     const bark = new MeshStandardMaterial({ color: '#33291f', roughness: 0.95 });
-    return { ...plantOut(), map, material, bark, crown: growCrown(high ? 340 : 170, high ? 0.26 : 0.34, 3), bush: growCrown(70, 0.4, 9), trunk: growTrunk() };
-  }, [high]);
+    return { ...plantOut(), map, material, bark, crown: plain ? growCrown(42, 0.5, 3) : growCrown(high ? 340 : 170, high ? 0.26 : 0.34, 3), bush: growCrown(plain ? 14 : 70, plain ? 0.7 : 0.4, 9), trunk: growTrunk() };
+  }, [high, plain]);
   useEffect(() => () => [grove.map, grove.material, grove.bark, grove.crown, grove.bush, grove.trunk].forEach((part) => part.dispose()), [grove]);
   useLayoutEffect(() => {
     const matrix = new Matrix4();

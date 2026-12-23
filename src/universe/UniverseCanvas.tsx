@@ -12,6 +12,7 @@ import { AnimatedAvatar } from '../world/AnimatedAvatar';
 import type { AvatarSample } from '../world/AnimatedAvatar';
 import { StudioAsset } from '../world/StudioAsset';
 import { Effects, PLAZA_LOOK, ROOM_LOOK } from '../world/Effects';
+import { drawsInSoftware } from '../world/gpu';
 import { Grade } from '../world/grade';
 import { StudioQuality } from '../world/StudioQuality';
 import type { Quality } from '../preferences/quality';
@@ -124,7 +125,7 @@ function BuildingSign({ building }: { building: Building }) {
   useEffect(() => () => sign.dispose(), [sign]);
   return (
     <group position={building.position} rotation={[0, building.facing, 0]}>
-      <mesh position={[0, 3.39, building.size[2] / 2 + 0.328]}>
+      <mesh position={[0, 3.39, building.size[2] / 2 + 0.37]}>
         <planeGeometry args={[3.2, 1]} />
         <meshBasicMaterial map={sign} toneMapped={false} fog={false} />
       </mesh>
@@ -152,7 +153,8 @@ function GreyboxBuilding({ building }: { building: Building }) {
 
 function CampusArt({ high }: { high: boolean }) {
   const { scene } = useLoader(GLTFLoader, campusUrl);
-  useLayoutEffect(() => dressCampus(scene, high), [scene, high]);
+  const plain = useThree(({ gl }) => drawsInSoftware(gl));
+  useLayoutEffect(() => dressCampus(scene, high, plain), [scene, high, plain]);
   return <primitive object={scene} />;
 }
 

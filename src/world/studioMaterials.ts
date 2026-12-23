@@ -35,10 +35,12 @@ function washWalls(shader: WebGLProgramParametersWithUniforms) {
     .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       vec3 face = normalize(vFace);
       float along = 9., drop = max(3. - vWorld.y, 0.);
-      if (abs(face.x) > .7 && (face.x > 0. || vWorld.z > 1.97)) along = vWorld.z + .28;
+      if (abs(face.x) > .7) along = vWorld.z + .28;
       else if (face.z < -.7) along = vWorld.x;
+      // The window wall keeps its spots clear of the glass.
+      float reach = face.x < -.7 ? smoothstep(1.5, 2.7, vWorld.z) : 1.;
       float off = (fract(along / ${SPOT_SPACING.toFixed(1)} + .5) - .5) * ${SPOT_SPACING.toFixed(1)} / (.08 + .30 * drop);
-      float pool = along > 8. ? 0. : exp(-off * off) * exp(-drop * .62) * smoothstep(0., .22, drop);
+      float pool = along > 8. ? 0. : reach * exp(-off * off) * exp(-drop * .62) * smoothstep(0., .22, drop);
       totalEmissiveRadiance += diffuseColor.rgb * (vec3(1., .56, .27) * 2.6 * pool + vec3(1., .62, .36) * .05);
       // Corners gather shade where two surfaces meet.
       vec3 inset = vec3(3. - abs(vWorld.x), min(vWorld.y, 3. - vWorld.y), min(vWorld.z + 2.5, 4.7 - vWorld.z)) + abs(face) * 9.;

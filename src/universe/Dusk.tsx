@@ -8,6 +8,7 @@ import {
 import type { BufferGeometry } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { AFTERGLOW, air, makeNoise, MOON, SKY } from './atmosphere';
+import { drawsInSoftware } from '../world/gpu';
 import { buildings, doorstep, lamps } from './buildings';
 import { wetStone } from './campusMaterials';
 import { Trees } from './Trees';
@@ -15,9 +16,9 @@ import { Trees } from './Trees';
 const SKY_RADIUS = 130;
 const LANTERN = 3.5;
 
-function makeSky() {
+function makeSky(plain: boolean) {
   const sky = new Mesh(new SphereGeometry(SKY_RADIUS, 32, 24), new ShaderMaterial({
-    side: BackSide, depthWrite: false, fog: false,
+    side: BackSide, depthWrite: false, fog: false, defines: plain ? {} : { CLOUDS: '' },
     uniforms: { uNoise: air.noise, uTime: air.time },
     vertexShader: `varying vec3 vDirection;
       void main() { vDirection = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
@@ -51,7 +52,7 @@ function addProbeCampus(scene: Scene) {
 /** The dusk dome. `probe` also bakes reflections from it, which costs every lit pixel a lookup. */
 function Sky({ probe: bakes, reducedMotion }: { probe: boolean; reducedMotion: () => boolean }) {
   const { gl, scene } = useThree();
-  const sky = useMemo(makeSky, []);
+  const sky = useMemo(() => makeSky(drawsInSoftware(gl)), [gl]);
   useLayoutEffect(() => {
     const noise = makeNoise();
     air.noise.value = noise;
@@ -79,7 +80,7 @@ function Sky({ probe: bakes, reducedMotion }: { probe: boolean; reducedMotion: (
       material.dispose();
     }
     scene.environment = probe.texture;
-    scene.environmentIntensity = 0.9;
+    scene.environmentIntensity = 0.6;
     return () => {
       scene.environment = null;
       probe.dispose();
@@ -166,7 +167,7 @@ function Lamps({ lit }: { lit: boolean }) {
 export function Dusk({ high, reducedMotion }: { high: boolean; reducedMotion: () => boolean }) {
   return (
     <>
-      <fogExp2 attach="fog" args={['#dcdcec', 0.0105]} />
+      <fogExp2 attach="fog" args={['#cfd3ea', 0.0095]} />
       <Sky probe={high} reducedMotion={reducedMotion} />
       <hemisphereLight args={high ? ['#7d92cc', '#3b2a26', 0.35] : ['#8296d0', '#4c3a38', 1.7]} />
       <directionalLight

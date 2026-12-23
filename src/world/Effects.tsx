@@ -7,6 +7,7 @@ import type { Camera, Scene, WebGLRenderer } from 'three';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { drawsInSoftware } from './gpu';
 
 const VERTEX = /* glsl */ `
   varying vec2 vUv;
@@ -21,13 +22,7 @@ export const STUDIO_LOOK: Look = { radius: 0.42, occlusion: 0.9, bloom: 0.11, th
 export const ROOM_LOOK: Look = { ...STUDIO_LOOK, bloom: 0.07, threshold: 2.8 };
 
 /** Phones and software renderers keep the plain path, whatever quality is chosen. */
-function canAfford(gl: WebGLRenderer) {
-  if (matchMedia('(pointer: coarse)').matches) return false;
-  const context = gl.getContext();
-  const info = context.getExtension('WEBGL_debug_renderer_info');
-  const name = info ? String(context.getParameter(info.UNMASKED_RENDERER_WEBGL)) : '';
-  return !/swiftshader|llvmpipe|basic render/i.test(name);
-}
+const canAfford = (gl: WebGLRenderer) => !matchMedia('(pointer: coarse)').matches && !drawsInSoftware(gl);
 
 function makeChain(gl: WebGLRenderer, scene: Scene, camera: Camera) {
   const frame = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });
@@ -82,10 +77,14 @@ function makeChain(gl: WebGLRenderer, scene: Scene, camera: Camera) {
     render(look: Look, near: number, far: number) {
       const next = gl.getDrawingBufferSize(size);
       if (next.x !== frame.width || next.y !== frame.height) {
+        // Soft passes gain nothing from dense screens, so they shrink further there.
+        const density = Math.max(1, gl.getPixelRatio());
+        frame.samples = density > 1.5 ? 2 : 4;
         frame.setSize(next.x, next.y);
         lit.setSize(next.x, next.y);
-        occlusion.setSize(Math.ceil(next.x / 2), Math.ceil(next.y / 2));
-        bloom.setSize(next.x, next.y);
+        const coarse = density > 1.5 ? 3 : 2;
+        occlusion.setSize(Math.ceil(next.x / coarse), Math.ceil(next.y / coarse));
+        bloom.setSize(next.x / density, next.y / density);
       }
       gl.setRenderTarget(frame);
       gl.render(scene, camera);

@@ -86,6 +86,7 @@ export const SKY = /* glsl */ `
     vec3 grid = view * 118., cell = floor(grid);
     float star = step(.9955, starHash(cell)) * smoothstep(.17, .03, length(fract(grid) - .5)) * smoothstep(.16, .5, height);
     float hush = 1.;
+    #ifdef CLOUDS
     if (view.y > .015) {
       vec2 deck = view.xz / (height + .16);
       vec4 high = texture2D(uNoise, deck * vec2(.075, .11) + uTime * .0007);
@@ -99,6 +100,7 @@ export const SKY = /* glsl */ `
       color = mix(color, mix(vec3(.042, .044, .092), underside, .18 + .72 * lit * smoothstep(.72, .5, low)), bank * .74);
       hush = (1. - wisps) * (1. - bank);
     }
+    #endif
     color += vec3(.17, .092, .052) * exp(-height * 15.);
     return color + star * hush * (.35 + starHash(cell + 2.)) * vec3(.8, .88, 1.);
   }`;

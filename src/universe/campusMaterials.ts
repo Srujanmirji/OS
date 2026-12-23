@@ -185,7 +185,7 @@ function wetShader(shader: Shader) {
       vec4 grit = texture2D(uNoise, at * .62), worn = texture2D(uNoise, at * .07 + slab * .13), low = texture2D(uNoise, at * .031);
       // Water gathers where the ground dips, and each slab sits a little proud of its joint.
       float dip = low.r * .62 + texture2D(uNoise, at * .11 + .4).g * .38;
-      float wet = smoothstep(.44, .60, dip + seam * .05 - worn.a * .04);
+      float wet = smoothstep(.40, .56, dip + seam * .05 - worn.a * .04);
       float upward = step(.5, face.y);
       wet *= upward;
       diffuseColor.rgb *= (.66 + .5 * cellHash(slab)) * (.72 + .5 * worn.r) * (.78 + .4 * grit.a) * (1. - .55 * seam);
@@ -202,7 +202,7 @@ function wetShader(shader: Shader) {
     .replace('#include <opaque_fragment>', `
       vec3 eye = vWorld - cameraPosition;
       float span = length(eye), facing = max(-eye.y / span, 0.);
-      float fresnel = .10 + .90 * pow(1. - facing, 3.4);
+      float fresnel = .10 + .90 * pow(1. - facing, 3.);
       vec2 tilt = (texture2D(uNoise, at * .9 + uTime * .013).rg + texture2D(uNoise, at * 1.7 - uTime * .017).ba - 1.) * .5;
       float near = smoothstep(15., 3., span);
       if (near * wet > .01) tilt += (ringTilt(at * 1.6, 0.) + ringTilt(at * 2.3 + .5, 11.)) * near * .9;
@@ -214,7 +214,7 @@ function wetShader(shader: Shader) {
       } else {
         vec2 mirrorUv = vMirrorUv.xy / vMirrorUv.w + (tilt + (grit.ab - .5) * (1. - wet)) * mix(.020, .010, wet);
         // Rough stone reads lower mips, and smears towards the viewer the way real wet paving does.
-        float blur = mix(3.1 + worn.b, .35, wet), stretch = mix(.045, .008, wet);
+        float blur = mix(2.3 + worn.b, .1, wet), stretch = mix(.050, .007, wet);
         float dither = cellHash(gl_FragCoord.xy) - .5;
         reflected = vec3(0.);
         for (int i = -2; i <= 2; i++) reflected += min(textureLod(uMirror, mirrorUv + vec2(0., (float(i) + dither) * stretch), blur).rgb, 6.);
@@ -247,6 +247,7 @@ const glassShader = (warm: boolean) => (shader: Shader) => {
       vec3 hit = from + into * reach;
       float seed = door ? .3 : cellHash(id + ${warm ? '1.' : '5.'});
       vec3 paint = mix(vec3(.44, .27, .15), vec3(.24, .22, .20), seed);
+      vec3 screens = vec3(0.);
       vec2 side = reach == wall.z ? hit.xy : hit.zy;
       if (reach == wall.y) paint *= hit.y > 1. ? .8 : .22;
       else {
@@ -261,8 +262,12 @@ const glassShader = (warm: boolean) => (shader: Shader) => {
         paint *= mix(mix(1., .25, step(max(frame.x, frame.y), 0.)), 1., shelved);
         // The Company keeps desks and screens where the others keep books.
         if (vWorld.x > 10.) {
-          vec2 screen = abs(vec2(fract(side.x / 1.05) - .5, side.y - 1.08)) - vec2(.32, .2);
-          paint = mix(vec3(.34, .30, .27) * step(.74, side.y) + .05, vec3(.26, .52, .85) * (.6 + .8 * cellHash(floor(side * vec2(9., 14.)))), step(max(screen.x, screen.y), 0.));
+          vec2 cell = vec2(fract(side.x / 1.05) - .5, side.y - 1.08), screen = abs(cell) - vec2(.32, .2);
+          paint = vec3(.34, .30, .27) * step(.74, side.y) + .05;
+          float lit = step(max(screen.x, screen.y), 0.), row = floor(cell.y * 26.);
+          float line = step(cell.x + .28, .14 + .36 * cellHash(vec2(row, floor(side.x / 1.05)))) * step(-.28, cell.x) * step(.45, fract(cell.y * 26.));
+          paint *= 1. - lit;
+          screens = lit * mix(vec3(.035, .075, .16), vec3(.42, .62, .95), line * .8);
         }
         paint *= mix(.3, 1., smoothstep(.08, .12, side.y));
       }
@@ -275,8 +280,8 @@ const glassShader = (warm: boolean) => (shader: Shader) => {
       float pendant = smoothstep(.10, .05, length(from + into * nearest - bulb));
       vec3 lamplight = mix(vec3(1., .55, .22), vec3(1., .68, .38), seed);
       vec3 inside = paint * lamplight * (glow + .20) + lamplight * pendant * 3.6;
-      inside *= mix(1., .62, smoothstep(1., .2, from.y));
-      ${warm ? 'totalEmissiveRadiance = inside * 2.5;' : `
+      inside = inside * mix(1., .62, smoothstep(1., .2, from.y)) + screens;
+      ${warm ? 'totalEmissiveRadiance = inside * 3.;' : `
       float distant = step(32., length(vWorld.xz));
       float on = step(.6, seed) * (1. - distant);
       totalEmissiveRadiance = door ? inside * 1.5 : inside * mix(.05, .62, on) * (1. - distant * .9);`}`)
@@ -313,8 +318,8 @@ const surfaces: [RegExp, Finish][] = [
   [/^(Bronze|Blackened steel)$/, 'metal'], [/^Planting soil$/, 'soil'],
 ];
 
-/** Relights the cached campus for dusk. Safe to repeat on every visit, at either quality. */
-export function dressCampus(scene: Object3D, high: boolean) {
+/** Relights the cached campus for dusk. Safe to repeat on every visit, at either quality. `plain` skips the surface shaders. */
+export function dressCampus(scene: Object3D, high: boolean, plain: boolean) {
   const ground: Mesh[] = [];
   baked.value = high ? 0 : 1;
   scene.traverse((object) => {
@@ -340,6 +345,11 @@ export function dressCampus(scene: Object3D, high: boolean) {
     }
     if (name === 'Blackened steel') material.metalness = high ? 0.7 : 0.2;
     if (name === 'Asphalt') material.color.set('#262a33');
+    if (name === 'Warm glass') {
+      material.emissive = new Color('#ff9a45');
+      material.emissiveIntensity = 1.2;
+    }
+    if (plain) return;
     const finish = surfaces.find(([pattern]) => pattern.test(name))?.[1];
     const compile = wet ? wetShader
       : finish ? surfaceShader(finish)

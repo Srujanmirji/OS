@@ -435,14 +435,14 @@ const fin = (slug: string, index: number): Bay => {
     plates: [{ at: [-side * 1.475, 2.68], width: 1.17, height: 0.56, shows: 'name' }, { at: [side * 0.605, 2.68], width: 2.91, height: 0.56, shows: 'about' }],
     cover: { at: [side * 0.605, 1.43], width: 2.75 }, phone: { at: [-side * 1.475, 1.43], width: 0.82 }, wash: { at: [0, 3.22], width: 3.6 },
     // From the panel's own face out to the aisle, so walking right up to a screen never loses it.
-    stops: [{ aside: -side * 1.3, out: 3.7, radius: 2.6, aisle: true }, { aside: -side * 1.3, out: 1.1, radius: 1.5 }, { aside: side, out: 1.1, radius: 1.5 }],
+    stops: [{ aside: -side * 1.3, out: 3.7, radius: 2.6, aisle: true }, { aside: -side * 1.3, out: 1.1, radius: 1.35 }, { aside: side, out: 1.1, radius: 1.5 }],
   };
 };
 const PLANS: Bay[] = [
   ...['vision3d', 'trust-analyzer', 'tanvo'].map(fin),
   {
     slug: 'srujan-os', standing: false, at: [0, 0, -DEPTH / 2], turn: 0, plates: [{ at: [2.14, 2.51], width: 1.6, height: 1.9, shows: 'both' }],
-    cover: { at: [-0.55, 2.66], width: 3.5 }, phone: { at: [-2.95, 2.66], width: 1 }, wash: { at: [-0.55, 4.05], width: 4 }, stops: [{ aside: 0, out: 4.4, radius: 2, aisle: true }],
+    cover: { at: [-0.55, 2.66], width: 3.5 }, phone: { at: [-2.95, 2.66], width: 1 }, wash: { at: [-0.55, 4.05], width: 4 }, stops: [{ aside: 0, out: 3.8, radius: 2, aisle: true }],
   },
 ];
 const BAYS = PLANS.flatMap((plan) => portfolio.projects.filter(({ slug }) => slug === plan.slug).slice(0, 1).map((project) => ({ ...plan, project })));

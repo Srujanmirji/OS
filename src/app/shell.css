@@ -821,6 +821,10 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
   .universe[data-open] .universe-map { visibility: hidden; }
   /* The address goes to the top, beside the help key, because the avatar's legs are above the buttons. */
   .universe[data-inside] .universe-prompt { inset: 4.75rem var(--space-sm) var(--space-sm) var(--hud); display: flex; flex-direction: column; align-items: end; justify-content: end; }
+  /* One button to a row, because the Move pad needs the other half of the screen. */
+  .universe-pair { flex-direction: column; align-items: end; }
+  .universe-copy { min-inline-size: 0; }
+  .universe:has(.universe-note) .world-hint { opacity: 0; }
   .universe-note { align-self: start; margin-block-end: auto; margin-inline-start: calc(var(--tap) + var(--space-xs)); }
 }
 

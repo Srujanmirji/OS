@@ -72,7 +72,9 @@ export class Parts {
     // Boards from one tree still differ a little.
     if (kind === 'wood') paint.multiplyScalar(0.86 + ((seed * 0.618) % 1) * 0.28);
     const count = part.getAttribute('position').count;
-    part.setAttribute('color', new Float32BufferAttribute(Array.from({ length: count }, () => paint.toArray()).flat(), 3));
+    const colors = new Float32Array(count * 3);
+    for (let index = 0; index < count; index += 1) paint.toArray(colors, index * 3);
+    part.setAttribute('color', new Float32BufferAttribute(colors, 3));
     this.list.push({ kind, part });
     return this;
   }
@@ -171,12 +173,11 @@ function paintBrushed(context: CanvasRenderingContext2D, size: number) {
 
 /** Plaster, card and enamel: soft mottling with a fine tooth. */
 function paintMottle(context: CanvasRenderingContext2D, size: number) {
-  for (let spot = 0; spot < 7000; spot += 1) {
-    const broad = spot % 40 === 0;
-    const radius = broad ? 20 + scatter(spot, 0.291) * 60 : 0.6 + scatter(spot, 0.291) * 1.1;
-    context.fillStyle = spot % 3 ? '#000000' : '#ffffff';
-    context.globalAlpha = broad ? 0.012 : 0.07;
-    const [x, y] = [scatter(spot) * size, scatter(spot, 0.755) * size];
+  context.globalAlpha = 0.012;
+  for (let cloud = 0; cloud < 170; cloud += 1) {
+    const radius = 20 + scatter(cloud, 0.291) * 60;
+    const [x, y] = [scatter(cloud) * size, scatter(cloud, 0.755) * size];
+    context.fillStyle = cloud % 3 ? '#000000' : '#ffffff';
     // Drawn again across each edge, so the tile has no seam.
     for (const dx of [-size, 0, size]) for (const dy of [-size, 0, size]) {
       if (x + dx < -radius || x + dx > size + radius || y + dy < -radius || y + dy > size + radius) continue;
@@ -184,6 +185,12 @@ function paintMottle(context: CanvasRenderingContext2D, size: number) {
       context.arc(x + dx, y + dy, radius, 0, Math.PI * 2);
       context.fill();
     }
+  }
+  context.globalAlpha = 0.07;
+  for (let grit = 0; grit < 5000; grit += 1) {
+    const side = 1 + scatter(grit, 0.291) * 2;
+    context.fillStyle = grit % 3 ? '#000000' : '#ffffff';
+    context.fillRect(scatter(grit) * (size - side), scatter(grit, 0.755) * (size - side), side, side);
   }
 }
 

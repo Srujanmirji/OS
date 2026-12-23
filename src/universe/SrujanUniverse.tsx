@@ -90,7 +90,7 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
   /** The control that E presses: whatever the prompt offers right now. */
   const primary = useRef<HTMLElement | null>(null);
   const pressedByKey = useRef(false);
-  const movedAt = useRef(-Infinity);
+  const fadedAt = useRef(-Infinity);
   const setPrimary = useCallback((element: HTMLElement | null) => { primary.current = element; }, []);
   const [near, setNear] = useState<BuildingId | null>(null);
   const [arrival, setArrival] = useState<BuildingId | 'plaza' | null>('plaza');
@@ -174,7 +174,7 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
     setArrival(null);
     setInside(into ? id : null);
     setCameOut(Boolean(inside) && !into);
-    movedAt.current = performance.now();
+    if (into || inside) fadedAt.current = performance.now();
     link.destination = { id, inside: into };
   }
 
@@ -210,7 +210,7 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
     if (event.code === 'KeyE' && !event.repeat && primary.current) {
       event.preventDefault();
       // A second press at a door would act on a room that the fade still covers.
-      if (!reducedMotion() && performance.now() - movedAt.current < FADE_MS) return;
+      if (!reducedMotion() && performance.now() - fadedAt.current < FADE_MS) return;
       pressedByKey.current = true;
       primary.current.click();
       pressedByKey.current = false;

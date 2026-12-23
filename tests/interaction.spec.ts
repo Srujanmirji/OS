@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { buildings, doorstep, nearestDoor } from '../src/universe/buildings';
-import { canReachPC, transition } from '../src/interactions/sequence';
+import { canReachPC, cinematicDelta, timing, transition } from '../src/interactions/sequence';
 import type { Phase, Sequence } from '../src/interactions/sequence';
 import { QUALITY_STORAGE_KEY } from '../src/preferences/quality';
 
@@ -57,6 +57,16 @@ test('eligibility rejects occlusion and uses a wider radius only to retain an ac
   expect(canReachPC(true, 1.6, true)).toBe(true);
   expect(canReachPC(true, 1.3, false)).toBe(false);
   expect(canReachPC(true, 1.8, true)).toBe(false);
+});
+
+test('slow cinematic frames retain the power cue and finish before the phase watchdog', () => {
+  expect(cinematicDelta(1 / 60)).toBe(1 / 60);
+  expect(cinematicDelta(10)).toBeLessThan(timing.boot * 0.48);
+  for (const duration of [timing.sit, timing.boot, timing.handoff]) {
+    // One frame every 750 ms used to exhaust the six-second fallback timer.
+    const frames = Math.ceil(duration / cinematicDelta(0.75));
+    expect(frames * 0.75).toBeLessThan(6);
+  }
 });
 
 test('cancelling each cinematic phase invalidates callbacks and permits a new start', () => {
@@ -308,9 +318,6 @@ test('clicking the 3D computer initiates the handoff', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const { studio } = await approachComputer(page);
   const canvas = studio.locator('canvas');
-  const bounds = await canvas.boundingBox();
-  if (!bounds) throw new Error('The studio canvas has no bounds.');
-
   // Wait for the final PC model and a presented frame before ray-testing it.
   // The camera can still be settling after the final movement input.
   await page.waitForFunction(() => performance.getEntriesByType('resource')
@@ -323,11 +330,13 @@ test('clicking the 3D computer initiates the handoff', async ({ page }) => {
     return canvas.evaluate((element) => element.style.cursor === 'pointer');
   }
 
-  // Probe the centre of the mesh rather than the edge of a moving silhouette.
-  // Repeat the scan if the visible hit area changes between hover and click.
+  // A slow last movement frame can leave the avatar further along the aisle.
+  // Sample the full projected range of the case after the screenshot scrolls.
   await expect(async () => {
-    for (const yRatio of [0.44, 0.4, 0.48, 0.36]) {
-      for (const xRatio of [0.4, 0.44, 0.36, 0.48, 0.52]) {
+    const bounds = await canvas.boundingBox();
+    if (!bounds) throw new Error('The studio canvas has no bounds.');
+    for (const yRatio of [0.5, 0.44, 0.56]) {
+      for (const xRatio of [0.46, 0.5, 0.42, 0.38, 0.54, 0.34, 0.3, 0.26, 0.22, 0.58]) {
         const x = bounds.x + bounds.width * xRatio;
         const y = bounds.y + bounds.height * yRatio;
         if (!(await overComputer(x - 5, y)) || !(await overComputer(x + 5, y)) || !(await overComputer(x, y))) continue;

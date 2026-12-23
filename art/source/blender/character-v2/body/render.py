@@ -42,6 +42,7 @@ def aim(rig, name, direction):
 def pose(rig, name):
     for bone in rig.pose.bones:
         bone.matrix_basis = Matrix()
+    bpy.context.view_layer.update()  # the drop below reads the pelvis matrix
     if name == 'rest':
         return
     spec = POSES[name]
@@ -90,9 +91,9 @@ def pose(rig, name):
     bpy.context.view_layer.update()
 
 
-def lamp(name, place, target, energy, size, colour):
+def lamp(name, place, target, energy, size, colour, specular=1):
     light = bpy.data.lights.new(name, 'AREA')
-    light.energy, light.size, light.color = energy, size, colour
+    light.energy, light.size, light.color, light.specular_factor = energy, size, colour, specular
     obj = bpy.data.objects.new(name, light)
     bpy.context.scene.collection.objects.link(obj)
     obj.location = place
@@ -116,7 +117,7 @@ def stage(mode):
     if mode == 'studio':
         sky.inputs[0].default_value, sky.inputs[1].default_value = (.60, .63, .68, 1), .60
         lamp('Key', (2.0, -3.0, 2.8), target, 170, 1.5, (1, .96, .90))
-        lamp('Fill', (-2.8, -2.2, 1.7), target, 50, 2.5, (.88, .93, 1))
+        lamp('Fill', (-2.8, -2.2, 1.7), target, 50, 2.5, (.88, .93, 1), .08)  # else the lenses mirror the softbox
         lamp('Rim', (-1.5, 2.8, 2.6), target, 95, 1.1, (1, 1, 1))
         lamp('Back', (2.0, 2.6, 2.3), target, 80, 1.4, (1, .98, .95))
         floor, rough = (.36, .36, .37, 1), .7
@@ -168,6 +169,8 @@ SHOTS = {  # pose, azimuth, target, options
     'stride': ('stride', 60, FULL, dict(distance=4.6, size=(900, 1300))),
     'stride-front': ('stride', 10, FULL, BODY),
     'seated': ('sit', 48, (0, -.15, .66), dict(distance=3.8, size=(1000, 1200))),
+    'seated-back': ('sit', 150, (0, 0, .75), dict(distance=2.8, size=(1000, 1200), pitch=14)),
+    'reach-back': ('reach', 160, (0, 0, 1.1), dict(distance=2.6, size=(1000, 1200), pitch=12)),
     'reach': ('reach', -50, (0, -.2, .87), dict(distance=4.6, size=(900, 1300))),
 }
 

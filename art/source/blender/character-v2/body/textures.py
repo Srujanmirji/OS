@@ -180,7 +180,7 @@ def clean_shoe(sources, folder):
     edge = np.minimum.outer(np.minimum(np.arange(y1 - y0), np.arange(y1 - y0)[::-1]), np.full(x1 - x0, 99)).clip(0, 6) / 6
     edge = edge * (np.minimum(np.arange(x1 - x0), np.arange(x1 - x0)[::-1]).clip(0, 6) / 6)
     photo[y0:y1, x0:x1] = photo[y0:y1, x0:x1] * (1 - edge[..., None]) + patch * edge[..., None]
-    path = folder / 'shoe-source.webp'
+    path = Path(bpy.app.tempdir) / 'shoe-source.webp'  # bake input only
     atlas.save(photo[..., :3], path)
     return path
 

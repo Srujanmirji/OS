@@ -1,0 +1,43 @@
+import { use, useState } from 'react';
+import type { ReactNode } from 'react';
+import manifest from '../../art/exports/rooms/studio/manifest.json' with { type: 'json' };
+import { RoomShell } from '../universe/interiors/RoomShell';
+import { loadRoom, readManifest } from '../universe/interiors/shellFiles';
+import { ROOM_MIDDLE } from './room';
+
+// Modelled and baked by art/source/blender/rooms-v2/studio.py. Move furniture there, then in room.ts.
+const room = readManifest(manifest);
+
+/** Longest the first frame may wait for the room. After that the bare walls stand in until it arrives. */
+const PATIENCE_MS = 7000;
+const arrivals = new Map<boolean, Promise<void>>();
+
+function arrival(high: boolean) {
+  const waiting = arrivals.get(high) ?? Promise.race([
+    loadRoom(room, high).then(() => undefined, () => undefined),
+    new Promise<void>((resolve) => { setTimeout(resolve, PATIENCE_MS); }),
+  ]);
+  arrivals.set(high, waiting);
+  return waiting;
+}
+
+/** Holds back the canvas until the studio is there to be seen. A failed or slow download only ends the wait. */
+export function StudioArrival({ high }: { high: boolean }) {
+  // A later change of quality loads behind the room on screen instead.
+  const [first] = useState(high);
+  use(arrival(first));
+  return null;
+}
+
+/** The baked room. `greybox` stands in for its furniture if the files never come. */
+export function StudioRoom({ high, greybox, onFailure }: { high: boolean; greybox: ReactNode; onFailure: () => void }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <>
+      <group position={[0, 0, ROOM_MIDDLE]}>
+        <RoomShell room={room} high={high} onFailure={() => { setFailed(true); onFailure(); }} />
+      </group>
+      {failed && greybox}
+    </>
+  );
+}

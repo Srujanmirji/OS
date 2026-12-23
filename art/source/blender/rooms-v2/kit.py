@@ -136,9 +136,10 @@ class Room(Geometry):
 # ---- Blender scene ----
 
 def image(tree, name, color):
-    folder = EXPORTS / name if (EXPORTS / f"{name}.webp").exists() else EXPORTS / "textures" / name
+    """A shared texture, or one that a room keeps beside its own GLB. Their names must differ between rooms."""
+    path = next(EXPORTS.glob(f"*/{name}.webp"))
     node = tree.nodes.new("ShaderNodeTexImage")
-    node.image = bpy.data.images.load(f"{folder}.webp", check_existing=True)
+    node.image = bpy.data.images.load(str(path), check_existing=True)
     node.image.colorspace_settings.name = "sRGB" if color else "Non-Color"
     return node
 

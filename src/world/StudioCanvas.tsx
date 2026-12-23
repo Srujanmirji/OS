@@ -1,6 +1,4 @@
 import { FootShadow } from './StudioFloor';
-import { StudioLights } from './StudioLights';
-import { StudioReflections } from './StudioReflections';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import {
   CapsuleCollider, CuboidCollider, interactionGroups, Physics, RigidBody, useBeforePhysicsStep, useRapier,
@@ -25,7 +23,8 @@ import { Effects, STUDIO_LOOK } from './Effects';
 import { Grade } from './grade';
 import { StudioQuality } from './StudioQuality';
 import type { Quality } from '../preferences/quality';
-import { BlenderRoom } from './BlenderRoom';
+import { StudioArrival, StudioRoom } from './StudioRoom';
+import { preloadRoom } from '../universe/interiors/shellFiles';
 import { AnimatedAvatar, createAvatarSample, seatProgress } from './AnimatedAvatar';
 import { AVATAR_FRAME, avatarSeatOffset, STRIDE_LENGTH } from './avatar-fit';
 
@@ -53,7 +52,7 @@ export type Interaction = {
   reducedMotion: () => boolean;
 };
 
-function Room({ interaction, onPropFailure }: { interaction: Interaction; onPropFailure: () => void }) {
+function Room({ interaction, high, onPropFailure }: { interaction: Interaction; high: boolean; onPropFailure: () => void }) {
   const canvas = useThree(({ gl }) => gl.domElement);
   const monitor = useMemo(makeMonitor, []);
   const paintState = useRef<'off' | 'boot' | 'plaza'>('off');
@@ -104,10 +103,8 @@ function Room({ interaction, onPropFailure }: { interaction: Interaction; onProp
   return (
     <>
       <pointLight ref={spill} position={[0, 1.18, -1.37]} color="#b3d4ff" intensity={0} distance={1.55} />
-      <StudioAsset fallback={blocks.filter(({ reviewProp }) => !reviewProp).map(renderBlock)} onFailure={onPropFailure}>
-        <BlenderRoom />
-      </StudioAsset>
-      <StudioProps interaction={interaction} fallback={blocks.filter(({ reviewProp }) => reviewProp).map(renderBlock)} onFailure={onPropFailure} />
+      <StudioRoom high={high} greybox={blocks.map(renderBlock)} onFailure={onPropFailure} />
+      <StudioProps interaction={interaction} events={pcEvents} onFailure={onPropFailure} />
       <RigidBody type="fixed" colliders={false}>
         {colliders.map(({ name, position, size: [x, y, z] }) => (
           <CuboidCollider
@@ -519,19 +516,21 @@ export default function StudioCanvas({
   onPropFailure: () => void;
 }) {
   const high = quality === 'high';
+  // The canvas starts its physics first, so ask for the room now.
+  useEffect(() => { void preloadRoom('studio', high); }, [high]);
   return (
     <Canvas
       frameloop={paused ? 'never' : 'always'} dpr={high ? [1, 1.5] : 1} shadows={high ? 'percentage' : false}
-      camera={{ near: 0.025, far: 30, fov: FOV, position: [0, 2.5, 4.7] }} gl={{ toneMapping: Grade, toneMappingExposure: 1.45 }}
+      camera={{ near: 0.025, far: 60, fov: FOV, position: [0, 2.5, 4.7] }} gl={{ toneMapping: Grade, toneMappingExposure: 1.45 }}
     >
-      <StudioLights high={high} />
-      <StudioReflections enabled={high} />
+      <color attach="background" args={['#1b1d26']} />
       <Effects enabled={high} look={STUDIO_LOOK} />
       <StudioQuality active={adaptive && !paused} high={high} report={reportQuality} />
       <Suspense fallback={null}>
         <Physics timeStep={STEP} colliders={false} updatePriority={AVATAR_FRAME.physics}>
-          <Room interaction={interaction} onPropFailure={onPropFailure} />
+          <Room interaction={interaction} high={high} onPropFailure={onPropFailure} />
           <Avatar input={input} interaction={interaction} onArtFailure={onPropFailure} />
+          <StudioArrival high={high} />
           <CanvasStatus onReady={onReady} onFailure={onFailure} />
         </Physics>
       </Suspense>

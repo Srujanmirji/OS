@@ -2,6 +2,9 @@ export type Point = [number, number, number];
 
 export const MONITOR_SIZE = { width: 0.866, height: 0.368 };
 
+/** The baked room is centred this far behind the origin: its lounge lies beyond the walkable floor. */
+export const ROOM_MIDDLE = 1.5;
+
 export const anchors = {
   Spawn_Player: [0, 0, 2],
   PC_Interact: [0.62, 1.05, -1.55],
@@ -33,8 +36,8 @@ export const blocks: Block[] = [
   { name: 'Monitor stand', position: [0, 0.84, -1.57], size: [0.08, 0.17, 0.08], material: 'equipment', reviewProp: true },
   { name: 'PC case', position: [0.61, 0.99, -1.48], size: [0.29, 0.46, 0.46], material: 'equipment', reviewProp: true },
   { name: 'Keyboard', position: [-0.08, 0.775, -1.37], size: [0.36, 0.028, 0.11], material: 'equipment', reviewProp: true },
-  { name: 'Low cabinet', position: [-2.2, 0.53, -1.35], size: [0.84, 1.06, 0.58], material: 'wood', collision: true },
-  { name: 'Bookcase block', position: [2.17, 0.89, -1.45], size: [0.64, 1.78, 0.48], material: 'wood', collision: true },
+  { name: 'Low cabinet', position: [-2.22, 0.35, -2.28], size: [1.4, 0.7, 0.44], material: 'wood', collision: true },
+  { name: 'Bookcase block', position: [2.22, 1.16, -2.34], size: [1.4, 2.32, 0.32], material: 'wood', collision: true },
 ];
 
 export const colliders = blocks.filter(({ collision }) => collision);

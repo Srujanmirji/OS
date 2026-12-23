@@ -423,17 +423,19 @@ function Avatar({ input, interaction, onArtFailure }: {
     if (exploring && !reduced) avatar.position.lerp(offset, 1 - Math.exp(-14 * dt));
     else avatar.position.copy(offset);
 
+    // Turning keeps pace with the physics on slow frames, since it governs the walking speed.
+    const turnDelta = Math.min(frameDelta, 0.5);
     const { turn } = animation.current;
     if (stage === 'align') {
       const [waypoint] = path.current;
       const heading = waypoint && !reduced ? headingOf(waypoint[0] - p.x, waypoint[2] - p.z) : 0;
       const near = waypoint && Math.hypot(waypoint[0] - p.x, waypoint[2] - p.z) < 0.12;
-      facing.current = stepFacing(facing.current, near ? facing.current.yaw : heading, pace.current, dt);
-    } else if (turn) facing.current = { yaw: facing.current.yaw + turn * 1.45 * dt, rate: turn * 1.45 };
+      facing.current = stepFacing(facing.current, near ? facing.current.yaw : heading, pace.current, turnDelta);
+    } else if (turn) facing.current = { yaw: facing.current.yaw + turn * 1.45 * turnDelta, rate: turn * 1.45 };
     else if (exploring) {
       const { vx, vz } = state.current;
-      facing.current = stepFacing(facing.current, facingGoal(facing.current.yaw, vx, vz, way.x, way.z), pace.current, dt);
-    } else facing.current = stepFacing(facing.current, 0, 0, dt);
+      facing.current = stepFacing(facing.current, facingGoal(facing.current.yaw, vx, vz, way.x, way.z), pace.current, turnDelta);
+    } else facing.current = stepFacing(facing.current, 0, 0, turnDelta);
     if (reduced && !exploring) facing.current = { yaw: 0, rate: 0 };
     avatar.rotation.y = facing.current.yaw;
     const swing = Math.cos(step.current * Math.PI * 2) * 0.39 * stride.current;

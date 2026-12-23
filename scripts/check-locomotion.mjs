@@ -176,6 +176,8 @@ assert.ok(recentre.yaw < -0.2, 'Diagonal travel should bring the view round behi
 for (const [name, course] of Object.entries(courses)) {
   const after = await measure(course, false);
   console.log(name, JSON.stringify({ before: process.argv[2] ? undefined : await measure(course, true), after }));
-  assert.ok(after.meanMm < 6 && after.worstMm < 150 && after.mmPerMetre < 20, `Planted feet slide on the ${name} course.`);
+  // Clips without the procedural heel lift may pivot on the ball, which swings the heel.
+  const [mean, worst, share] = process.argv[2] ? [6, 150, 20] : [2, 40, 5];
+  assert.ok(after.meanMm < mean && after.worstMm < worst && after.mmPerMetre < share, `Planted feet slide on the ${name} course.`);
   assert.ok(after.lowestMm > -5, `Feet sink into the floor on the ${name} course.`);
 }

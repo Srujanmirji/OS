@@ -8,7 +8,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import campusUrl from '../../art/exports/universe/campus.glb?url';
 import { boomLift, runningFov, stepBoom, stepRecentre } from '../character/followCamera';
 import { damp, facingGoal, INDOOR_WEIGHT, PLAZA_WEIGHT, stepFacing, stepSpring, turnThrottle } from '../character/locomotion';
-import { createMotionState, movementInput, stepCapsule, wantsRun } from '../character/movement';
+import { createMotionState, movementInput, stepCapsule } from '../character/movement';
 import type { Input } from '../character/movement';
 import { AnimatedAvatar, createAvatarSample } from '../world/AnimatedAvatar';
 import { StudioAsset } from '../world/StudioAsset';
@@ -26,7 +26,6 @@ import { PlazaLife } from './PlazaLife';
 import { makeSign } from './sign';
 
 const PLAZA_SPEED = 3.2;
-const SPRINT_SPEED = 4.6;
 // Rooms are a few strides across, so the avatar strolls in them.
 const ROOM_SPEED = 1.75;
 const WORLD_EDGE = 40;
@@ -404,7 +403,7 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
     }
 
     const way = movementInput(input);
-    const pace = room.current ? ROOM_SPEED : wantsRun(input) && !reducedMotion() ? SPRINT_SPEED : PLAZA_SPEED;
+    const pace = room.current ? ROOM_SPEED : PLAZA_SPEED;
     const throttle = input.active ? turnThrottle(facing.current.yaw, way.x, way.z, 0.4) : 1;
     stepCapsule(player, collider, motor, motion.current, input, pace * throttle, room.current ? INDOOR_WEIGHT : PLAZA_WEIGHT);
 
@@ -429,6 +428,8 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
     const avatar = visual.current;
     if (!player || !avatar?.parent) return;
     const dt = Math.min(frameDelta, 0.05);
+    // Turning keeps pace with the physics on slow frames, since it governs the walking speed.
+    const turnDelta = Math.min(frameDelta, 0.5);
     const reduced = reducedMotion();
     const { vx, vz } = motion.current;
     const speed = Math.hypot(vx, vz);
@@ -436,7 +437,7 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
     const p = avatar.parent.position;
 
     const way = input.active ? movementInput(input) : { x: 0, z: 0 };
-    facing.current = stepFacing(facing.current, facingGoal(facing.current.yaw, vx, vz, way.x, way.z), speed, dt);
+    facing.current = stepFacing(facing.current, facingGoal(facing.current.yaw, vx, vz, way.x, way.z), speed, turnDelta);
     avatar.rotation.y = facing.current.yaw;
 
     const [goalX, goalY, goalZ] = [p.x, p.y + 0.55, p.z];
@@ -457,7 +458,7 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
     const lens = camera as PerspectiveCamera;
     const { aspect } = lens;
     const portrait = aspect < 0.8;
-    const rush = reduced || room.current ? 0 : runningFov(speed, 2, SPRINT_SPEED);
+    const rush = reduced || room.current ? 0 : runningFov(speed, 2, PLAZA_SPEED);
     view.fov = snapCamera.current ? FOV : damp(view.fov, FOV + rush, 3, dt);
     const fov = room.current && portrait ? PORTRAIT_ROOM_FOV : view.fov;
     if (Math.abs(lens.fov - fov) > 0.01) {

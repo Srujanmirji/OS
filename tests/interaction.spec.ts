@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { routeLength, seatRoutes } from '../src/interactions/seat';
 import { buildings, doorstep, nearestDoor } from '../src/universe/buildings';
+import { arrivalPoint, EXIT, interiors, ROOM_FLOOR, spotAt } from '../src/universe/interiors';
 import { canReachPC, cinematicDelta, timing, transition } from '../src/interactions/sequence';
 import type { Phase, Sequence } from '../src/interactions/sequence';
 import { QUALITY_STORAGE_KEY } from '../src/preferences/quality';
@@ -112,6 +113,28 @@ test('one click walks from the doorway to the plaza, and Escape on the way retur
   await expect(enter).toBeFocused();
 });
 
+test('every room keeps its arrival point, exit and displays clear of furniture', () => {
+  const bodyRadius = 0.3;
+  for (const [id, interior] of Object.entries(interiors)) {
+    const [width, height, depth] = interior.size;
+    const blocked = (x: number, z: number) => interior.solids.some(({ half, position }) => position[1] - half[1] < 1.8
+      && Math.abs(x - position[0]) < half[0] + bodyRadius && Math.abs(z - position[2]) < half[2] + bodyRadius);
+    const [x, floor, z] = arrivalPoint(interior);
+    expect(floor).toBe(ROOM_FLOOR);
+    expect(blocked(x, z), `${id} arrival`).toBe(false);
+    expect(blocked(0, depth / 2 - 0.5), `${id} exit`).toBe(false);
+    expect(spotAt(interior, 0, depth / 2 - 0.5)).toBe(EXIT);
+    expect(interior.exhibits.length, `${id} displays`).toBeGreaterThan(0);
+    for (const { title, position } of interior.exhibits) {
+      expect(blocked(position[0], position[2]), `${id}: ${title}`).toBe(false);
+      expect(spotAt(interior, position[0], position[2])).toBe(title);
+      expect(Math.abs(position[0])).toBeLessThan(width / 2);
+      expect(Math.abs(position[2])).toBeLessThan(depth / 2);
+    }
+    expect(height).toBeGreaterThan(3);
+  }
+});
+
 test('far use gives guidance and E runs the animated loop after a safe approach', async ({ page }) => {
   await page.goto('/#studio');
   const studio = page.getByRole('region', { name: 'Srujan Universe', exact: true });
@@ -209,11 +232,23 @@ test('the plaza supports walking, fast travel, four building panels, and Escape 
     await page.keyboard.up('w');
   }
   await page.keyboard.press('e');
+  await expect(studio.getByText('Inside Institute.', { exact: true })).toBeVisible();
+  await expect(movement).toBeFocused();
+  await page.keyboard.press('e');
   const institute = studio.getByRole('region', { name: 'Institute', exact: true });
   await expect(institute).toBeFocused();
   await expect(institute).toContainText('Jain College of Engineering and Technology');
   await page.keyboard.press('Escape');
   await expect(movement).toBeFocused();
+  // Walking back to the door swaps reading for leaving, on the same key.
+  await page.keyboard.down('s');
+  try {
+    await expect(studio.getByRole('button', { name: /^Read / })).toHaveCount(0, { timeout: 12000 });
+  } finally {
+    await page.keyboard.up('s');
+  }
+  await page.keyboard.press('e');
+  await expect(studio.getByRole('button', { name: 'Enter Institute' })).toBeVisible();
 
   for (const [title, content] of [
     ['Company', 'AXILEX Group of Companies'],
@@ -224,11 +259,16 @@ test('the plaza supports walking, fast travel, four building panels, and Escape 
     const door = studio.getByRole('button', { name: `Enter ${title}` });
     await expect(door).toBeEnabled();
     await door.click();
+    const read = studio.getByRole('button', { name: /^Read / });
+    await read.click();
     const building = studio.getByRole('region', { name: title, exact: true });
     await expect(building).toBeFocused();
     await expect(building).toContainText(content);
     await building.getByRole('button', { name: 'Close building' }).click();
-    await expect(door).toBeFocused();
+    await expect(read).toBeFocused();
+    await studio.getByRole('button', { name: 'Back to plaza' }).click();
+    await expect(movement).toBeFocused();
+    await expect(door).toBeVisible();
   }
 
   await studio.getByRole('button', { name: 'Leave' }).click();
@@ -314,10 +354,16 @@ test.describe('plaza touch travel', () => {
     await expect(plaza.getByText('Arrived at Institute.', { exact: true })).toBeVisible();
     await expect(plaza.getByRole('button', { name: 'Travel to Institute' })).toHaveAttribute('aria-current', 'location');
     await door.tap();
+    const read = plaza.getByRole('button', { name: /^Read / });
+    await read.tap();
     const institute = plaza.getByRole('region', { name: 'Institute', exact: true });
     await expect(institute).toBeFocused();
     await institute.getByRole('button', { name: 'Close building' }).tap();
-    await expect(door).toBeFocused();
+    await expect(read).toBeFocused();
+    // Phones hide the map indoors, so the plaza is one tap away and the map returns with it.
+    await expect(plaza.getByRole('button', { name: 'Travel to Contact' })).toBeHidden();
+    await plaza.getByRole('button', { name: 'Back to plaza' }).tap();
+    await expect(door).toBeVisible();
     await plaza.getByRole('button', { name: 'Travel to Contact' }).tap();
     await expect(plaza.getByText('Arrived at Contact.', { exact: true })).toBeVisible();
     await studio.getByRole('button', { name: 'Leave' }).tap();
@@ -341,6 +387,7 @@ test('campus art loads after the handoff and a failed GLB leaves the plaza playa
   expect(requests).toBe(1);
   await plaza.getByRole('button', { name: 'Travel to Workshop' }).click();
   await plaza.getByRole('button', { name: 'Enter Workshop' }).click();
+  await plaza.getByRole('button', { name: /^Read / }).click();
   await expect(plaza.getByRole('region', { name: 'Workshop' })).toBeFocused();
   await studio.getByRole('button', { name: 'Leave' }).click();
   await expect(viewport).toBeFocused();

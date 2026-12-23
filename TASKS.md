@@ -364,3 +364,12 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - [x] Relight the plaza at dusk with shadows and mirrored wet stone on the high tier, and a lighter low tier.
 - PASS — All 41 Playwright tests passed in hardware Chrome, including a two-visit reflection check. TypeScript, lint and build passed. [Captures and measurements](docs/reviews/srujan-universe/u5/README.md).
 - OPEN — Physical phone, Safari and Firefox are unmeasured. Building interiors remain text panels.
+
+### Srujan Universe U6 building interiors and plaza life
+
+- [x] Build a walkable room for each building: Institute, Company, Workshop and Contact. Text comes from `portfolio.json`. See [ADR 0012](docs/decisions/0012-building-interiors.md).
+- [x] Connect the rooms to the doors, with reading, exit and a text-panel fallback when a room fails to draw.
+- [x] Add ambient plaza life and a browser tab icon.
+- PASS — In hardware Chrome, the full Playwright run gave 41 passed and 1 failed. The failure was the phone travel test, which used the map that phones now hide indoors. After updating that test, its file passed 19 of 19. The full suite has not been rerun since. TypeScript, lint and build passed.
+- PASS — Four rounds through all four rooms left texture, buffer, framebuffer and program counts unchanged. Rooms measured 29 to 57 draws and 66k to 133k triangles, shadows and avatar included.
+- OPEN — Code review, owner review of the rooms, software-rendering run, physical phone, Safari and Firefox. The four room files are 507 to 643 lines, over the 400-line target.

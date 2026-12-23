@@ -59,7 +59,9 @@ export function nearestDoor(x: number, z: number): BuildingId | null {
 
 /** Commands and proximity updates shared by the canvas and its DOM controls. */
 export type UniverseLink = {
-  destination: BuildingId | null;
+  destination: { id: BuildingId; inside: boolean } | null;
+  /** What the visitor can use inside a room: an exhibit title, the exit, or nothing. */
+  spot: (spot: string | null) => void;
   near: (id: BuildingId | null) => void;
   arrived: (id: BuildingId) => void;
   pick: ((x: number, y: number) => BuildingId | null) | null;

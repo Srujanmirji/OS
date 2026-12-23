@@ -20,6 +20,8 @@ import { buildingById, buildings, doorstep, lamps, nearestDoor, planting } from 
 import type { Building, BuildingId, UniverseLink } from './buildings';
 import { dressCampus } from './campusMaterials';
 import { Dusk, WetStoneMirror } from './Dusk';
+import { arrivalPoint, interiors, Room, RoomFloor, spotAt } from './interiors';
+import { PlazaLife } from './PlazaLife';
 import { makeSign } from './sign';
 
 const PLAZA_SPEED = 3.2;
@@ -29,6 +31,11 @@ const CAMERA_SHOULDER = 0.5;
 // Portrait screens stand further back and look lower, lifting the avatar above the controls.
 const PORTRAIT_DISTANCE = 6;
 const PORTRAIT_AIM_DROP = 0.6;
+const ROOM_CAMERA_DISTANCE = 3.4;
+const ROOM_AIM_DROP = 0.25;
+const FOV = 52;
+// A wall stops the camera backing off indoors, so tall screens widen the lens instead.
+const PORTRAIT_ROOM_FOV = 70;
 const SPAWN: Point = [0, 0, 4];
 const SIGNPOST: Point = [-2.6, 0, 0];
 const palette = { ground: '#323f35', plaza: '#4a4740', path: '#3f3c38', door: '#ff6a00', glass: '#ffd29a' };
@@ -314,6 +321,8 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
   const ready = useRef(false);
   const facing = useRef(0);
   const near = useRef<BuildingId | null>(null);
+  const room = useRef<BuildingId | null>(null);
+  const spot = useRef<string | null>(null);
   const snapCamera = useRef(true);
   const pose = useRef<AvatarSample>({ stage: 'explore', time: 0, gaitPhase: 0, walking: false, running: false, turn: 0, turnProgress: 0, reduced: false });
   const { world, rapier } = useRapier();
@@ -337,15 +346,18 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
     if (!player || !collider || !motor) return;
 
     if (link.destination) {
-      const building = buildingById[link.destination];
+      const { id, inside } = link.destination;
+      const building = buildingById[id];
       link.destination = null;
-      const [x, , z] = doorstep(building);
-      player.setNextKinematicTranslation({ x, y: CAPSULE_CENTER + 0.02, z });
+      const [x, floor, z] = inside ? arrivalPoint(interiors[id]) : doorstep(building);
+      player.setNextKinematicTranslation({ x, y: floor + CAPSULE_CENTER + 0.02, z });
       motion.current = createMotionState();
-      facing.current = building.facing;
-      input.yaw = building.facing;
+      facing.current = input.yaw = inside ? 0 : building.facing;
       snapCamera.current = true;
       pose.current.walking = false;
+      room.current = inside ? id : null;
+      spot.current = null;
+      link.spot(null);
       near.current = building.id;
       link.near(building.id);
       link.arrived(building.id);
@@ -361,6 +373,14 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
     }
 
     const { x, z } = player.translation();
+    if (room.current) {
+      const next = spotAt(interiors[room.current], x, z);
+      if (next !== spot.current) {
+        spot.current = next;
+        link.spot(next);
+      }
+      return;
+    }
     const door = nearestDoor(x, z);
     if (door !== near.current) {
       near.current = door;
@@ -381,10 +401,16 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
     } else view.target.lerp(view.goal, 1 - Math.exp(-10 * dt));
     // Sit over the right shoulder so the avatar never hides the way ahead.
     // Narrow screens have less room beside the avatar, so the offset shrinks.
-    const { aspect } = camera as PerspectiveCamera;
+    const lens = camera as PerspectiveCamera;
+    const { aspect } = lens;
     const portrait = aspect < 0.8;
+    const fov = room.current && portrait ? PORTRAIT_ROOM_FOV : FOV;
+    if (lens.fov !== fov) {
+      lens.fov = fov;
+      lens.updateProjectionMatrix();
+    }
     const shoulder = CAMERA_SHOULDER * Math.min(1, aspect);
-    const back = portrait ? PORTRAIT_DISTANCE : CAMERA_DISTANCE;
+    const back = room.current ? ROOM_CAMERA_DISTANCE : portrait ? PORTRAIT_DISTANCE : CAMERA_DISTANCE;
     const sin = Math.sin(input.yaw);
     const cos = Math.cos(input.yaw);
     view.direction.set(sin * back + cos * shoulder, 0.8, cos * back - sin * shoulder);
@@ -397,8 +423,11 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
     const distance = hit ? Math.max(0.25, hit.time_of_impact - 0.04) : reach;
     camera.position.copy(view.target).addScaledVector(view.direction, distance);
     const aside = shoulder * distance / reach;
-    camera.lookAt(view.target.x + cos * aside, view.target.y + (portrait ? 0.5 - PORTRAIT_AIM_DROP : 0.5), view.target.z - sin * aside);
-    link.track?.(p.x, p.z, facing.current);
+    camera.lookAt(view.target.x + cos * aside, view.target.y + 0.5 - (portrait ? PORTRAIT_AIM_DROP : room.current ? ROOM_AIM_DROP : 0), view.target.z - sin * aside);
+    if (room.current) {
+      const [x, , z] = buildingById[room.current].position;
+      link.track?.(x, z, buildingById[room.current].facing + facing.current);
+    } else link.track?.(p.x, p.z, facing.current);
 
     const turn = MathUtils.euclideanModulo(facing.current - avatar.rotation.y + Math.PI, Math.PI * 2) - Math.PI;
     avatar.rotation.y += turn * (1 - Math.exp(-14 * dt));
@@ -436,9 +465,10 @@ function CanvasStatus({ onFailure }: { onFailure: () => void }) {
   return null;
 }
 
-export default function UniverseCanvas({ input, link, paused, quality, adaptive, reportQuality, reducedMotion, onReady, onFailure, onArtFailure }: {
+export default function UniverseCanvas({ input, link, inside, paused, quality, adaptive, reportQuality, reducedMotion, onReady, onFailure, onArtFailure, onRoomFailure }: {
   input: Input;
   link: UniverseLink;
+  inside: BuildingId | null;
   paused: boolean;
   quality: Quality;
   adaptive: boolean;
@@ -447,14 +477,15 @@ export default function UniverseCanvas({ input, link, paused, quality, adaptive,
   onReady: () => void;
   onFailure: () => void;
   onArtFailure: () => void;
+  onRoomFailure: () => void;
 }) {
   const high = quality === 'high';
   return (
     <Canvas
       frameloop={paused ? 'never' : 'always'} dpr={high ? [1, 1.5] : 1} shadows={high ? 'percentage' : false}
-      camera={{ near: 0.1, far: 300, fov: 52, position: [0, 3, 10] }} gl={{ toneMappingExposure: 1.25 }}
+      camera={{ near: 0.1, far: 300, fov: FOV, position: [0, 3, 10] }} gl={{ toneMappingExposure: 1.25 }}
     >
-      <Dusk high={high} />
+      {!inside && <Dusk high={high} />}
       {/* Only step down here. The studio, with its lighter scene, can step back up. */}
       <StudioQuality active={adaptive && high && !paused} report={reportQuality} />
       <CanvasStatus onFailure={onFailure} />
@@ -462,14 +493,19 @@ export default function UniverseCanvas({ input, link, paused, quality, adaptive,
       <Suspense fallback={null}>
         <Physics timeStep={STEP} colliders={false}>
           <GroundColliders />
-          <Signpost />
-          {buildings.map((building) => <BuildingCollider key={building.id} building={building} />)}
-          {buildings.map((building) => <BuildingSign key={building.id} building={building} />)}
-          <StudioAsset fallback={<GreyboxCampus />} onFailure={onArtFailure}>
-            <CampusArt />
-          </StudioAsset>
+          <RoomFloor />
+          <group visible={!inside}>
+            <Signpost />
+            {buildings.map((building) => <BuildingCollider key={building.id} building={building} />)}
+            {buildings.map((building) => <BuildingSign key={building.id} building={building} />)}
+            <StudioAsset fallback={<GreyboxCampus />} onFailure={onArtFailure}>
+              <CampusArt />
+            </StudioAsset>
+          </group>
+          {!inside && <PlazaLife high={high} reducedMotion={reducedMotion} />}
+          {inside && <Room key={inside} id={inside} high={high} reducedMotion={reducedMotion} onFailure={onRoomFailure} />}
           <Player input={input} link={link} softShadow={!high} reducedMotion={reducedMotion} onReady={onReady} />
-          {high && <WetStoneMirror />}
+          {high && !inside && <WetStoneMirror />}
         </Physics>
       </Suspense>
     </Canvas>

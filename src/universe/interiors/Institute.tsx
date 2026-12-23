@@ -29,8 +29,8 @@ function panel(index: number) {
       if (period) y = write(context, period, { ...line, y, size: 74 * scale, weight: 600, maxLines: 1 }) + 34 * scale;
       context.fillStyle = '#14202e';
       y = write(context, title, { ...line, y, size: 98 * scale, weight: 750 }) + 36 * scale;
-      context.fillStyle = '#38424e';
-      return detail ? write(context, detail, { ...line, y, size: 58 * scale }) : y;
+      context.fillStyle = '#222a34';
+      return detail ? write(context, detail, { ...line, y, size: 66 * scale, weight: 550 }) : y;
     };
     // Long entries repaint smaller until the text clears the timeline along the bottom.
     let scale = 1.05;

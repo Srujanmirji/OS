@@ -21,6 +21,8 @@ const UniverseCanvas = lazy(async () => {
 });
 const PLAZA = { title: 'The Plaza', label: 'Srujan Universe' };
 const TAP_SLOP = 8;
+/** How long the fade covers a new place. Matches `universe-fade` in shell.css. */
+const FADE_MS = 500;
 const movementKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight']);
 
 function BuildingContent({ id }: { id: BuildingId }) {
@@ -50,17 +52,20 @@ const keepWalking = (event: PointerEvent) => event.preventDefault();
 
 /** The email terminal: copy the address, or start a message to it. */
 function EmailPrompt({ ref, email }: { ref: Ref<HTMLButtonElement>; email: string }) {
-  const { address, message, copy } = useEmailCopy();
+  const { address, result, message, copy } = useEmailCopy();
   return (
     <>
-      <div className="universe-note">
+      {/* The address is on the screen in the room, so it is only repeated when the visitor has to copy it by hand. */}
+      <div className={result === 'refused' ? 'universe-note' : 'visually-hidden'}>
         <p ref={address} className="universe-address"><EmailAddress email={email} /></p>
-        <p className="universe-copied" aria-live="polite">{message}</p>
+        <p aria-live="polite">{message}</p>
       </div>
-      <button ref={ref} type="button" className="universe-enter" onPointerDown={keepWalking} onClick={() => { void copy(); }}>
-        <kbd aria-hidden="true">E</kbd>Copy email
-      </button>
-      <a className="studio-button" href={`mailto:${email}`} onPointerDown={keepWalking}>Write an email</a>
+      <div className="universe-pair">
+        <button ref={ref} type="button" className="universe-enter universe-copy" onPointerDown={keepWalking} onClick={() => { void copy(); }}>
+          <kbd aria-hidden="true">E</kbd>{result === 'copied' ? 'Copied' : 'Copy email'}
+        </button>
+        <a className="studio-button" href={`mailto:${email}`} onPointerDown={keepWalking}>Write an email</a>
+      </div>
     </>
   );
 }
@@ -85,10 +90,14 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
   /** The control that E presses: whatever the prompt offers right now. */
   const primary = useRef<HTMLElement | null>(null);
   const pressedByKey = useRef(false);
+  const movedAt = useRef(-Infinity);
   const setPrimary = useCallback((element: HTMLElement | null) => { primary.current = element; }, []);
   const [near, setNear] = useState<BuildingId | null>(null);
   const [arrival, setArrival] = useState<BuildingId | 'plaza' | null>('plaza');
   const [inside, setInside] = useState<BuildingId | null>(null);
+  const [cameOut, setCameOut] = useState(false);
+  /** The last place whose title card has finished. */
+  const [introduced, setIntroduced] = useState('');
   const [spot, setSpot] = useState<string | null>(null);
   const [open, setOpen] = useState<BuildingId | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'fallback'>('loading');
@@ -96,7 +105,9 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
   const noteArtFailure = useCallback(() => setArtFailed(true), []);
   const link = useMemo<UniverseLink>(() => ({ destination: null, spot: setSpot, near: setNear, arrived: setArrival, pick: null }), []);
 
-  const hint = useControlsHint('plaza', status === 'ready' && !paused && !open);
+  const place = inside ? buildingById[inside] : PLAZA;
+  // The hint waits for the title card, so a phone never shows both.
+  const hint = useControlsHint('plaza', status === 'ready' && !paused && !open && introduced === place.title);
   const { moved } = hint;
 
   const release = useCallback(() => {
@@ -162,6 +173,8 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
     setNear(null);
     setArrival(null);
     setInside(into ? id : null);
+    setCameOut(Boolean(inside) && !into);
+    movedAt.current = performance.now();
     link.destination = { id, inside: into };
   }
 
@@ -196,6 +209,8 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
     if (open || paused || status !== 'ready' || event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.code === 'KeyE' && !event.repeat && primary.current) {
       event.preventDefault();
+      // A second press at a door would act on a room that the fade still covers.
+      if (!reducedMotion() && performance.now() - movedAt.current < FADE_MS) return;
       pressedByKey.current = true;
       primary.current.click();
       pressedByKey.current = false;
@@ -258,7 +273,6 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
     input.current.stickX = input.current.stickY = 0;
   }
 
-  const place = inside ? buildingById[inside] : PLAZA;
   const leaving = spot === 'exit';
   const contactSpot = inside === 'contact' ? spot : null;
   const email = contactSpot === 'Email' ? portfolio.email : null;
@@ -339,7 +353,8 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
         <div className="universe-prompt">
           <p className="visually-hidden" aria-live="polite" aria-atomic="true">
             {status === 'ready' && arrival && (inside ? `Inside ${place.title}.`
-              : arrival === 'plaza' ? `${PLAZA.title}.` : near === arrival && `Arrived at ${buildingById[arrival].title}.`)}
+              : arrival === 'plaza' ? `${PLAZA.title}.`
+                : near === arrival && (cameOut ? `${PLAZA.title}. You are at the ${buildingById[arrival].title} door.` : `Arrived at ${buildingById[arrival].title}.`))}
           </p>
           {status === 'ready' && email && <EmailPrompt ref={setPrimary} email={email} />}
           {status === 'ready' && profile && (
@@ -350,7 +365,7 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
           {status === 'ready' && inside && !leaving && !email && !profile && (
             <button ref={setPrimary} type="button" className={spot ? 'universe-enter' : 'studio-button'} disabled={Boolean(open)}
               onClick={({ currentTarget }) => showBuilding(inside, pressedByKey.current ? null : currentTarget)}>
-              {spot && <kbd aria-hidden="true">E</kbd>}Read {spot ?? 'details'}
+              <kbd aria-hidden="true">E</kbd>Read {spot ?? 'details'}
             </button>
           )}
           {status === 'ready' && inside && (
@@ -372,8 +387,9 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
               <span className="studio-keyboard-hint">WASD or arrows to walk. Drag to look. Press E {!inside ? 'at a door' : leaving ? 'to leave' : 'to read'}.</span>
               <span className="studio-touch-hint">{inside ? 'Drag the movement pad to walk up to a display.' : 'Tap a building to travel there. Drag the movement pad to walk.'}</span>
             </ControlsHint>
-            {/* The live region above says the same thing to screen readers. */}
-            <p key={place.title} className="place-card" aria-hidden="true"><strong>{place.title}</strong><span>{place.label}</span></p>
+            {/* The live region above names the place for screen readers. */}
+            <p key={place.title} className="place-card" aria-hidden="true"
+              onAnimationEnd={({ target, currentTarget }) => { if (target === currentTarget) setIntroduced(place.title); }}><strong>{place.title}</strong><span>{place.label}</span></p>
           </>
         )}
     </section>

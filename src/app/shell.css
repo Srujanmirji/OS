@@ -309,15 +309,19 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
   padding-block-end: var(--space-md);
   background: linear-gradient(var(--shade) 45%, transparent);
   font-weight: 600;
+  /* Its shade reaches past its buttons, over things that can be pressed. */
+  pointer-events: none;
 }
 
-.studio-bar > :not(h2) { flex-shrink: 0; }
+.studio-bar > :not(h2) { flex-shrink: 0; pointer-events: auto; }
 .studio-bar h2 { margin: 0 auto 0 0; line-height: 1.2; font-size: 1.125rem; }
 
 .bar-action, .studio-settings summary {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   min-block-size: var(--tap);
+  min-inline-size: var(--tap);
   padding: 0;
   color: var(--board);
   background: none;
@@ -482,7 +486,7 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
 }
 
 @media (max-width: 48rem) {
-  .studio-bar { column-gap: var(--space-sm); font-size: var(--small); }
+  .studio-bar { column-gap: 0.75rem; font-size: var(--small); }
   /* The title gives way before Leave can be pushed off a 320px screen. */
   .studio-bar h2 { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; font-size: 1rem; font-stretch: 105%; white-space: nowrap; }
 }
@@ -494,13 +498,20 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
       linear-gradient(var(--shade) 10rem, transparent 15rem),
       linear-gradient(to top, var(--shade) 4rem, transparent 9rem);
   }
-  .studio-entry { inset: 4.25rem var(--edge) var(--space-sm); display: flex; flex-direction: column; max-inline-size: none; pointer-events: none; }
+  .studio-entry { inset: 4.75rem var(--edge) var(--space-sm); display: flex; flex-direction: column; max-inline-size: none; pointer-events: none; }
   .studio-entry .studio-entry-name { margin-block-end: var(--space-xs); }
   .studio-entry p { font-size: 1.0625rem; line-height: 1.4; }
   .studio-entry-actions { margin-block-start: auto; column-gap: var(--space-sm); pointer-events: auto; }
   .studio-entry-actions button { font-size: 1rem; }
   .studio-hud, .studio:not(:has(.universe)) .studio-stick { inset-block-end: var(--space-sm); }
   .studio-entry-actions .studio-enter { padding-inline: var(--space-sm); }
+}
+
+/* A short phone has one row of floor below the avatar's shoes. */
+@media (max-width: 48rem) and (max-height: 43rem) and (orientation: portrait) {
+  .studio-entry-actions { flex-wrap: nowrap; }
+  .studio-entry-actions .studio-enter { min-block-size: var(--tap); padding-block: 0.25rem; font-size: 0.9375rem; line-height: 1.15; }
+  .studio-entry-actions .studio-walk { font-size: 0.9375rem; line-height: 1.15; text-align: start; }
 }
 
 /* Content: rows ruled like a directory, never cards. */
@@ -562,10 +573,10 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
   margin: 0 var(--hud) 0 0;
 }
 
-/* What E does here. It sits right of the centre line, above the street sign, so it stays clear of the avatar. */
+/* What E does here. It sits right of the centre line, so it stays clear of the avatar. */
 .universe-prompt {
   position: absolute;
-  inset: auto auto 6.5rem calc(50% + 2rem);
+  inset: auto auto var(--space-md) calc(50% + 2rem);
   display: grid;
   justify-items: start;
   gap: var(--space-xs);
@@ -573,6 +584,9 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
 }
 
 .universe-prompt .studio-button { display: inline-flex; align-items: center; pointer-events: auto; text-decoration: none; }
+.universe-pair { display: flex; flex-wrap: wrap; gap: var(--space-xs); align-items: center; }
+/* Wide enough for both of its labels, so the button beside it stays put. */
+.universe-copy { min-inline-size: 9.75rem; }
 
 /* Covers the cut between the plaza and a room while the new place draws its first frames. */
 .universe-fade { position: absolute; inset: 0; background: var(--night); opacity: 0; pointer-events: none; }
@@ -593,6 +607,10 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
   pointer-events: auto;
 }
 
+/* A quiet prompt shows its key in outline, because nothing is close enough to be pointed out. */
+.universe-prompt .studio-button { gap: 0.625rem; }
+.universe-prompt .studio-button kbd { padding: 0.125rem 0.4375rem; border: 1.5px solid currentColor; font: 800 0.8125rem/1.2 var(--sans); }
+
 .universe-enter kbd {
   display: grid;
   place-items: center;
@@ -611,7 +629,7 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
 /* Without a keyboard the whole plate is the button, so the whole plate is lit. */
 @media (pointer: coarse) {
   .universe-enter { padding-inline: var(--space-sm); color: var(--night); background: var(--signal); }
-  .universe-enter kbd { display: none; }
+  .universe-prompt kbd { display: none; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -623,13 +641,13 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
 
 .universe-note { padding: 0.5rem 0.75rem; max-inline-size: 18rem; background: var(--scrim); font-size: var(--small); pointer-events: auto; }
 .universe-note p { margin: 0; line-height: 1.35; }
+.universe-note p + p { margin-block-start: 0.25rem; color: var(--lamp); font-weight: 600; }
 .universe-address { font-weight: 700; user-select: all; }
-.universe-copied:not(:empty) { margin-block-start: 0.25rem; color: var(--lamp); font-weight: 600; }
 
 /* Movement help: a key to press, with its text beside it until the visitor is under way. */
 .controls-hint {
   position: absolute;
-  inset: 4.5rem auto auto var(--hud);
+  inset: 4.75rem auto auto var(--hud);
   z-index: 2;
   display: flex;
   align-items: start;
@@ -661,7 +679,7 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
 /* The name of the place, shown on arrival like the plate over its door. */
 .place-card {
   position: absolute;
-  inset: auto auto 8rem var(--hud);
+  inset: auto auto 11.5rem var(--hud);
   display: grid;
   gap: 0.25rem;
   margin: 0;
@@ -672,7 +690,7 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
   box-shadow: 0 0.75rem 2rem rgb(0 0 0 / 0.4);
   pointer-events: none;
   visibility: hidden;
-  animation: place-card-still 3.6s step-end;
+  animation: place-card-still 2.6s step-end;
 }
 
 .place-card strong { font-size: clamp(2rem, 1.25rem + 2.4vw, 3.25rem); font-stretch: 125%; font-weight: 800; letter-spacing: -0.02em; line-height: 0.95; }
@@ -682,26 +700,26 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
 
 @media (prefers-reduced-motion: no-preference) {
   .controls-hint .world-hint { transition: opacity 500ms ease-out; }
-  .place-card { animation: place-card 4s cubic-bezier(0.16, 1, 0.3, 1); }
-  .place-card > * { animation: place-card-text 4s cubic-bezier(0.16, 1, 0.3, 1); }
+  .place-card { animation: place-card 3s cubic-bezier(0.16, 1, 0.3, 1); }
+  .place-card > * { animation: place-card-text 3s cubic-bezier(0.16, 1, 0.3, 1); }
 }
 
 /* The orange rule is drawn first, then the plate rises out of it. */
 @keyframes place-card {
-  0%, 8% { visibility: visible; clip-path: inset(calc(100% - 5px) 100% 0 0); }
-  16% { clip-path: inset(calc(100% - 5px) 0 0 0); }
+  0%, 6% { visibility: visible; clip-path: inset(calc(100% - 5px) 100% 0 0); }
+  15% { clip-path: inset(calc(100% - 5px) 0 0 0); }
   27%, 88% { clip-path: inset(0); }
   100% { visibility: visible; clip-path: inset(calc(100% - 5px) 100% 0 0); }
 }
 
 @keyframes place-card-text { 0%, 16% { translate: 0 1.5rem; } 30% { translate: 0; } }
 
-/* The street sign: one plate for each building, the nearest one lit. */
+/* The street sign: one plate for each building, the nearest one lit. Two by two, so it ends well left of the avatar. */
 .universe-map {
   position: absolute;
   inset: auto auto var(--space-md) var(--hud);
   display: grid;
-  grid-template-columns: repeat(4, minmax(8.5rem, 1fr));
+  grid-template-columns: repeat(2, minmax(9rem, 1fr));
   background: var(--night);
   border-block-end: 4px solid var(--signal);
   box-shadow: 0 0.75rem 2rem rgb(0 0 0 / 0.4);
@@ -724,7 +742,8 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
   transition: background-color 160ms ease-out, color 160ms ease-out;
 }
 
-.universe-map button:first-child { border-inline-start: 0; }
+.universe-map button:nth-child(odd) { border-inline-start: 0; }
+.universe-map button:nth-child(n + 3) { border-block-start: 1px solid var(--rule); }
 .universe-map button > span { font-size: 1.0625rem; }
 .universe-map small { color: var(--dim); font-size: 0.8125rem; font-weight: 500; }
 .universe-map button:hover { background: var(--plate); }
@@ -765,15 +784,15 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
 .universe-panel .portfolio-section { margin-block-start: 0; }
 .universe-panel .portfolio-section h2 { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .universe[data-open] :is(.universe-prompt, .controls-hint) { visibility: hidden; }
-.universe[data-open] .place-card { display: none; }
+/* Not display: none, which would play the card again when the board closes. */
+.universe[data-open] .place-card { opacity: 0; }
+
+/* Indoors the way back is a button, so the street sign stays on the street. */
+.universe[data-inside] .universe-map { visibility: hidden; }
+.universe[data-inside] .place-card { inset-block-end: var(--space-md); }
 
 /* An open board hangs from a solid bar, so the bar's shade never muddies the cream. */
 .studio:has(.universe[data-open]) .studio-bar { padding-block-end: var(--space-xs); background: var(--night); }
-
-/* Wide screens have room for the prompt beside the sign. */
-@media (min-width: 80rem) and (pointer: fine) {
-  .universe-prompt { inset-block-end: var(--space-md); }
-}
 
 /* Touch screens: the sign runs along the bottom edge and the thumbs get the corners above it. */
 @media (pointer: coarse), (max-width: 48rem) {
@@ -783,21 +802,25 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
     box-shadow: none;
   }
   .universe-map button { min-block-size: 3.75rem; padding-inline: 0.25rem; text-align: center; }
+  .universe-map button:nth-child(3) { border-inline-start: 1px solid var(--rule); }
+  .universe-map button:nth-child(n + 3) { border-block-start: 0; }
   .universe-map button > span { font-size: clamp(0.8125rem, 3.6vw, 1rem); font-stretch: 112%; }
   .universe-map small { display: none; }
   .universe .studio-stick { inset-block-end: 5.25rem; }
-  .controls-hint { inset-block-start: 4rem; }
+  .universe[data-inside] :is(.studio-stick, .universe-prompt) { inset-block-end: var(--space-md); }
   /* At a door the prompt says what to do, and the hint would cover the building's sign. */
   .universe:not([data-inside]):has(.universe-enter) .world-hint { opacity: 0; }
-  .place-card { inset-block: 7.75rem auto; }
+  /* A slim plate on the open floor above the prompt, so it never covers what the visitor came to see. */
+  .place-card, .universe[data-inside] .place-card { inset: auto var(--space-sm) 8.75rem auto; padding: 0.5rem 0.875rem 0.625rem; border-block-end-width: 4px; }
+  .place-card strong { font-size: 1.25rem; }
+  .place-card span { display: none; }
   .universe-prompt { inset: auto var(--space-sm) 5.25rem auto; justify-items: end; }
 }
 
 @media (max-width: 48rem) {
-  .universe:is([data-open], [data-inside]) .universe-map { visibility: hidden; }
-  .universe[data-inside] .studio-stick { inset-block-end: var(--space-md); }
+  .universe[data-open] .universe-map { visibility: hidden; }
   /* The address goes to the top, beside the help key, because the avatar's legs are above the buttons. */
-  .universe[data-inside] .universe-prompt { inset: 4rem var(--space-sm) var(--space-sm) var(--hud); display: flex; flex-direction: column; align-items: end; justify-content: end; }
+  .universe[data-inside] .universe-prompt { inset: 4.75rem var(--space-sm) var(--space-sm) var(--hud); display: flex; flex-direction: column; align-items: end; justify-content: end; }
   .universe-note { align-self: start; margin-block-end: auto; margin-inline-start: calc(var(--tap) + var(--space-xs)); }
 }
 
@@ -872,9 +895,9 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
   .studio-entry-actions { margin-block-start: var(--space-sm); }
   .universe-map button { min-block-size: var(--tap); }
   .universe-map small { display: none; }
-  .controls-hint { inset-block-start: 3.75rem; }
   .controls-hint .world-hint { max-inline-size: 18rem; }
-  .place-card { inset: 3.75rem var(--hud) auto auto; }
+  .place-card, .universe[data-inside] .place-card { inset: auto auto 4.25rem 6.5rem; }
+  .universe[data-inside] .place-card { inset-block-end: var(--space-sm); }
   .universe-prompt { inset-block-end: 4.25rem; }
   .universe .studio-stick { inset-block-end: 3.5rem; inline-size: 5rem; block-size: 5rem; }
 }

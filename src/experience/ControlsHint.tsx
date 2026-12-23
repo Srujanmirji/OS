@@ -15,11 +15,12 @@ function markSeen(key: string) {
   try { sessionStorage.setItem(key, 'seen'); } catch { /* Blocked storage only means the hint shows again. */ }
 }
 
-/** Movement help that introduces itself once a session. `live` is true while the visitor could act on it. */
+/** Movement help that introduces itself once a session. The introduction waits until `live`, when the visitor could act on it. */
 export function useControlsHint(area: 'studio' | 'plaza', live: boolean) {
   const key = `srujan.hint.${area}.v1`;
   const [mode, setMode] = useState<Mode>(() => wasSeen(key) ? 'closed' : 'intro');
   const [moving, setMoving] = useState(false);
+  const shown = mode === 'open' || (mode === 'intro' && live);
 
   useEffect(() => {
     if (!live || mode !== 'intro') return;
@@ -32,8 +33,8 @@ export function useControlsHint(area: 'studio' | 'plaza', live: boolean) {
 
   const toggle = useCallback(() => {
     markSeen(key);
-    setMode((value) => value === 'closed' ? 'open' : 'closed');
-  }, [key]);
+    setMode(shown ? 'closed' : 'open');
+  }, [key, shown]);
 
   /** Handles the ? key, and Escape while the visitor has the help open. */
   function onKey(event: KeyboardEvent) {
@@ -45,7 +46,7 @@ export function useControlsHint(area: 'studio' | 'plaza', live: boolean) {
     return true;
   }
 
-  return { shown: mode !== 'closed', moved: useCallback(() => setMoving(true), []), toggle, onKey };
+  return { shown, moved: useCallback(() => setMoving(true), []), toggle, onKey };
 }
 
 /** The help button with its text beside it. Hidden text stays in the page, because the movement area is described by it. */

@@ -1,13 +1,16 @@
 import { dressSurfaces } from './studioMaterials';
 import { useFrame, useLoader } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
-import { AnimationMixer, LoadingManager, MathUtils, Mesh, Vector3 } from 'three';
-import type { AnimationAction } from 'three';
+import { LoadingManager, Mesh, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import avatarUrl from '../../art/exports/studio/avatar-v2.glb?url';
-import motion from '../../art/exports/studio/avatar-motion.json';
+import motions from '../../art/exports/studio/avatar-motion.json';
+import { createAnimator } from '../character/animator';
+import type { Animator, AvatarPose } from '../character/animator';
+import { clamp } from '../character/locomotion';
 import { timing } from '../interactions/sequence';
+import { AVATAR_FRAME } from './avatar-fit';
 
 // The GLB names its maps by relative path, because the site's CSP allows no blob: or data: images.
 // Point those names at the hashed files Vite ships.
@@ -16,45 +19,41 @@ const mapUrls = new Map(Object.entries(maps).map(([path, url]) => [path.slice(pa
 const avatarFiles = new LoadingManager();
 avatarFiles.setURLModifier((url) => mapUrls.get(url.slice(url.lastIndexOf('/'))) ?? url);
 const useAvatarFiles = (loader: GLTFLoader) => { loader.manager = avatarFiles; };
-
-const clips = ['Idle', 'Walk', 'SitDown', 'SeatedIdle', 'PowerOn', 'StandUp', 'Run', 'TurnLeft', 'TurnRight', 'Typing', 'Mouse', 'SitDownLeft', 'StandUpLeft'] as const;
-type Clip = typeof clips[number];
 const headPosition = new Vector3();
-const locomotion = new Set(['Idle', 'Walk', 'Run', 'TurnLeft', 'TurnRight']);
 
 export type AvatarSample = {
   stage: string;
+  /** Seconds since the stage began. */
   time: number;
-  gaitPhase: number;
-  walking: boolean;
-  running: boolean;
+  /** 1 left, -1 right, while turning on the spot. */
   turn: number;
-  turnProgress: number;
+  /** World point worth a glance, or null to look ahead. */
+  look: AvatarPose['look'];
   reduced: boolean;
   /** Sits down from, and stands up to, the left of the chair. */
   left?: boolean;
 };
 
-function sampleClip(pose: AvatarSample): { name: Clip; sample: number; loop: boolean } {
-  const { stage, time, walking, running, gaitPhase, reduced, turn, turnProgress, left } = pose;
-  if (stage === 'sit') return { name: left ? 'SitDownLeft' : 'SitDown', sample: reduced ? 1 : MathUtils.smoothstep(time, 0, timing.sit), loop: false };
-  if (stage === 'boot') return { name: 'PowerOn', sample: reduced ? 0 : time / timing.boot, loop: false };
+export const createAvatarSample = (stage: string): AvatarSample => ({ stage, time: 0, turn: 0, look: null, reduced: false });
+
+/** How far through sitting or standing the body is. The canvas shares it, because the clips are baked around the seat offset. */
+export const seatProgress = (time: number, from: number, to: number) => clamp((time - from) / (to - from), 0, 1);
+
+/** The clip a scripted stage plays. Everything else belongs to the velocity blend tree. */
+function stageClip({ stage, time, reduced, left }: AvatarSample): Pick<AvatarPose, 'clip' | 'progress'> {
+  if (stage === 'sit') return { clip: left ? 'SitDownLeft' : 'SitDown', progress: reduced ? 1 : seatProgress(time, 0, timing.sit) };
+  if (stage === 'boot') return { clip: 'PowerOn', progress: reduced ? 0 : time / timing.boot };
   if (stage === 'exit' && (reduced || time >= timing.exitCamera)) {
-    return { name: left ? 'StandUpLeft' : 'StandUp', sample: reduced ? 1 : MathUtils.smoothstep(time, timing.exitCamera, timing.exitCamera + timing.stand), loop: false };
+    return { clip: left ? 'StandUpLeft' : 'StandUp', progress: reduced ? 1 : seatProgress(time, timing.exitCamera, timing.exitCamera + timing.stand) };
   }
   if (stage === 'handoff' && !reduced) {
-    const inputProgress = time / timing.handoff;
-    if (inputProgress < 0.58) return { name: 'Typing', sample: inputProgress / 0.58, loop: false };
-    return { name: 'Mouse', sample: (inputProgress - 0.58) / 0.42, loop: false };
+    const input = time / timing.handoff;
+    return input < 0.58 ? { clip: 'Typing', progress: input / 0.58 } : { clip: 'Mouse', progress: (input - 0.58) / 0.42 };
   }
   if (stage === 'handoff' || stage === 'exit' || stage === 'universe') {
-    return { name: 'SeatedIdle', sample: reduced ? 0 : time / motion.SeatedIdle.duration, loop: true };
+    return { clip: 'SeatedIdle', progress: reduced ? 0 : time / motions.SeatedIdle.duration % 1 };
   }
-  if (walking && !(reduced && stage === 'align')) return { name: running ? 'Run' : 'Walk', sample: gaitPhase, loop: true };
-  if (stage === 'explore' && turn && !reduced) {
-    return { name: turn > 0 ? 'TurnLeft' : 'TurnRight', sample: turnProgress, loop: true };
-  }
-  return { name: 'Idle', sample: reduced ? 0 : time / motion.Idle.duration, loop: true };
+  return { clip: null, progress: 0 };
 }
 
 export function AnimatedAvatar({ pose }: { pose: AvatarSample }) {
@@ -64,66 +63,24 @@ export function AnimatedAvatar({ pose }: { pose: AvatarSample }) {
     result.traverse((node) => { if (node instanceof Mesh) node.castShadow = node.receiveShadow = true; });
     return result;
   }, [scene]);
-  const playback = useRef<{
-    mixer: AnimationMixer;
-    actions: Map<Clip, AnimationAction>;
-  } | null>(null);
-  const current = useRef<AnimationAction | null>(null);
-  const previous = useRef<AnimationAction | null>(null);
-  const fade = useRef(1);
+  const animator = useRef<Animator | null>(null);
 
-  // Bind and release actions together, including Strict Mode's setup replay.
+  // Bind and release together, including Strict Mode's setup replay.
   useLayoutEffect(() => {
-    const mixer = new AnimationMixer(avatar);
-    const actions = new Map(clips.map((name) => {
-      const clip = animations.find((candidate) => candidate.name === name);
-      if (!clip) throw new Error(`Avatar clip missing: ${name}`);
-      return [name, mixer.clipAction(clip)] as const;
-    }));
-    playback.current = { mixer, actions };
+    const next = createAnimator(avatar, animations, motions, false);
+    animator.current = next;
     return () => {
-      playback.current = null;
-      current.current = previous.current = null;
-      mixer.stopAllAction();
-      mixer.uncacheRoot(avatar);
+      animator.current = null;
+      next.dispose();
     };
   }, [animations, avatar]);
 
+  // Runs once the canvas has placed the body for this frame, so planted feet can be held still.
   useFrame(({ camera }, dt) => {
-    if (!playback.current) return;
-    const { mixer, actions } = playback.current;
-    const { name, sample, loop } = sampleClip(pose);
-    const action = actions.get(name);
-    if (!action) return;
-
-    if (action !== current.current) {
-      previous.current?.stop();
-      const prior = current.current;
-      const walkingBlend = !pose.reduced && prior &&
-        locomotion.has(name) && locomotion.has(prior.getClip().name);
-      if (!walkingBlend) prior?.stop();
-      previous.current = walkingBlend ? prior : null;
-      fade.current = walkingBlend ? 0 : 1;
-      current.current = action.reset().play();
-      action.paused = true;
-    }
-
-    fade.current = Math.min(1, fade.current + dt / 0.18);
-    const progress = loop ? sample % 1 : Math.min(1, Math.max(0, sample));
-    action.time = progress * action.getClip().duration;
-    const blend = MathUtils.smoothstep(fade.current, 0, 1);
-    action.setEffectiveWeight(blend);
-    if (previous.current) {
-      if (fade.current < 1) previous.current.setEffectiveWeight(1 - blend);
-      else {
-        previous.current.stop();
-        previous.current = null;
-      }
-    }
-    mixer.update(0);
+    animator.current?.update({ ...stageClip(pose), turn: pose.turn, look: pose.look, reduced: pose.reduced }, Math.min(dt, 0.25));
     // The camera flies through his head on its way to and from the monitor. Never show the hollow inside.
     avatar.visible = !(avatar.getObjectByName('head')!.getWorldPosition(headPosition).distanceTo(camera.position) < 0.45);
-  });
+  }, AVATAR_FRAME.pose);
 
   useLayoutEffect(() => dressSurfaces(avatar), [avatar]);
   return <primitive object={avatar} />;

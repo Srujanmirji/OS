@@ -174,6 +174,8 @@ const SLOTS: Slot[] = [
   { at: [HALF_X, 3.05], turn: -1, side: -1, lean: 0.62 },
 ];
 const PANEL = { width: 1.4, height: 1.8, x: 1.6, y: 1.42, z: 0.8 };
+/** Panels on the side walls stand out from the wall, so the arriving camera frames them whole down to a 16:10 screen. */
+const panelZ = ({ turn }: Slot) => (turn ? 1.4 : PANEL.z);
 const deskAt = ({ side }: Slot) => -side * 0.35;
 
 // ponytail: four desks fill the floor; a fifth role needs a bigger room.
@@ -186,7 +188,7 @@ const toRoom = ({ at: [left, back], turn }: Slot, [x, y, z]: Point): Point =>
   turn === 0 ? [left + x, y, back + z] : [left + turn * z, y, back - turn * x];
 
 const zoneSolids = ({ slot, props }: ZoneProps): Solid[] =>
-  [block(slot.side * PANEL.x, PANEL.z, [slot.turn ? 0.66 : 0.76, 1.1, slot.turn ? 0.5 : 0.26]), ...props.solids(deskAt(slot))]
+  [block(slot.side * PANEL.x, panelZ(slot), [slot.turn ? 0.66 : 0.76, 1.1, slot.turn ? 0.5 : 0.26]), ...props.solids(deskAt(slot))]
     .map(({ half: [x, y, z], position }) => ({ half: slot.turn ? [z, y, x] : [x, y, z], position: toRoom(slot, position) }));
 
 /** "Founder, Tanvo" is a role at a place; anything without a comma is kept whole. */
@@ -196,7 +198,7 @@ function splitTitle(title: string): [string, string] {
 }
 
 const exhibits: Exhibit[] = zones.map(({ role, slot }) =>
-  ({ title: splitTitle(role.title).filter(Boolean).at(-1) ?? role.title, position: toRoom(slot, [slot.side * 0.55, 0, 2.35]), radius: 1.4 }));
+  ({ title: splitTitle(role.title).filter(Boolean).at(-1) ?? role.title, position: toRoom(slot, [slot.side * 0.55, 0, slot.turn ? 2.7 : 2.35]), radius: 1.4 }));
 
 // --- Painted surfaces ---
 
@@ -442,7 +444,7 @@ const buildZone = ({ slot, props }: ZoneProps) => merge([
   ...[
     box([PANEL.width + 0.1, PANEL.height + 0.1, 0.07], [0, PANEL.y, 0], WOOD), box([PANEL.width + 0.2, 0.06, 0.5], [0, 0.03, 0], DARK_WOOD),
     ...[-0.5, 0.5].map((x) => box([0.07, 0.6, 0.06], [x, 0.3, 0], STEEL)),
-  ].map((part) => part.rotateY(slot.lean).translate(slot.side * PANEL.x, 0, PANEL.z)),
+  ].map((part) => part.rotateY(slot.lean).translate(slot.side * PANEL.x, 0, panelZ(slot))),
 ]);
 
 function Monitor({ x }: { x: number }) {
@@ -457,7 +459,7 @@ function Zone(zone: ZoneProps) {
   return (
     <group position={[slot.at[0], 0, slot.at[1]]} rotation-y={slot.turn * Math.PI / 2}>
       <mesh geometry={parts} castShadow receiveShadow><meshStandardMaterial vertexColors roughness={0.78} /></mesh>
-      <group position={[slot.side * PANEL.x, PANEL.y, PANEL.z]} rotation-y={slot.lean}>
+      <group position={[slot.side * PANEL.x, PANEL.y, panelZ(slot)]} rotation-y={slot.lean}>
         <mesh position-z={0.04}>
           <planeGeometry args={[PANEL.width, PANEL.height]} />
           <meshStandardMaterial map={text} emissiveMap={text} emissive="#ffffff" emissiveIntensity={0.3} roughness={0.9} />

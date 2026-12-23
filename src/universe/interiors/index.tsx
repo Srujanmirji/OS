@@ -27,16 +27,27 @@ export function arrivalPoint({ size: [, , depth] }: Interior): Point {
   return [0, ROOM_FLOOR, depth / 2 - ARRIVAL_GAP];
 }
 
-/** The title of the exhibit being read, 'exit' at the way out, or null. */
-export function spotAt({ size: [, , depth], exhibits }: Interior, x: number, z: number): string | null {
+/** A display counts as this many metres further away once it is outside about 35 degrees of the view. */
+const OUT_OF_VIEW = 3;
+const VIEW_EDGE = Math.cos(0.61);
+
+/** The title of the exhibit being read, 'exit' at the way out, or null. `yaw` is the camera's heading. */
+export function spotAt({ size: [, , depth], exhibits }: Interior, x: number, z: number, yaw?: number): string | null {
   if (Math.hypot(x, z - depth / 2) < EXIT_RADIUS) return EXIT;
   let best: string | null = null;
-  let bestDistance = Infinity;
-  for (const { title, position, radius } of exhibits) {
+  let bestScore = Infinity;
+  for (const { title, position, radius, display } of exhibits) {
     const distance = Math.hypot(position[0] - x, position[2] - z);
-    if (distance < radius && distance < bestDistance) {
+    if (distance >= radius) continue;
+    let score = distance;
+    if (display && yaw !== undefined) {
+      const [dx, dz] = [display[0] - x, display[2] - z];
+      const ahead = -Math.sin(yaw) * dx - Math.cos(yaw) * dz;
+      if (ahead < VIEW_EDGE * Math.hypot(dx, dz)) score += OUT_OF_VIEW;
+    }
+    if (score < bestScore) {
       best = title;
-      bestDistance = distance;
+      bestScore = score;
     }
   }
   return best;
@@ -75,7 +86,7 @@ export function Room({ id, high, reducedMotion, onFailure }: {
           </group>
         ))}
         <CuboidCollider args={[x, WALL, z]} position={[0, height + WALL, 0]} />
-        {solids.map(({ half, position }) => <CuboidCollider key={position.join()} args={half} position={position} />)}
+        {solids.map(({ half, position, turn = 0 }) => <CuboidCollider key={position.join()} args={half} position={position} rotation={[0, turn, 0]} />)}
       </RigidBody>
       <StudioAsset fallback={null} onFailure={onFailure}>
         <Scene high={high} reducedMotion={reducedMotion} />

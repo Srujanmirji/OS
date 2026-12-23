@@ -1,6 +1,7 @@
-import { Arrow } from '../app/Arrow';
 import { portfolio } from '../content/portfolio';
 import type { Portfolio } from '../content/schema';
+import { ContactDetails } from './ContactDetails';
+import { ProjectWall } from './Projects';
 
 function Profile() {
   return (
@@ -62,32 +63,8 @@ export function PortfolioContent({ app }: { app: 'about' | 'projects' | 'resume'
         </>
       );
     case 'projects':
-      return portfolio.projects.length === 0
-        ? <p className="muted">No projects have been published yet.</p>
-        : (
-          <ul className="content-list project-list">
-            {portfolio.projects.map((project) => (
-              <li key={project.slug}>
-                <a className="project-link" href={`/projects/${project.slug}`}>{project.title}<Arrow /></a>
-                <p>{project.summary}</p>
-                {project.stack.length > 0 && <p className="project-stack">{project.stack.join(', ')}</p>}
-              </li>
-            ))}
-          </ul>
-        );
+      return <ProjectWall />;
     case 'contact':
-      return (
-        <>
-          <ul className="content-list project-list">
-            {portfolio.email && (
-              <li><a className="project-link" href={`mailto:${portfolio.email}`}>{portfolio.email}<Arrow /></a></li>
-            )}
-            {portfolio.links.map(({ href, label }) => (
-              <li key={href}><a className="project-link" href={href} rel="noopener noreferrer">{label}<Arrow /></a></li>
-            ))}
-          </ul>
-          {!portfolio.email && !portfolio.links.length && <p className="muted">Contact details are currently unavailable.</p>}
-        </>
-      );
+      return <ContactDetails />;
   }
 }

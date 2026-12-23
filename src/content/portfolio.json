@@ -25,15 +25,15 @@
     {
       "slug": "srujan-os",
       "title": "SRUJAN OS",
-      "summary": "A portfolio you can explore through a third-person studio and a desktop with working app windows.",
+      "summary": "A portfolio you explore as a third-person character, from a studio desk into an outdoor world called Srujan Universe.",
       "stack": ["TypeScript", "React", "Three.js", "Rapier", "Blender"],
       "links": [
         { "label": "GitHub repository", "href": "https://github.com/Srujanmirji/OS" }
       ],
       "sections": [
         {
-          "title": "Studio and desktop",
-          "body": "Walk to the computer, sit down, and power it on. The camera moves into the monitor and hands off to a React desktop with About, Projects, Resume, and Contact."
+          "title": "Studio and Srujan Universe",
+          "body": "Walk to the computer, sit down, and power it on. The camera moves into the monitor and hands off to an outdoor plaza with four buildings: the Institute for education, the Company for experience, the Workshop for projects, and Contact. A map lets you travel between them."
         },
         {
           "title": "Direct access",

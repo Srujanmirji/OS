@@ -189,10 +189,9 @@ function wetShader(shader: Shader) {
         color = mix(color, vec3(.05, .042, .05), wall);
         float panes = smoothstep(.10, .24, abs(fract((along - 1.4) / 1.9) - .5)) * step(1.5, along) * smoothstep(5.4, 5., along);
         color += vec3(1.5, .72, .27) * mix(.45, 1., smoothstep(4., 1.4, up)) * panes * site.w * smoothstep(1., 1.5, up) * smoothstep(4.4, 3.4, up);
-        // The offices above the Company's solid base, lit in the same rooms as its glass.
-        float office = step(.6, cellHash(floor(vec2(at + 2.45, up) / vec2(4.9, 2.62)) + 5.));
-        vec2 pane = abs(fract(vec2(at / 1.225, up / 2.62)) - .5);
-        color += vec3(.30, .19, .11) * office * wall * smoothstep(4.4, 5.2, up) * smoothstep(.47, .36, pane.x) * smoothstep(.44, .26, pane.y);
+        // The Company's offices start above its solid base, with a few bays lit on each floor.
+        vec2 bay = vec2(at / 1.35, up / 2.45), pane = abs(fract(bay) - .5);
+        color += vec3(.62, .34, .15) * step(.74, cellHash(floor(bay) + 5.)) * wall * smoothstep(4.4, 5., up) * smoothstep(.46, .34, pane.x) * smoothstep(.44, .28, pane.y);
         return color + vec3(1., .5, .2) * smoothstep(1.5, .9, along) * smoothstep(3.6, 1., up) * .7;
       }
       void main() {`)

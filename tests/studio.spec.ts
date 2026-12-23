@@ -21,8 +21,7 @@ test('scroll loads the studio, explicit focus enables movement, and Escape retur
   const button = studio.getByRole('button', { name: 'Enter Srujan Universe' });
   await expect(button).toBeVisible({ timeout: 15000 });
   const movement = studio.getByRole('group', { name: 'Studio movement area' });
-  await button.focus();
-  await page.keyboard.press('Enter');
+  await studio.getByRole('button', { name: 'Walk there myself' }).press('Enter');
   await expect(movement).toBeFocused();
   const before = await studio.locator('canvas').screenshot();
   await page.keyboard.down('w');
@@ -62,10 +61,8 @@ test.describe('touch controls', () => {
     const enable = studio.getByRole('button', { name: 'Enter Srujan Universe' });
     await expect(enable).toBeVisible({ timeout: 15000 });
     await expect(enable).toBeInViewport({ ratio: 1 });
-    const useComputer = studio.getByRole('button', { name: 'Use computer' });
-    await expect(useComputer).toBeInViewport({ ratio: 1 });
-    await enable.tap();
-    await expect(useComputer).toBeInViewport({ ratio: 1 });
+    await studio.getByRole('button', { name: 'Walk there myself' }).tap();
+    await expect(studio.getByRole('button', { name: 'Use computer' })).toBeInViewport({ ratio: 1 });
     const pad = studio.getByRole('button', { name: 'Move with touch pad' });
     await expect(pad).toBeVisible();
     await pad.scrollIntoViewIfNeeded();
@@ -110,7 +107,7 @@ test('studio art is lazy and a failed prop export preserves greybox movement', a
   await page.route('**/assets/pc-*.glb', (route) => route.abort());
   await page.reload();
   await expect(studio.getByText('Some studio art could not load. Using greybox pieces.')).toBeVisible();
-  await studio.getByRole('button', { name: 'Enter Srujan Universe' }).click();
+  await studio.getByRole('button', { name: 'Walk there myself' }).click();
   await expect(studio.getByRole('group', { name: 'Studio movement area' })).toBeFocused();
   await studio.getByRole('button', { name: 'Use computer' }).click();
   await expect(studio.getByRole('status')).toContainText('Move closer');

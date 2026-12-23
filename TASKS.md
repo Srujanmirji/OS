@@ -356,3 +356,11 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - RESOLVED — [Initial Linux verification](https://github.com/Srujanmirji/OS/actions/runs/49797192437) had 15 failures. Fixed slow cinematic timing, PC approach and click coverage, sound assertions, and software-renderer test budgets.
 - PASS — [Linux verification](https://github.com/Srujanmirji/OS/actions/runs/51359712650) passed at `eb887cc` with 37 tests passed and the hardware-only orbit skipped. Local hardware Chrome passed all 38. Local headless Chromium passed 37 with the same skip. The deliberately slow frame probe reached the plaza and returned control to the studio. Pushed the verified commit to `codex/srujan-universe-u4` and confirmed the remote SHA.
 - OPEN — Public release approval and owner-supplied content remain pending. Physical iPhone checks are skipped as directed.
+
+### Srujan Universe U5 one-click entry and dusk plaza
+
+- [x] Walk to the chair and enter the plaza from one button. Keep "Walk there myself" for manual control.
+- [x] Fill the viewport, float the controls, and replace the travel buttons with a round plaza map.
+- [x] Relight the plaza at dusk with shadows and mirrored wet stone on the high tier, and a lighter low tier.
+- PASS — All 41 Playwright tests passed in hardware Chrome, including a two-visit reflection check. TypeScript, lint and build passed. [Captures and measurements](docs/reviews/srujan-universe/u5/README.md).
+- OPEN — Physical phone, Safari and Firefox are unmeasured. Building interiors remain text panels.

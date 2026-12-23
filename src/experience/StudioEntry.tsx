@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Component, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent, ReactNode } from 'react';
 import type { Input } from '../character/movement';
 import { transition } from '../interactions/sequence';
@@ -8,6 +8,7 @@ import { SrujanUniverse } from '../universe/SrujanUniverse';
 import { useStudioQuality } from '../preferences/useStudioQuality';
 import { parseQuality } from '../preferences/quality';
 import { useStudioSound } from './useStudioSound';
+import { portfolio } from '../content/portfolio';
 
 const StudioCanvas = lazy(() => import('../world/StudioCanvas'));
 const moveKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'KeyQ', 'KeyR']);
@@ -18,6 +19,9 @@ class StudioBoundary extends Component<{ onFailure: () => void; children: ReactN
   componentDidCatch() { this.props.onFailure(); }
   render() { return this.state.failed ? null : this.props.children; }
 }
+
+// Real-time limits for a stalled phase. The one-click walk can cross the whole room.
+const WATCHDOG_MS: Partial<Record<Phase, number>> = { loading: 12000, align: 12000 };
 
 const phaseMessages: Partial<Record<Phase, string>> = {
   align: 'Moving to the chair…',
@@ -45,7 +49,9 @@ export function StudioEntry() {
   const [hint, setHint] = useState('');
   const [propFallback, setPropFallback] = useState(false);
   const remindPropFallback = useCallback(() => setPropFallback(true), []);
+  const actions = useRef<HTMLDivElement>(null);
   const restoreControls = useRef(false);
+  const returnToEntry = useRef(false);
   const reducedMotion = useRef(false);
   const [active, setActive] = useState(false);
 
@@ -72,7 +78,8 @@ export function StudioEntry() {
     sequence.current = next;
     if (event.type === 'exit') restoreControls.current = true;
     if (event.type === 'start') {
-      restoreControls.current = true;
+      // Cancelling a one-click entry goes back to the entry buttons, not into walking.
+      restoreControls.current = input.current.active;
       setHint('');
       release();
       viewport.current?.focus({ preventScroll: true });
@@ -118,15 +125,21 @@ export function StudioEntry() {
     return () => media.removeEventListener('change', sync);
   }, []);
 
-  useEffect(() => {
+  // Before paint, so the entry overlay never flashes between a return and walking.
+  useLayoutEffect(() => {
     if (stage === 'exit') viewport.current?.focus({ preventScroll: true });
-    if (stage === 'explore' && restoreControls.current) {
+    if (stage !== 'explore') return;
+    if (restoreControls.current) {
       restoreControls.current = false;
+      returnToEntry.current = false;
       viewport.current?.focus({ preventScroll: true });
       input.current.active = true;
       setActive(true);
+    } else if (!active && returnToEntry.current) {
+      returnToEntry.current = false;
+      activate.current?.focus({ preventScroll: true });
     }
-  }, [stage]);
+  }, [stage, active]);
 
   useEffect(() => {
     const element = section.current;
@@ -177,11 +190,21 @@ export function StudioEntry() {
 
   useEffect(() => {
     if (hidden || !inView || stage === 'waiting' || stage === 'explore' || stage === 'fallback' || stage === 'universe' || stage === 'exit') return;
-    const timeout = window.setTimeout(fail, stage === 'loading' ? 12000 : 6000);
+    const timeout = window.setTimeout(fail, WATCHDOG_MS[stage] ?? 6000);
     return () => window.clearTimeout(timeout);
   }, [stage, fail, hidden, inView]);
 
+  function fillScreen() {
+    section.current?.scrollIntoView({ behavior: reducedMotion.current ? 'auto' : 'smooth' });
+  }
+
+  function stopWalking() {
+    returnToEntry.current = true;
+    release();
+  }
+
   function activateControls() {
+    fillScreen();
     input.current.active = true;
     setActive(true);
     viewport.current?.focus({ preventScroll: true });
@@ -232,131 +255,39 @@ export function StudioEntry() {
     input.current.stickX = input.current.stickY = 0;
   }
 
+  function handleEscape(event: KeyboardEvent<HTMLElement>) {
+    if (event.key !== 'Escape') return;
+    if (stage === 'universe') advance({ type: 'exit' });
+    else if (stage === 'explore' && input.current.active) stopWalking();
+    else {
+      returnToEntry.current = stage in phaseMessages;
+      advance({ type: 'cancel' });
+    }
+  }
+
   const hasWorld = stage !== 'waiting' && stage !== 'fallback';
   const inUniverse = stage === 'universe';
+  const atEntry = stage === 'waiting' || stage === 'loading' || (stage === 'explore' && !active);
+  // Phones keep the lighter plaza unless the visitor asks for High.
+  const plazaQuality = mode === 'auto' && window.matchMedia('(pointer: coarse)').matches ? 'low' : quality;
 
   return (
     <section
       ref={section} id="studio" className="studio" aria-labelledby="studio-title" tabIndex={-1}
-      onKeyDown={(event) => {
-        if (event.key !== 'Escape') return;
-        if (inUniverse) advance({ type: 'exit' });
-        else if (stage === 'explore' && input.current.active) {
-          release();
-          activate.current?.focus({ preventScroll: true });
-        } else advance({ type: 'cancel' });
-      }}
+      data-entry={atEntry || undefined} onKeyDown={handleEscape}
     >
-      <header className="studio-header">
+      <header className="studio-bar">
         <h2 id="studio-title">Srujan Universe</h2>
-        <a className="header-link" href="#quick-access">Skip to info</a>
-      </header>
-      <div className="studio-stage" data-universe={inUniverse || undefined}>
-        {stage === 'waiting' && <p>Scroll here to load the studio.</p>}
-        {stage === 'loading' && <p role="status">Loading the studio…</p>}
-        {stage === 'fallback' && <p role="status">The 3D studio is unavailable. <a href="#quick-access">Skip to info</a>.</p>}
-        {phaseMessages[stage] && <p className="studio-phase" role="status">{phaseMessages[stage]}</p>}
-        {hasWorld && (
-          <div
-            ref={viewport}
-            tabIndex={-1}
-            role="group"
-            aria-hidden={inUniverse || undefined}
-            aria-label="Studio movement area"
-            aria-describedby="studio-controls"
-            className={active ? 'studio-view is-active' : 'studio-view'}
-            onKeyDown={handleKey}
-            onKeyUp={(event) => { input.current.keys.delete(event.code); }}
-            onBlur={release}
-            onPointerDown={startDrag}
-            onPointerMove={turnCamera}
-            onPointerUp={stopDrag}
-            onPointerCancel={stopDrag}
-            onLostPointerCapture={stopDrag}
-          >
-            <StudioBoundary onFailure={fail}>
-              <Suspense fallback={null}>
-                <StudioCanvas
-                  input={input.current} interaction={interaction} quality={quality}
-                  paused={inUniverse || hidden || !inView}
-                  adaptive={mode === 'auto' && stage === 'explore'} reportQuality={reportSample}
-                  onReady={ready} onFailure={fail} onPropFailure={remindPropFallback}
-                />
-              </Suspense>
-            </StudioBoundary>
-          </div>
-        )}
-        {inUniverse && (
-          <SrujanUniverse
-            paused={hidden || !inView}
-            reducedMotion={interaction.reducedMotion}
-            exit={() => advance({ type: 'exit' })}
-          />
-        )}
-        {active && stage === 'explore' && (
-          <button
-            type="button"
-            className="studio-stick"
-            tabIndex={-1}
-            aria-label="Move with touch pad"
-            onPointerDown={(event) => {
-              if (joystick.current) return;
-              event.preventDefault();
-              event.currentTarget.setPointerCapture(event.pointerId);
-              joystick.current = { id: event.pointerId, owner: event.currentTarget };
-              steer(event);
+        {(stage === 'explore' || inUniverse) && (
+          <details
+            className="studio-settings"
+            onKeyDown={(event) => {
+              if (event.key !== 'Escape' || !event.currentTarget.open) return;
+              event.stopPropagation();
+              event.currentTarget.open = false;
+              event.currentTarget.querySelector('summary')?.focus();
             }}
-            onPointerMove={steer}
-            onPointerUp={stopSteering}
-            onPointerCancel={stopSteering}
-            onLostPointerCapture={stopSteering}
           >
-            Move
-          </button>
-        )}
-      </div>
-      <div className="studio-toolbar">
-        <p id="studio-controls">
-          {active ? (
-            <>
-              <span className="studio-keyboard-hint">WASD or arrows to walk. Hold Shift to run. Q/R to turn in place. Drag to look. E to use the computer. Esc to release.</span>
-              <span className="studio-touch-hint">Drag the movement pad to walk. Drag the view to look.</span>
-            </>
-          ) : propFallback ? 'Some studio art could not load. Using greybox pieces.' : ''}
-        </p>
-        {stage === 'explore' && (
-          <div className="studio-actions">
-            <button
-              ref={activate}
-              className="studio-button"
-              type="button"
-              onPointerDown={(event) => { if (active) event.preventDefault(); }}
-              onClick={() => {
-                if (active) {
-                  release();
-                  activate.current?.focus({ preventScroll: true });
-                } else {
-                  activateControls();
-                }
-              }}
-            >
-              {active ? 'Release movement' : 'Enter Srujan Universe'}
-            </button>
-            <button
-              type="button"
-              className="studio-button"
-              data-available={eligible || undefined}
-              onPointerDown={(event) => { if (active) event.preventDefault(); }}
-              onClick={() => interaction.request?.()}
-            >
-              Use computer
-            </button>
-          </div>
-        )}
-      </div>
-      {stage === 'explore' && (
-        <>
-          <details className="studio-settings">
             <summary>Settings</summary>
             <div className="studio-preferences" role="group" aria-label="Studio settings">
               <label htmlFor="studio-quality">Graphics quality</label>
@@ -370,8 +301,133 @@ export function StudioEntry() {
               </button>
             </div>
           </details>
-          <p className="studio-feedback" role="status">{hint || (eligible ? 'Computer in reach.' : '')}</p>
-        </>
+        )}
+        <a className="bar-action" href="#quick-access">Skip to info</a>
+        {inUniverse && (
+          <button type="button" className="bar-action" onClick={() => advance({ type: 'exit' })}>Leave</button>
+        )}
+      </header>
+      {hasWorld && (
+        <div
+          ref={viewport}
+          tabIndex={-1}
+          role="group"
+          aria-hidden={inUniverse || undefined}
+          aria-label="Studio movement area"
+          aria-describedby="studio-controls"
+          className={active ? 'studio-view is-active' : 'studio-view'}
+          onKeyDown={handleKey}
+          onKeyUp={(event) => { input.current.keys.delete(event.code); }}
+          onBlur={(event) => {
+            // The walking buttons unmount with the controls, so hand their focus on.
+            if (actions.current?.contains(event.relatedTarget)) returnToEntry.current = true;
+            release();
+          }}
+          onPointerDown={startDrag}
+          onPointerMove={turnCamera}
+          onPointerUp={stopDrag}
+          onPointerCancel={stopDrag}
+          onLostPointerCapture={stopDrag}
+        >
+          <StudioBoundary onFailure={fail}>
+            <Suspense fallback={null}>
+              <StudioCanvas
+                input={input.current} interaction={interaction} quality={quality}
+                paused={inUniverse || hidden || !inView}
+                adaptive={mode === 'auto' && stage === 'explore'} reportQuality={reportSample}
+                onReady={ready} onFailure={fail} onPropFailure={remindPropFallback}
+              />
+            </Suspense>
+          </StudioBoundary>
+        </div>
+      )}
+      {inUniverse && (
+        <SrujanUniverse
+          paused={hidden || !inView}
+          quality={plazaQuality}
+          adaptive={mode === 'auto'}
+          reportQuality={reportSample}
+          reducedMotion={interaction.reducedMotion}
+        />
+      )}
+      {stage === 'fallback' && (
+        <p className="studio-phase" role="status">The 3D studio is unavailable. <a href="#quick-access">Skip to info</a>.</p>
+      )}
+      {phaseMessages[stage] && <p className="studio-phase" role="status">{phaseMessages[stage]}</p>}
+      {atEntry && (
+        <div className="studio-entry">
+          <p className="studio-entry-name">{portfolio.name}</p>
+          <p>Take a seat at my desk. My school, work and projects are on the other side of the screen.</p>
+          {stage === 'waiting' && <p className="studio-entry-wait">Scroll here to load the studio.</p>}
+          {stage === 'loading' && <p className="studio-entry-wait" role="status">Loading the studio…</p>}
+          {stage === 'explore' && (
+            <div className="studio-entry-actions">
+              <button
+                ref={activate} type="button" className="studio-enter"
+                onClick={() => {
+                  fillScreen();
+                  interaction.request?.(true);
+                }}
+              >
+                Enter Srujan Universe
+              </button>
+              <button type="button" className="studio-walk" onClick={activateControls}>Walk there myself</button>
+            </div>
+          )}
+        </div>
+      )}
+      {active && stage === 'explore' && (
+        <button
+          type="button"
+          className="studio-stick"
+          tabIndex={-1}
+          aria-label="Move with touch pad"
+          onPointerDown={(event) => {
+            if (joystick.current) return;
+            event.preventDefault();
+            event.currentTarget.setPointerCapture(event.pointerId);
+            joystick.current = { id: event.pointerId, owner: event.currentTarget };
+            steer(event);
+          }}
+          onPointerMove={steer}
+          onPointerUp={stopSteering}
+          onPointerCancel={stopSteering}
+          onLostPointerCapture={stopSteering}
+        >
+          Move
+        </button>
+      )}
+      {stage === 'explore' && (
+        <div className="studio-hud">
+          <p className="studio-feedback" role="status">{hint || (active && eligible ? 'Computer in reach.' : '')}</p>
+          <p id="studio-controls" className="world-hint">
+            {active ? (
+              <>
+                <span className="studio-keyboard-hint">WASD or arrows to walk. Hold Shift to run. Q/R to turn in place. Drag to look. E to use the computer. Esc to release.</span>
+                <span className="studio-touch-hint">Drag the movement pad to walk. Drag the view to look.</span>
+              </>
+            ) : propFallback ? 'Some studio art could not load. Using greybox pieces.' : ''}
+          </p>
+          {active && (
+            <div ref={actions} className="studio-actions">
+              <button
+                type="button" className="studio-button"
+                onPointerDown={(event) => event.preventDefault()} onClick={stopWalking}
+              >
+                Release movement
+              </button>
+              <button
+                type="button"
+                className="studio-button"
+                data-available={eligible || undefined}
+                onPointerDown={(event) => event.preventDefault()}
+                onClick={() => interaction.request?.()}
+              >
+                Use computer
+              </button>
+            </div>
+          )}
+        </div>
       )}
     </section>
   );

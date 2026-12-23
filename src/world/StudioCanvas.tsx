@@ -10,7 +10,7 @@ import { MathUtils, Vector3 } from 'three';
 import type { Group, MeshStandardMaterial, PerspectiveCamera, PointLight } from 'three';
 import type { Advance, Sequence } from '../interactions/sequence';
 import { canReachPC, cinematicDelta, timing } from '../interactions/sequence';
-import { seatWaypoints } from '../interactions/seat';
+import { routeLength, seatRoutes } from '../interactions/seat';
 import { createMotionState, RUN_SPEED, stepCapsule, turnDirection, wantsRun, WALK_SPEED } from '../character/movement';
 import type { Input } from '../character/movement';
 import { anchors, blocks, MONITOR_SIZE, CAPSULE_CENTER, CAPSULE_HALF_SEGMENT, CAPSULE_RADIUS, colliders, STEP } from './room';
@@ -31,6 +31,8 @@ const followDistance = 3.04;
 // Leave space for the recessed window trim and the avatar when the camera
 // swings toward the right wall.
 const windowCameraLimit = 2.15;
+// Seconds allowed beyond the time the walk to the chair should take.
+const ALIGN_GRACE = 2;
 
 export type Interaction = {
   read: () => Sequence;
@@ -39,7 +41,8 @@ export type Interaction = {
   isEligible: () => boolean;
   hint: (message: string) => void;
   powerCue: () => void;
-  request: (() => void) | null;
+  /** Walks to the chair. Needs the computer in reach unless `fromAnywhere` is set. */
+  request: ((fromAnywhere?: boolean) => void) | null;
   reducedMotion: () => boolean;
 };
 
@@ -131,6 +134,7 @@ function Avatar({ input, interaction, onArtFailure }: {
   const eligible = useRef(false);
   const path = useRef<Point[]>([]);
   const alignAge = useRef(0);
+  const alignLimit = useRef(0);
   const parked = useRef<Point>([0, 0, 0]);
   const frameState = useRef({ phase: 'loading', time: 0 });
   const cameraStart = useMemo(() => new Vector3(), []);
@@ -169,33 +173,39 @@ function Avatar({ input, interaction, onArtFailure }: {
   }, [world]);
 
   useEffect(() => {
-    interaction.request = () => {
+    interaction.request = (fromAnywhere = false) => {
       const player = body.current;
       const playerCollider = capsule.current;
       if (!player || !playerCollider || interaction.read().phase !== 'explore') return;
-      if (!eligible.current) {
+      if (!eligible.current && !fromAnywhere) {
         interaction.hint('Move closer to the computer and keep it in view.');
         return;
       }
-      const location = player.translation();
-      const waypoints = seatWaypoints([location.x, location.y, location.z]);
-      let previous = new Vector3(location.x, location.y + 0.05, location.z);
+      const { x: startX, y: startY, z: startZ } = player.translation();
+      const start: Point = [startX, startY, startZ];
       const shape = new rapier.Capsule(CAPSULE_HALF_SEGMENT, CAPSULE_RADIUS);
-      for (const [x, , z] of waypoints) {
-        const target = new Vector3(x, previous.y, z);
-        const direction = target.clone().sub(previous);
-        const distance = direction.length();
-        if (distance > 0.01 && world.castShape(
-          previous, { x: 0, y: 0, z: 0, w: 1 }, direction.normalize(), shape, 0, distance,
-          false, undefined, undefined, playerCollider, player,
-        )) {
-          interaction.hint('The path to the chair is blocked. Approach from the front of the desk.');
-          return;
-        }
-        previous = target;
+      const isClear = (waypoints: Point[]) => {
+        let previous = new Vector3(startX, startY + 0.05, startZ);
+        return waypoints.every(([x, , z]) => {
+          const target = new Vector3(x, previous.y, z);
+          const direction = target.clone().sub(previous);
+          const distance = direction.length();
+          const hit = distance > 0.01 && world.castShape(
+            previous, { x: 0, y: 0, z: 0, w: 1 }, direction.normalize(), shape, 0, distance,
+            false, undefined, undefined, playerCollider, player,
+          );
+          previous = target;
+          return !hit;
+        });
+      };
+      const route = seatRoutes(start).find(isClear);
+      if (!route) {
+        interaction.hint('The path to the chair is blocked. Approach from the front of the desk.');
+        return;
       }
-      path.current = waypoints;
+      path.current = route;
       alignAge.current = 0;
+      alignLimit.current = routeLength(start, route) / WALK_SPEED + ALIGN_GRACE;
       interaction.advance({ type: 'start' });
     };
     return () => { interaction.request = null; };
@@ -261,7 +271,7 @@ function Avatar({ input, interaction, onArtFailure }: {
       interaction.advance({ type: 'complete', ...sequence });
       return;
     }
-    if (alignAge.current > 3.5) {
+    if (alignAge.current > alignLimit.current) {
       interaction.advance({ type: 'cancel' });
       interaction.hint('The seat could not be reached. Move and try again.');
       return;
@@ -453,7 +463,7 @@ export default function StudioCanvas({
   const high = quality === 'high';
   return (
     <Canvas
-      frameloop={paused ? 'never' : 'always'} dpr={high ? [1, 2] : 1} shadows={high}
+      frameloop={paused ? 'never' : 'always'} dpr={high ? [1, 2] : 1} shadows={high ? 'percentage' : false}
       camera={{ near: 0.025, far: 30, fov: 53, position: [0, 2.5, 4.7] }}
     >
       <color attach="background" args={['#161719']} />

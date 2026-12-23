@@ -8,7 +8,7 @@ test('touch orbit keeps the studio visible beside the window', async ({ page, co
   const studio = page.getByRole('region', { name: 'Srujan Universe', exact: true });
   await studio.locator('summary').filter({ hasText: 'Settings' }).click({ timeout: 15000 });
   await studio.getByLabel('Graphics quality').selectOption('low', { timeout: 15000 });
-  await studio.getByRole('button', { name: 'Enter Srujan Universe' }).tap();
+  await studio.getByRole('button', { name: 'Walk there myself' }).tap();
   const pad = studio.getByRole('button', { name: 'Move with touch pad' });
   const canvas = studio.locator('canvas');
   const renderer = await canvas.evaluate((element: HTMLCanvasElement) => {

@@ -30,6 +30,9 @@ export const planting = [-13.5, 13.5].flatMap((x) =>
   ),
 );
 
+/** Lamp posts around the plaza ring, clear of the four paths. */
+export const lamps = [[-5.6, -5.6], [5.6, -5.6], [-5.6, 5.6], [5.6, 5.6]] as const;
+
 export const buildingById = Object.fromEntries(buildings.map((building) => [building.id, building])) as Record<BuildingId, Building>;
 
 /** Ground point just outside the door, on the plaza side. */
@@ -60,4 +63,6 @@ export type UniverseLink = {
   near: (id: BuildingId | null) => void;
   arrived: (id: BuildingId) => void;
   pick: ((x: number, y: number) => BuildingId | null) | null;
+  /** Moves the map marker each frame without going through React. */
+  track: ((x: number, z: number, heading: number) => void) | null;
 };

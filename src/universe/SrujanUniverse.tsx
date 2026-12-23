@@ -9,7 +9,12 @@ import { buildingById } from './buildings';
 import { PlazaMap } from './PlazaMap';
 import type { BuildingId, UniverseLink } from './buildings';
 
-const UniverseCanvas = lazy(() => import('./UniverseCanvas'));
+const UniverseCanvas = lazy(async () => {
+  // Signs are painted once, so their font has to be ready first. A failed font falls back to the system face.
+  const fonts = Promise.all(['500', '800'].map((weight) => document.fonts.load(`${weight} 30px Archivo`))).catch(() => []);
+  const [canvas] = await Promise.all([import('./UniverseCanvas'), fonts]);
+  return canvas;
+});
 const TAP_SLOP = 8;
 const movementKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight']);
 
@@ -60,7 +65,7 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
   const [status, setStatus] = useState<'loading' | 'ready' | 'fallback'>('loading');
   const [artFailed, setArtFailed] = useState(false);
   const noteArtFailure = useCallback(() => setArtFailed(true), []);
-  const link = useMemo<UniverseLink>(() => ({ destination: null, spot: setSpot, near: setNear, arrived: setArrival, pick: null, track: null }), []);
+  const link = useMemo<UniverseLink>(() => ({ destination: null, spot: setSpot, near: setNear, arrived: setArrival, pick: null }), []);
 
   const release = useCallback(() => {
     const controls = input.current;
@@ -282,10 +287,10 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
           >Move</button>
         )}
         {open && (
-          <section ref={panel} className="universe-panel" aria-labelledby="plaza-building-title" tabIndex={-1}>
+          <section ref={panel} className="universe-panel board" aria-labelledby="plaza-building-title" tabIndex={-1}>
             <header className="universe-panel-header">
               <h4 id="plaza-building-title">{buildingById[open].title}</h4>
-              <button type="button" className="studio-button" onClick={closeBuilding}>Close building</button>
+              <button type="button" className="text-action" onClick={closeBuilding}>Close building</button>
             </header>
             <BuildingContent id={open} />
           </section>
@@ -320,7 +325,7 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
             </button>
           )}
         </div>
-        <PlazaMap ref={map} link={link} near={inside ?? near} action={status === 'fallback' ? 'Open' : 'Travel to'} onVisit={visit} />
+        <PlazaMap ref={map} near={inside ?? near} action={status === 'fallback' ? 'Open' : 'Travel to'} onVisit={visit} />
     </section>
   );
 }

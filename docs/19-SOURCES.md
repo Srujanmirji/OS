@@ -24,5 +24,6 @@ Use official documentation and verify API/version before coding. Reviewed during
 - https://learn.chatgpt.com/docs/build-skills?product=breeze
 - https://developers.openai.com/codex/
 - https://polyhaven.com/license
+- https://github.com/Omnibus-Type/Archivo (Archivo typeface, SIL Open Font License 1.1; file taken from the `@fontsource-variable/archivo` 5.3.1 package)
 
 No dependencies installed or tested in target environment. Benchmark claims from vendor repos are not assumed to apply to this portfolio.

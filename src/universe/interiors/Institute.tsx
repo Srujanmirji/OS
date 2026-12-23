@@ -25,7 +25,7 @@ const INLAY = '#b9773c';
 const GLOW = '#ffd79a';
 const ORANGE = '#ff6a00';
 const PORCELAIN = '#f5f5f7';
-const FONT = 'system-ui, sans-serif';
+const FONT = 'Archivo, system-ui, sans-serif';
 
 type Place = { x: number; z: number; turn: number };
 type Shelf = Place & { width: number };

@@ -424,10 +424,6 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
     camera.position.copy(view.target).addScaledVector(view.direction, distance);
     const aside = shoulder * distance / reach;
     camera.lookAt(view.target.x + cos * aside, view.target.y + 0.5 - (portrait ? PORTRAIT_AIM_DROP : room.current ? ROOM_AIM_DROP : 0), view.target.z - sin * aside);
-    if (room.current) {
-      const [x, , z] = buildingById[room.current].position;
-      link.track?.(x, z, buildingById[room.current].facing + facing.current);
-    } else link.track?.(p.x, p.z, facing.current);
 
     const turn = MathUtils.euclideanModulo(facing.current - avatar.rotation.y + Math.PI, Math.PI * 2) - Math.PI;
     avatar.rotation.y += turn * (1 - Math.exp(-14 * dt));

@@ -390,7 +390,7 @@ function painted(width: number, height: number, paint: Paint) {
 /** Writes one line, shrinking it until all of it fits. */
 function writeFitted(context: CanvasRenderingContext2D, text: string, y: number, size: number, width: number) {
   let fitted = size;
-  do context.font = `600 ${fitted}px system-ui, sans-serif`;
+  do context.font = `600 ${fitted}px Archivo, system-ui, sans-serif`;
   while (context.measureText(text).width > width && (fitted -= 2) > 8);
   context.fillText(text, context.canvas.width / 2, y);
 }

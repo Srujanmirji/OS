@@ -104,7 +104,7 @@ const paintSign = ({ title, summary, stack }: Project): Paint => (c, width, heig
   const rows = [{ text: title, size: 104, weight: 700, color: C.paper }, { text: summary, size: 47, weight: 400, color: '#dcdce2' }, { text: stack.join('  ·  '), size: 42, weight: 600, color: C.amber }];
   const layout = (scale: number) => rows.map((row) => {
     const size = row.size * scale;
-    const font = c.font = `${row.weight} ${size}px system-ui, sans-serif`;
+    const font = c.font = `${row.weight} ${size}px Archivo, system-ui, sans-serif`;
     const lines = wrap(c, row.text, room);
     return { color: row.color, font, lines, step: size * SIGN.leading, tall: lines.length * size * SIGN.leading + 16 * scale, fits: lines.every((line) => c.measureText(line).width <= room) };
   });
@@ -558,7 +558,7 @@ const paintDusk: Paint = (c, width, height) => {
 };
 const paintWayOut: Paint = (c, width, height) => {
   fill(c, C.board, 0, 0, width, height);
-  Object.assign(c, { fillStyle: C.glow, font: `600 ${height * 0.6}px system-ui, sans-serif`, textAlign: 'center', textBaseline: 'middle' });
+  Object.assign(c, { fillStyle: C.glow, font: `600 ${height * 0.6}px Archivo, system-ui, sans-serif`, textAlign: 'center', textBaseline: 'middle' });
   c.fillText('Way out', width / 2, height * 0.53, width * 0.9);
 };
 

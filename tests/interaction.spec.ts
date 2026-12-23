@@ -370,6 +370,48 @@ test.describe('plaza touch travel', () => {
     await expect(viewport).toBeFocused();
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   });
+
+  for (const reading of [false, true]) {
+    test(`losing the 3D view inside a room gives the map back${reading ? ' after closing the open panel' : ''}`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      const { studio } = await approachComputer(page);
+      await studio.getByRole('button', { name: 'Use computer' }).tap();
+      const plaza = studio.getByRole('region', { name: 'Plaza', exact: true });
+      await plaza.getByRole('button', { name: 'Travel to Workshop' }).tap({ timeout: 15000 });
+      await plaza.getByRole('button', { name: 'Enter Workshop' }).tap();
+      const read = plaza.getByRole('button', { name: /^Read / });
+      await expect(read).toBeVisible();
+      if (reading) await read.tap();
+      await plaza.locator('canvas').evaluate((canvas: HTMLCanvasElement) => {
+        const extension = canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context');
+        if (!extension) throw new Error('The test browser cannot simulate WebGL loss.');
+        extension.loseContext();
+      });
+      await expect(plaza.getByRole('status')).toContainText('The plaza could not load');
+      if (reading) await plaza.getByRole('button', { name: 'Close building' }).tap();
+      await expect(plaza.getByRole('button', { name: /^Open / }).first()).toBeFocused();
+      await plaza.getByRole('button', { name: 'Open Contact' }).tap();
+      await expect(plaza.getByRole('region', { name: 'Contact', exact: true })).toBeFocused();
+    });
+  }
+});
+
+test('at a room door the E key is shown on the button it presses', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const { studio } = await approachComputer(page);
+  await page.keyboard.press('e');
+  const plaza = studio.getByRole('region', { name: 'Plaza', exact: true });
+  await plaza.getByRole('button', { name: 'Travel to Workshop' }).click({ timeout: 15000 });
+  await plaza.getByRole('button', { name: 'Enter Workshop' }).click();
+  const leave = plaza.getByRole('button', { name: 'Back to plaza' });
+  await expect(leave.locator('kbd')).toHaveCount(0);
+  await page.keyboard.down('s');
+  await expect(plaza.getByRole('button', { name: /^Read / })).toHaveCount(0);
+  await page.keyboard.up('s');
+  await expect(leave.locator('kbd')).toHaveText('E');
+  await expect(plaza.getByText('Press E to leave', { exact: false })).toBeVisible();
+  await page.keyboard.press('e');
+  await expect(plaza.getByRole('button', { name: 'Enter Workshop' })).toBeVisible();
 });
 
 test('campus art loads after the handoff and a failed GLB leaves the plaza playable', async ({ page }) => {

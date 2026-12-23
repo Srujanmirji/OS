@@ -78,6 +78,7 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
   const fail = useCallback(() => {
     release();
     setArrival(null);
+    setInside(null);
     setStatus('fallback');
   }, [release]);
 
@@ -98,12 +99,17 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
   }, [status, paused, release, fail]);
 
   useEffect(() => {
-    if (open) panel.current?.focus();
-    else if (returnFromPanel.current) {
-      returnFromPanel.current = false;
-      (panelTrigger.current ?? viewport.current)?.focus();
-      panelTrigger.current = null;
-    } else if (status === 'fallback') map.current?.querySelector('button')?.focus({ preventScroll: true });
+    if (open) {
+      panel.current?.focus();
+      return;
+    }
+    // The button that opened the panel can be gone by now, after a move or a lost 3D view.
+    const trigger = returnFromPanel.current && panelTrigger.current?.isConnected ? panelTrigger.current : null;
+    if (trigger) trigger.focus();
+    else if (status === 'fallback') map.current?.querySelector('button')?.focus({ preventScroll: true });
+    else if (returnFromPanel.current) viewport.current?.focus();
+    returnFromPanel.current = false;
+    panelTrigger.current = null;
   }, [open, status]);
 
   function showBuilding(id: BuildingId, trigger: HTMLButtonElement | null = null) {
@@ -287,7 +293,7 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
         <p id="plaza-controls" className="world-hint">
           {status === 'ready' && (
             <>
-              <span className="studio-keyboard-hint">WASD or arrows to walk. Drag to look. Press E {inside ? 'to read' : 'at a door'}.</span>
+              <span className="studio-keyboard-hint">WASD or arrows to walk. Drag to look. Press E {!inside ? 'at a door' : spot === 'exit' ? 'to leave' : 'to read'}.</span>
               <span className="studio-touch-hint">{inside ? 'Drag the movement pad to walk up to a display.' : 'Tap a building to travel there. Drag the movement pad to walk.'}</span>
             </>
           )}
@@ -303,7 +309,9 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
             </button>
           )}
           {status === 'ready' && inside && (
-            <button type="button" className="studio-button" disabled={Boolean(open)} onClick={() => go(inside, false)}>Back to plaza</button>
+            <button type="button" className={spot === 'exit' ? 'universe-enter' : 'studio-button'} disabled={Boolean(open)} onClick={() => go(inside, false)}>
+              {spot === 'exit' && <kbd aria-hidden="true">E</kbd>}Back to plaza
+            </button>
           )}
           {status === 'ready' && !inside && near && (
             <button type="button" className="universe-enter" disabled={Boolean(open)}

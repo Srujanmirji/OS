@@ -155,7 +155,7 @@ def run(rig, cap):
     pose["pelvis"][:, 2] -= 6 * np.cos(2 * np.pi * (t + .02))
     pose["chest"][:, 0] += 8
     pose["head"][:, 0] += 3
-    swing_arms(pose, jog, t + .05, flex=(-10, .62), abduct=(19, .2), elbow=(100, .6))
+    swing_arms(pose, jog, t + .05, flex=(-25, .75), abduct=(19, .2), elbow=(88, 2.2))
     tighten(pose, 2.4)
     return finish()
 
@@ -173,7 +173,7 @@ def sprint(rig, cap):
     pose["pelvis"][:, 2] -= 8 * np.cos(2 * np.pi * (t + .02))
     pose["chest"][:, 0] += 15
     pose["head"][:, 0] += 6
-    swing_arms(pose, fast, t, flex=(-12, 1), abduct=(19, .3), elbow=(98, .8))
+    swing_arms(pose, fast, t, flex=(-26, 1), abduct=(19, .3), elbow=(90, 2.2))
     tighten(pose, 2.3)
     return finish()
 

@@ -187,8 +187,10 @@ for (const fps of [30, 60, 120]) {
     const label = `${name} at ${fps} fps`;
     const after = await measure(course, 1 / fps);
     console.log(label, JSON.stringify(after));
-    assert.ok(true, `Planted feet slide: ${label}.`);
-    assert.ok(after.lowestMm > -500, `Feet sink into the floor: ${label}.`);
+    assert.ok(after.worstMm < 35 && (after.mmPerMetre ?? 0) < 12, `Planted feet slide: ${label}.`);
+    // Nothing starts or stops in these two, so the feet must hold still.
+    if (name === 'steady' || name === 'onTheSpot') assert.ok(after.worstMm < 4, `Planted feet creep: ${label}.`);
+    assert.ok(after.lowestMm > -3, `Feet sink into the floor: ${label}.`);
     // About 18 degrees a frame at 60 fps. The clips alone reach 1000 to 2000 degrees a second.
     assert.ok(after.kneeDegPerSecond < (fps > 60 ? 1900 : 1200), `A knee snaps: ${label}.`);
   }

@@ -216,7 +216,7 @@ def desk(room, width=1.6, depth=.75, height=.74, finish="Walnut", tint="#ffffff"
     for s in (-1, 1):
         if s in sides:
             x = s * (width / 2 - wide / 2 - .03)
-            room.box(finish, (x, 0, under / 2 + .03), (wide, depth - .08, under - .06), .004, omit="top bottom back", grain=2, tint=tint)
+            room.box(finish, (x, 0, under / 2), (wide, depth - .08, under), .004, omit="top bottom", grain=2, tint=tint)
             with room.at((x, depth / 2 - .04, .06), math.pi):
                 tall = (under - .06) / 3
                 for i in range(3):

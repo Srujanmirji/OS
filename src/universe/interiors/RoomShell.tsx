@@ -4,7 +4,7 @@ import { BackSide, Color, Group, Mesh, PMREMGenerator, PointLight, SpotLight, Ve
 import type { Material, Scene, Texture } from 'three';
 import { drawsInSoftware } from '../../world/gpu';
 import { StudioAsset } from '../../world/StudioAsset';
-import { loadRoom } from './shellFiles';
+import { forgetRoom, loadRoom } from './shellFiles';
 import type { RoomFiles, RoomManifest } from './shellFiles';
 import { makeMaterial, makePlace, prepareLight } from './shellMaterials';
 import type { Tier } from './shellMaterials';
@@ -149,7 +149,7 @@ export function RoomShell({ room, high, prints = NO_PRINTS, onFailure = ignore }
   const tier = useDeferredValue(high);
   const plain = <PlainRoom room={room} prints={prints} />;
   return (
-    <StudioAsset fallback={plain} onFailure={onFailure}>
+    <StudioAsset fallback={plain} onFailure={() => { forgetRoom(room, tier); onFailure(); }}>
       <Suspense fallback={plain}><Shell room={room} high={tier} prints={prints} /></Suspense>
     </StudioAsset>
   );

@@ -101,19 +101,25 @@ async function fetchRoom(room: RoomManifest, high: boolean): Promise<RoomFiles> 
 }
 
 const rooms = new Map<string, Promise<RoomFiles>>();
-/** The room's files, fetched once. A failed download is forgotten, so the next visit tries again. */
+const roomKey = ({ id }: RoomManifest, high: boolean) => `${id} ${high}`;
+
+/** The room's files, fetched once. A failure is kept until `forgetRoom`, or React would fetch again on every render. */
 export function loadRoom(room: RoomManifest, high: boolean) {
-  const key = `${room.id} ${high}`;
-  const cached = rooms.get(key);
-  if (cached) return cached;
-  const loading = fetchRoom(room, high);
+  const key = roomKey(room, high);
+  const loading = rooms.get(key) ?? fetchRoom(room, high).catch((cause: unknown) => {
+    throw new Error(`The files of the room ${room.id} did not load.`, { cause });
+  });
   rooms.set(key, loading);
-  loading.catch(() => rooms.delete(key));
   return loading;
 }
 
-/** Fetches a room ahead of the visit. Rooms that have no shell yet, and failures, are left for the visit itself. */
+/** Lets the next visit try a failed download again. */
+export function forgetRoom(room: RoomManifest, high: boolean) {
+  rooms.delete(roomKey(room, high));
+}
+
+/** Fetches a room ahead of the visit. Rooms that have no shell yet are skipped, and a failure is left for the visit itself. */
 export async function preloadRoom(id: string, high: boolean) {
   const room = manifests[`../../../art/exports/rooms/${id}/manifest.json`];
-  if (room) await loadRoom(room, high).catch(() => undefined);
+  if (room) await loadRoom(room, high).catch(() => forgetRoom(room, high));
 }

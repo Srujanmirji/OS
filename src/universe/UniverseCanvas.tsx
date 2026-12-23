@@ -435,7 +435,7 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
 
     const { x, z } = player.translation();
     if (room.current) {
-      const next = spotAt(interiors[room.current], x, z);
+      const next = spotAt(interiors[room.current], x, z, input.yaw);
       if (next !== spot.current) {
         spot.current = next;
         link.spot(next);

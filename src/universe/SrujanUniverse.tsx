@@ -4,6 +4,7 @@ import { Arrow } from '../app/Arrow';
 import { EmailAddress } from '../apps/ContactDetails';
 import { PortfolioContent, ProfileEntries } from '../apps/PortfolioContent';
 import { useEmailCopy } from '../apps/useEmailCopy';
+import { WorkshopBoard } from '../apps/Projects';
 import type { Input } from '../character/movement';
 import { portfolio } from '../content/portfolio';
 import { ControlsHint, useControlsHint } from '../experience/ControlsHint';
@@ -25,7 +26,7 @@ const TAP_SLOP = 8;
 const FADE_MS = 500;
 const movementKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight']);
 
-function BuildingContent({ id }: { id: BuildingId }) {
+function BuildingContent({ id, spot }: { id: BuildingId; spot: string | null }) {
   switch (id) {
     case 'institute':
       return portfolio.education.length
@@ -36,7 +37,7 @@ function BuildingContent({ id }: { id: BuildingId }) {
         ? <ProfileEntries title="Experience" entries={portfolio.experience} />
         : <p className="muted">Work experience details are coming soon.</p>;
     case 'workshop':
-      return <PortfolioContent app="projects" />;
+      return <WorkshopBoard near={spot} />;
     case 'contact':
       return (
         <>
@@ -303,7 +304,8 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
             if (!event.currentTarget.hasPointerCapture(event.pointerId)) endOrbit(event);
           }}
           onPointerCancel={endOrbit}
-          onLostPointerCapture={endOrbit}
+          // The canvas gives up its own touch capture when the drag begins. Only losing ours ends it.
+          onLostPointerCapture={(event) => { if (event.target === event.currentTarget) endOrbit(event); }}
         >
           {status !== 'fallback' && (
             <StudioAsset fallback={null} onFailure={fail}>
@@ -347,7 +349,7 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
               <h4 id="plaza-building-title">{buildingById[open].title}</h4>
               <button type="button" className="text-action" onClick={closeBuilding}>Close building</button>
             </header>
-            <BuildingContent id={open} />
+            <BuildingContent id={open} spot={inside ? spot : null} />
           </section>
         )}
         <div className="universe-prompt">

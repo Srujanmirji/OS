@@ -10,6 +10,7 @@
 :root {
   color-scheme: dark;
   --night: #14151c;
+  --bezel: #050609;
   --plate: #1e2029;
   --board: #f6e9d2;
   --dim: #cdbfa9;
@@ -537,14 +538,6 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
 .technology-list li { padding: 0.25rem 0.625rem; border: 1.5px solid var(--rule); font-size: var(--small); font-weight: 600; }
 .project-links a { margin-block-start: 0; }
 
-.project-image {
-  display: block;
-  inline-size: 100%;
-  block-size: auto;
-  margin-block: var(--space-md);
-  border: 3px solid var(--board);
-}
-
 .project-list li { padding-block: var(--space-sm) var(--space-md); border-block-start: 2px solid var(--rule); }
 
 .project-link {
@@ -564,6 +557,144 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
 .project-link:hover { text-decoration: underline; text-decoration-color: var(--signal); text-decoration-thickness: 0.12em; }
 .project-link:hover .arrow { translate: 0.375rem; }
 .project-stack { color: var(--dim); font-size: var(--small); font-weight: 600; }
+
+/* ---- Projects: screens, the project wall, project pages and the Workshop board ---- */
+.screen { margin: 0; min-inline-size: 0; }
+.screen img {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+  background: var(--plate);
+  border: clamp(4px, 0.7vw, 10px) solid var(--bezel);
+  outline: 1px solid var(--rule);
+}
+.screen[data-shape="phone"] img { border-width: clamp(4px, 0.5vw, 7px); border-radius: clamp(1rem, 2vw, 1.75rem); outline: 0; box-shadow: 0 0 0 1px var(--rule), 0 1.25rem 2.5rem rgb(0 0 0 / 0.45); }
+.screen figcaption { max-inline-size: 52ch; margin-block-start: 0.75rem; color: var(--dim); font-size: var(--small); font-weight: 500; }
+
+/* Project pages use the whole width, so the directory moves below them. */
+.portfolio-grid:is([data-page="projects"], [data-page="project"]) { grid-template-columns: minmax(0, 1fr); padding-block-start: clamp(1.5rem, 4vw, 3.5rem); }
+[data-page="projects"] h1 { font-size: var(--display); }
+
+@media (min-width: 48rem) {
+  .portfolio-grid:is([data-page="projects"], [data-page="project"]) #quick-access ul { display: grid; grid-template-columns: repeat(4, 1fr); column-gap: var(--space-md); }
+  .portfolio-grid:is([data-page="projects"], [data-page="project"]) #quick-access li { border-block-end: 2px solid var(--rule); }
+}
+
+.project-wall-frame { container-type: inline-size; }
+.project-wall { display: grid; gap: clamp(3rem, 7cqi, 6rem) clamp(1.25rem, 3cqi, 3rem); list-style: none; margin: 0; padding: 0; }
+
+.project-tile { position: relative; display: grid; align-content: start; min-inline-size: 0; }
+.project-tile > .screen[data-shape="phone"] { display: none; }
+.project-plate { padding-block-start: var(--space-sm); }
+.project-plate h2 { margin: 0; font: inherit; }
+.project-plate .project-link { font-size: clamp(1.75rem, 1.2rem + 2.4vw, 3rem); }
+.project-plate p { margin-block-start: var(--space-xs); text-wrap: pretty; }
+
+/* The whole tile follows its one link. */
+.project-tile .project-link::after { content: ""; position: absolute; inset: 0; z-index: 1; }
+.project-tile .project-link:focus-visible { outline: 0; }
+.project-tile:has(.project-link:focus-visible) { outline: 3px solid var(--signal); outline-offset: 0.5rem; }
+.project-tile .screen img { transition: outline-color 200ms ease-out; }
+.project-tile:hover .screen[data-shape="wide"] img { outline: 2px solid var(--signal); }
+
+/* 1: a street sign over the widest screen. */
+.project-tile:nth-child(4n + 1) .project-plate { isolation: isolate; margin: -1.5rem var(--space-md) 0 0; padding: var(--space-md); background: var(--night); color: var(--board); border-block-end: 5px solid var(--signal); }
+.project-tile:nth-child(4n + 1) .project-stack { color: var(--dim); }
+/* 3: led by its phone screen. */
+.project-tile:nth-child(4n + 3) { grid-template-columns: minmax(0, min(52%, 17rem)) minmax(0, 1fr); gap: var(--space-md); align-items: end; }
+.project-tile:nth-child(4n + 3) > .screen[data-shape="wide"] { display: none; }
+.project-tile:nth-child(4n + 3) > .screen[data-shape="phone"] { display: block; }
+.project-tile:nth-child(4n + 3) .project-link { display: block; font-size: clamp(1.25rem, 5.6cqi, 2.125rem); }
+.project-tile:nth-child(4n + 3) .arrow { display: block; margin-block-start: 0.25rem; }
+/* 4: pinned to a cream board. */
+.project-tile:nth-child(4n) { color: var(--ink); background: var(--board); padding: var(--space-md); }
+.project-tile:nth-child(4n) .project-stack { color: var(--soft); }
+.project-tile:nth-child(4n) .project-link .arrow { color: inherit; }
+.project-tile:nth-child(4n) .project-link:hover { text-decoration-color: var(--ink); }
+
+@container (min-width: 60rem) {
+  .project-wall { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .project-tile:nth-child(4n + 1), .project-tile:nth-child(4n) { grid-column: 1 / -1; }
+  .project-tile:nth-child(4n + 2) { grid-column: span 7; }
+  .project-tile:nth-child(4n + 3) { grid-column: span 5; }
+
+  .project-tile:nth-child(4n + 1) > .screen[data-shape="phone"] { display: block; position: absolute; inset: auto 4% 3.5rem auto; inline-size: 17%; }
+  .project-tile:nth-child(4n + 1) .project-plate { margin: -3.5rem 34% 0 -2px; padding: var(--space-lg) var(--space-lg) var(--space-md) 2px; }
+  .project-tile:nth-child(4n + 1) .project-link { justify-content: start; font-size: clamp(3rem, 6cqi, 5.5rem); }
+
+  .project-tile:nth-child(4n) { grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: clamp(2rem, 5cqi, 5rem); align-items: end; padding: clamp(2rem, 4cqi, 4rem); }
+  .project-tile:nth-child(4n) .project-plate { order: -1; }
+  .project-tile:nth-child(4n) .project-link { font-size: clamp(2.5rem, 5cqi, 4.5rem); }
+}
+
+.project-visit {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 3.25rem;
+  padding-inline: var(--space-md);
+  border: 2px solid currentColor;
+  font-weight: 700;
+  text-decoration: none;
+}
+.project-visit[data-live] { color: var(--night); background: var(--signal); border-color: var(--signal); }
+.project-visit:hover { color: var(--night); background: var(--board); border-color: var(--board); }
+.board .project-visit:hover { color: var(--board); background: var(--ink); border-color: var(--ink); }
+.project-visit[data-live]:focus-visible { outline-color: var(--board); }
+.board .project-visit[data-live]:focus-visible { outline-color: var(--ink); }
+
+.project-highlights { list-style: none; margin: 0; padding: 0; }
+.project-highlights li { max-inline-size: 65ch; padding-block: 0.875rem; border-block-start: 2px solid var(--rule); }
+
+.project-intro { margin-block-end: var(--space-lg); }
+.project-intro .text-action { margin: 0 0 var(--space-sm); }
+.project-detail h1 { font-size: var(--display); }
+.project-lede { max-inline-size: 38ch; font-size: clamp(1.25rem, 1rem + 1.2vw, 1.875rem); line-height: 1.3; text-wrap: pretty; }
+.project-intro .project-links { margin-block: var(--space-md) 0; }
+.project-story { display: grid; gap: var(--space-md); margin-block: var(--space-lg); }
+.project-facts h2 { margin: 0; color: var(--dim); font-size: var(--small); font-weight: 600; }
+.project-story .portfolio-section:first-child { margin-block-start: 0; }
+.project-gallery { display: grid; gap: var(--space-lg) var(--space-md); }
+.project-gallery .screen[data-shape="phone"] { inline-size: min(100%, 17rem); }
+
+.project-neighbours { display: grid; margin-block-start: clamp(3rem, 8vw, 6rem); background: var(--plate); border-block-end: 5px solid var(--signal); }
+.project-neighbours a { display: grid; gap: 0.25rem; align-content: center; min-block-size: 6rem; padding: var(--space-md); text-decoration: none; }
+.project-neighbours a + a { color: var(--ink); background: var(--board); }
+.project-neighbours small { font-size: var(--small); font-weight: 600; }
+.project-neighbours span { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); font-size: clamp(1.5rem, 1rem + 2vw, 2.5rem); font-stretch: 125%; font-weight: 800; letter-spacing: -0.02em; line-height: 1.05; }
+/* The way back points back. */
+.project-neighbours a:first-child span { justify-content: start; }
+.project-neighbours a:first-child .arrow { order: -1; scale: -1 1; }
+.project-neighbours a:hover span { text-decoration: underline; text-decoration-color: var(--signal); text-decoration-thickness: 0.1em; text-underline-offset: 0.2em; }
+.project-neighbours a:focus-visible { outline-offset: -6px; }
+.project-neighbours a + a:focus-visible { outline-color: var(--ink); }
+
+@media (min-width: 48rem) {
+  .project-story { grid-template-columns: minmax(11rem, 1fr) minmax(0, 3fr); gap: var(--space-lg); margin-block: clamp(3rem, 7vw, 6rem); }
+  .project-gallery { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); align-items: end; }
+  .project-neighbours { grid-template-columns: 2fr 3fr; }
+}
+
+@media (min-width: 64rem) {
+  .project-intro { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); column-gap: var(--space-lg); align-items: end; }
+  .project-intro > .text-action { grid-column: 1 / -1; justify-self: start; }
+  .project-intro h1 { grid-row: 2 / 4; margin: 0; font-size: clamp(3.25rem, 7.2vw, 7.25rem); }
+  .project-lede { margin: 0; }
+}
+
+/* The Workshop board: one exhibit at reading distance. */
+.board .project-tile:has(.project-link:focus-visible) { outline-color: var(--ink); }
+.project-board h5, .project-board h6 { margin: 0; font-stretch: 125%; font-weight: 800; letter-spacing: -0.02em; line-height: 1.05; }
+.project-board h5 { font-size: clamp(1.75rem, 1.4rem + 1.4vw, 2.5rem); }
+.project-board h6 { margin-block-start: var(--space-lg); font-size: 1.125rem; }
+.project-board > .screen { margin-block: var(--space-md); }
+.board .screen figcaption { color: var(--soft); }
+.board .screen img { outline-color: transparent; }
+.project-pair { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 5fr); gap: var(--space-md); align-items: start; margin-block: var(--space-md); }
+.project-others { list-style: none; margin: var(--space-xs) 0 0; padding: 0; }
+.project-others li { border-block-start: 2px solid var(--ink); }
+.project-others .project-link { min-block-size: 3.25rem; font-size: 1.125rem; }
+.universe-panel .project-tile { padding-block-end: var(--space-md); }
+/* ---- End of projects ---- */
 
 .universe { position: absolute; inset: 0; background: var(--night); }
 
@@ -888,7 +1019,7 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .studio::after, .arrow, .landing-scroll, .studio-enter, .universe-enter, .universe-map button { transition: none; }
+  .studio::after, .arrow, .project-tile .screen img, .landing-scroll, .studio-enter, .universe-enter, .universe-map button { transition: none; }
 }
 
 /* A phone held sideways has room beside the avatar but almost none above the controls. */

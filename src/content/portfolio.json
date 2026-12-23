@@ -34,18 +34,37 @@
         {
           "title": "Studio and Srujan Universe",
           "body": "Walk to the computer, sit down, and power it on. The camera moves into the monitor and hands off to an outdoor plaza with four buildings: the Institute for education, the Company for experience, the Workshop for projects, and Contact. A map lets you travel between them."
-        },
-        {
-          "title": "Direct access",
-          "body": "The portfolio pages also work without the 3D scene. The studio uses a Rapier character controller and an original room and avatar built in Blender, with props modeled in Sculta."
         }
       ],
+      "highlights": [
+        "One character, two worlds: the studio desk hands off to an outdoor plaza without leaving the page.",
+        "Four buildings with walkable rooms, one each for education, experience, projects and contact.",
+        "A Rapier character controller, with a studio room and avatar built in Blender and props modeled in Sculta.",
+        "Portfolio pages that work on their own, without the 3D scene."
+      ],
       "image": {
-        "src": "/projects/srujan-os.png",
-        "alt": "The stylized avatar stands beside a desk and monitor in the SRUJAN OS studio.",
-        "width": 1152,
-        "height": 802
-      }
+        "src": "/projects/srujan-os-plaza.webp",
+        "alt": "The avatar stands on the wet plaza of Srujan Universe at dusk, facing the lit Institute.",
+        "caption": "The plaza at dusk, facing the Institute.",
+        "width": 1920,
+        "height": 1200
+      },
+      "gallery": [
+        {
+          "src": "/projects/srujan-os-phone.webp",
+          "alt": "The plaza on a phone, with a movement pad and the four building names along the bottom.",
+          "caption": "The same plaza on a phone, with touch controls.",
+          "width": 560,
+          "height": 1212
+        },
+        {
+          "src": "/projects/srujan-os-workshop.webp",
+          "alt": "The avatar stands in the Workshop between framed screens showing each project.",
+          "caption": "The Workshop, where these projects hang as an exhibition.",
+          "width": 1920,
+          "height": 1200
+        }
+      ]
     },
     {
       "slug": "vision3d",
@@ -64,6 +83,35 @@
         {
           "title": "Reconstruction limits",
           "body": "Hidden surfaces and scale are estimates. Model generation on the hosted site depends on the backend being online."
+        }
+      ],
+      "highlights": [
+        "Round and Box shape modes wrap the photo itself onto a clean shape, so labels and printed text stay sharp.",
+        "A QR handoff: take the photo on a phone and the model is generated on the computer.",
+        "No login. Each browser gets an anonymous session, and models stay private until shared with an expiring link.",
+        "Lint, type and test checks run on every pull request."
+      ],
+      "image": {
+        "src": "/projects/vision3d-home.webp",
+        "alt": "The Vision3D home page beside a 3D preview of a cream lounge armchair.",
+        "caption": "The home page, with the sample model in its viewer.",
+        "width": 1920,
+        "height": 1200
+      },
+      "gallery": [
+        {
+          "src": "/projects/vision3d-phone.webp",
+          "alt": "The Vision3D studio on a phone, showing the sample armchair with view controls.",
+          "caption": "The studio on a phone.",
+          "width": 560,
+          "height": 1212
+        },
+        {
+          "src": "/projects/vision3d-model.webp",
+          "alt": "The Vision3D model page for the sample armchair, with view presets, file details and an Export GLB button.",
+          "caption": "The model page. This armchair is a sample bundled with the site, not generated from a photo. The backend was offline when this was captured.",
+          "width": 1920,
+          "height": 1200
         }
       ]
     },
@@ -85,6 +133,36 @@
           "title": "Scan history",
           "body": "The dashboard includes local scan history, evidence export, and a rules-based assistant for asking about the last scan."
         }
+      ],
+      "highlights": [
+        "A 100-point model over seven categories, from transport and TLS to trackers.",
+        "Every finding is pass, partial, fail or unavailable. Checks that could not run are left out of the score instead of counting against the site.",
+        "Reputation signals from RDAP, Cloudflare, Quad9, Spamhaus and SURBL, with no API keys.",
+        "Checks every link in a pasted message, up to five, and compares two sites side by side.",
+        "The scanner refuses private addresses and checks every redirect hop again."
+      ],
+      "image": {
+        "src": "/projects/trust-analyzer-home.webp",
+        "alt": "The Trust Analyzer home page with the heading Analyze any website, Understand its risks, and a field for a website address.",
+        "caption": "The dashboard’s starting page.",
+        "width": 1920,
+        "height": 1200
+      },
+      "gallery": [
+        {
+          "src": "/projects/trust-analyzer-phone.webp",
+          "alt": "Trust Analyzer on a phone, with a dotted globe under the website address field.",
+          "caption": "The same page on a phone.",
+          "width": 560,
+          "height": 1212
+        },
+        {
+          "src": "/projects/trust-analyzer-learn.webp",
+          "alt": "The How trust is measured page, explaining what a scan checks, how points add up and how to read a result.",
+          "caption": "The page that explains how points add up and what a scan cannot know.",
+          "width": 1920,
+          "height": 1200
+        }
       ]
     },
     {
@@ -98,8 +176,35 @@
       ],
       "sections": [
         {
+          "title": "The agency",
+          "body": "Tanvo is a web development agency in Hubli–Dharwad, founded by Srujan Mirji."
+        },
+        {
           "title": "Service information",
           "body": "The site presents the agency’s web development services and provides a contact path for prospective clients."
+        }
+      ],
+      "image": {
+        "src": "/projects/tanvo-home.webp",
+        "alt": "The Tanvo home page with the heading Ideas Into Impact beside dark glass cubes and one lit blue cube.",
+        "caption": "The home page.",
+        "width": 1920,
+        "height": 1200
+      },
+      "gallery": [
+        {
+          "src": "/projects/tanvo-phone.webp",
+          "alt": "The Tanvo home page on a phone.",
+          "caption": "The home page on a phone.",
+          "width": 560,
+          "height": 1212
+        },
+        {
+          "src": "/projects/tanvo-services.webp",
+          "alt": "The Tanvo services section, with panels for web development, app development and UI/UX design.",
+          "caption": "The services section.",
+          "width": 1920,
+          "height": 1200
         }
       ]
     }

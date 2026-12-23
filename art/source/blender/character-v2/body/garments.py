@@ -333,12 +333,12 @@ def drape(co, rig):
     ridge = lambda at, width: np.exp(-((height - at) / width) ** 2)
     tilt = np.where(co[:, 0] > 0, 1, -1) * lateral  # positive on the outside of each leg
     # Folds behind and beside the knee, a break with a small stack over the shoe, soft diagonal pulls from the crotch.
-    knee = back * (.0050 * ridge(.545 + .45 * tilt, .011) - .0046 * ridge(.522 + .40 * tilt, .010) + .0052 * ridge(.500 + .25 * tilt, .011)
+    knee = back * (.35 + .5 * noise3(co, 14, 6)) * (.0050 * ridge(.545 + .45 * tilt, .011) - .0046 * ridge(.522 + .40 * tilt, .010) + .0052 * ridge(.500 + .25 * tilt, .011)
                    - .0040 * ridge(.477 + .10 * tilt, .010) + .0038 * ridge(.455 - .30 * tilt, .013))
     around = smoothstep(.045, -.03, depth) * (.6 + .4 * front)
-    brk = around * (.0040 * ridge(.215 + .50 * tilt, .018) - .0020 * ridge(.182 + .55 * tilt, .013) + .0062 * ridge(.150 + .35 * tilt, .017)
+    brk = around * (.0040 * ridge(.215 + .50 * tilt, .018) - .0020 * ridge(.182 + .55 * tilt, .013) + .0042 * ridge(.160 + .35 * tilt, .020)
                     - .0024 * ridge(.118 + .30 * np.abs(lateral), .011))
-    heel = back * .0035 * ridge(.160 - .30 * tilt, .035)
+    heel = back * .0015 * ridge(.160 - .30 * tilt, .035)
     x = np.abs(warp[:, 0])
     pull = sum(a * np.exp(-((height - h0 - slope * x) / w) ** 2) * smoothstep(.004, .03, x) * smoothstep(reach, reach - .06, x)
                for h0, slope, a, w, reach in ((.800, .55, .0042, .0075, .13), (.776, .35, .0048, .0085, .15), (.750, .12, .0036, .0090, .13)))
@@ -353,7 +353,7 @@ def refine(obj, levels):
     bpy.ops.object.modifier_apply(modifier='Density')
 
 
-def hang(cloth, solids, frames=60, slack=.012):
+def hang(cloth, solids, frames=60, slack=.008):
     """Let the wool settle under gravity on legs and shoes: legs cut slightly long give real knee folds and a break at the hem."""
     co = points(cloth)
     activate(cloth)
@@ -404,6 +404,9 @@ def hang(cloth, solids, frames=60, slack=.012):
     move = np.linalg.norm(settled - co, axis=1)
     print(f'trousers settled: moved {move.mean() * 1000:.1f} mm on average, {move.max() * 1000:.1f} mm at most')
     assert move.max() < .08, 'the cloth simulation ran away'
+    # A pressed hem hangs as a clean tube: only the soft break higher up comes from the simulation.
+    hem = smoothstep(low + .135, low + .065, co[:, 2])[:, None]
+    settled = settled * (1 - hem) + co * hem
     set_points(cloth, settled)
 
 
@@ -636,7 +639,7 @@ def optical(lens):
 def make_glasses(eye, tree, rig):
     """One-piece black sunglasses: straight brow bar, flush keyhole bridge, lenses narrower at the bottom."""
     count = 28
-    half_w, half_h = .0284, .0197
+    half_w, half_h = .0288, .0182
     cx, cz = .0363, eye[2] - .0045
     front = eye[1] - .0218
     t = np.linspace(0, 2 * np.pi, count, endpoint=False) + np.pi / count
@@ -672,7 +675,7 @@ def make_glasses(eye, tree, rig):
         hit = tree.ray_cast(Vector((.2, y, z)), Vector((-1, 0, 0)))[0]
         return hit.x if hit else .07
     ear = EAR
-    hinge = place(np.array([half_w + .0015]), np.array([half_h * .66]), .0008)[0]
+    hinge = place(np.array([half_w - .0012]), np.array([half_h * .66]), .0008)[0]
     over = np.array([ear['root'] + .0030, ear['front'] + .012, ear['top'] + .0035])
     spine = [hinge, hinge + [.0030, .0022, 0], hinge + [.0040, .0080, 0]]
     for k in (.35, .7):

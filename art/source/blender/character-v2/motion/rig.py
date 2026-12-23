@@ -8,7 +8,7 @@ from rigmath import SIDES, apply, exp_rotation, frame, matrix_quat, rotate, tran
 FINGERS = ("index", "middle", "ring", "pinky")
 SPLAY = {"index": -2, "middle": 0, "ring": 1.5, "pinky": 3.5}
 FPS = 30
-THUMB_TUCK = 22  # degrees from the rest pose towards the index finger
+THUMB_TUCK = 32  # degrees from the rest pose towards the index finger
 HAND_ROOM = .068  # wrist centre to thigh
 MAX_EXTENSION = .9965  # leaves about ten degrees at the straightest knee
 REQUIRED = ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head"] + [

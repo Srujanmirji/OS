@@ -1,7 +1,7 @@
 // Copied from art/exports/studio/avatar-motion.json: metres one full left/right cycle covers, and how far
 // a turn clip turns. scripts/check-character-production.mjs fails if they drift apart.
-export const STRIDE_LENGTH = 1.3589;
-export const RUN_STRIDE = 2.2863;
+export const STRIDE_LENGTH = 1.3579;
+export const RUN_STRIDE = 2.2846;
 export const TURN_ANGLE = Math.PI / 2;
 
 // The exported seat clips use 0.43 m leg segments, a 0.95 m hip pivot,

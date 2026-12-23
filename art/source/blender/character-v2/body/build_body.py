@@ -31,25 +31,25 @@ HEIGHT = 1.725  # finished, in shoes, to the top of the hair
 
 # Read off the reference photo: soft oval face with full cheeks, short upper lip, standing ears, broad nose tip.
 FACE = {
-    'head/head-oval': .40,
+    'head/head-oval': .55, 'head/head-fat-decr': .25,
     'forehead/forehead-scale-vert-decr': .2, 'forehead/forehead-temple-incr': .15,
-    'chin/chin-width-decr': .30, 'chin/chin-bones-decr': .35, 'chin/chin-prominent-incr': .25, 'chin/chin-height-decr': .10,
+    'chin/chin-width-decr': .55, 'chin/chin-bones-decr': .35, 'chin/chin-prominent-incr': .25, 'chin/chin-height-incr': .12,
     'nose/nose-width2-incr': .2, 'nose/nose-width3-incr': .35, 'nose/nose-flaring-incr': .3,
     'nose/nose-point-width-incr': .3, 'nose/nose-scale-vert-decr': .05,
     'mouth/mouth-cupidsbow-incr': .45, 'mouth/mouth-philtrum-volume-incr': .25,
-    'mouth/mouth-upperlip-height-decr': .55, 'mouth/mouth-upperlip-volume-decr': .2,
-    'mouth/mouth-lowerlip-width-decr': .5, 'mouth/mouth-angles-up': .75, 'mouth/mouth-laugh-lines-in': .35,
+    'mouth/mouth-upperlip-height-decr': .75, 'mouth/mouth-upperlip-volume-decr': .2,
+    'mouth/mouth-lowerlip-width-decr': .5, 'mouth/mouth-angles-up': .55, 'mouth/mouth-laugh-lines-in': .35,
     'mouth/mouth-dimples-in': .3, 'neck/neck-scale-horiz-incr': .10,
 }
 NECK_KEEP = .36  # share of the triangles left on the neck and under the hair
-MOUTH_HALF = .0300  # metres; the photo gives .43 of the cheek width
+MOUTH_HALF = .0272  # metres; the photo gives .43 of the cheek width
 BUILD = {'torso/measure-shoulder-dist-decr': .45, 'torso/torso-vshape-incr': .15, 'torso/measure-waist-circ-decr': .25,
          'torso/torso-scale-horiz-decr': .15}
 for side in 'lr':
     BUILD |= {f'arms/{side}-upperarm-shoulder-muscle-decr': .2, f'hands/{side}-hand-fingers-distance-decr': .8,
               f'hands/{side}-hand-fingers-diameter-decr': .40, f'hands/{side}-hand-fingers-length-incr': .30}
     FACE |= {f'ears/{side}-ear-wing-incr': .70, f'ears/{side}-ear-scale-incr': .20, f'ears/{side}-ear-shape-round': .5, f'ears/{side}-ear-lobe-incr': .4,
-             f'cheek/{side}-cheek-bones-incr': .15, f'cheek/{side}-cheek-volume-incr': .30}
+             f'cheek/{side}-cheek-bones-incr': .15, f'cheek/{side}-cheek-volume-incr': .10}
 
 ASSETS = {
     'Eyes': 'eyes/low-poly/low-poly', 'Suit': 'clothes/male_casualsuit01/male_casualsuit01',

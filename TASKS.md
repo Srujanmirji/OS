@@ -383,3 +383,8 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - PASS — All 45 Playwright tests passed in hardware Chrome. TypeScript, lint and build passed. [Captures and measurements](docs/reviews/srujan-universe/u7/README.md).
 - RESOLVED — GitHub's check on the rooms failed once on a 15-second click limit and was cancelled once at its 15-minute cap. On the software renderer the 20-cycle plaza test took 59 s before the rooms and 71 s after. The job limit is now 30 minutes and that test allows 30 seconds a step on the runner. The new limits are untested on GitHub.
 - OPEN — Owner review, GitHub's software-rendering run, physical phone, Safari and Firefox. The owner's photo is still missing; the avatar stands in on the first screen.
+
+### Realistic avatar
+- PASS — New clothed avatar with 18 clips in the studio and plaza: 44,960 triangles, 5 draws, 3.1 MB with maps, no CSP error under the production headers. `check-character-production.mjs`, `check-blender-studio.mjs`, TypeScript, lint and the production build pass. [Captures](docs/reviews/realism/character).
+- PASS — The camera no longer shows the inside of his head on its way to and from the monitor.
+- OPEN — Owner approval of the likeness. The Playwright suite, Safari, Firefox and a physical phone were not run for this change.

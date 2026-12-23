@@ -76,17 +76,17 @@ def facial_strokes(position, mask, face, tree, rng):
         if a is not None and b is not None and np.linalg.norm(a - b) < length * 2.2:
             pen.line(a, b, weight)
     # Two tapered halves that follow the bow of the lip and fall just past the corners.
-    half = face['corner'] + .0035
-    for _ in range(1000):
+    half = face['corner'] + .0030
+    for _ in range(760):
         a, side = rng.uniform(0, 1), rng.choice((-1, 1))
-        if rng.random() > .30 + .70 * smoothstep(.02, .20, a) - .45 * smoothstep(.80, 1, a):
+        if rng.random() > .62 + .38 * smoothstep(.02, .16, a) - .45 * smoothstep(.80, 1, a):
             continue
         x = a * half
         lip = float(np.interp(min(x, face['corner'] - .002), *face['top'].T))
         low = lip + .0012 - .0022 * float(smoothstep(.86, 1, a))
-        thick = .0054 - .0030 * a ** 2
+        thick = .0046 - .0026 * a ** 2
         z = low + thick * rng.beta(1.3, 1.6)
-        hair_at(side * x, z, side * (.45 + 1.5 * a), -1, rng.uniform(.0028, .0052), rng.uniform(.24, .62) * (1 - .55 * a ** 4))
+        hair_at(side * x, z, side * (.45 + 1.5 * a), -1, rng.uniform(.0028, .0052), rng.uniform(.18, .55) * (1 - .55 * a ** 4))
     brow = face['eye'][2]
     for side in (-1, 1):
         for _ in range(240):
@@ -193,9 +193,9 @@ def paint_skin(baker, sources, face, scalp, tree, joints):
     dots[rows[keep], columns[keep]] = rng.uniform(.45, 1, keep.sum())
     dots = np.maximum(dots, .45 * np.roll(dots, 1, 0))
     colour = colour * (1 - (.24 * amount + .52 * dots)[..., None] * np.array([1.0, .93, .84]))
-    ink = blur(facial_strokes(position, mask, face, tree, rng), .5) * 1.75
-    shadow = blur(ink, 5) * .36
-    ink = np.clip(ink + shadow, 0, .90)[..., None]
+    ink = blur(facial_strokes(position, mask, face, tree, rng), .5) * 1.55
+    shadow = blur(ink, 5) * .30
+    ink = np.clip(ink + shadow, 0, .84)[..., None]
     black = linear(hexa('#15110f'))
     colour = colour * (1 - ink) + black * ink
 
@@ -302,7 +302,7 @@ def paint_shirt(baker, sources, texel, pitch=.0215):
     line = np.clip((.00055 - distance) / texel + .5, 0, 1)
     fibre = field(position, mask, 900, 2)
     line *= (.66 + .34 * fibre) * (.80 + .20 * field(position, mask, 60, 9))
-    navy, white = linear(hexa('#292e48')), linear(hexa('#b9bfd0'))
+    navy, white = linear(hexa('#22304c')), linear(hexa('#b9bfd0'))
     mottling = .88 + .24 * field(position, mask, 26, 1)
     colour = navy * (mottling * detail)[..., None]
     colour = colour * (1 - (line * .50)[..., None]) + white * (detail * line * .50)[..., None]

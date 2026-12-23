@@ -1,7 +1,7 @@
 import { dressSurfaces } from './studioMaterials';
 import { useFrame, useLoader } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
-import { AnimationMixer, LoadingManager, MathUtils, Mesh } from 'three';
+import { AnimationMixer, LoadingManager, MathUtils, Mesh, Vector3 } from 'three';
 import type { AnimationAction } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
@@ -19,6 +19,7 @@ const useAvatarFiles = (loader: GLTFLoader) => { loader.manager = avatarFiles; }
 
 const clips = ['Idle', 'Walk', 'SitDown', 'SeatedIdle', 'PowerOn', 'StandUp', 'Run', 'TurnLeft', 'TurnRight', 'Typing', 'Mouse', 'SitDownLeft', 'StandUpLeft'] as const;
 type Clip = typeof clips[number];
+const headPosition = new Vector3();
 const locomotion = new Set(['Idle', 'Walk', 'Run', 'TurnLeft', 'TurnRight']);
 
 export type AvatarSample = {
@@ -88,7 +89,7 @@ export function AnimatedAvatar({ pose }: { pose: AvatarSample }) {
     };
   }, [animations, avatar]);
 
-  useFrame((_, dt) => {
+  useFrame(({ camera }, dt) => {
     if (!playback.current) return;
     const { mixer, actions } = playback.current;
     const { name, sample, loop } = sampleClip(pose);
@@ -120,6 +121,8 @@ export function AnimatedAvatar({ pose }: { pose: AvatarSample }) {
       }
     }
     mixer.update(0);
+    // The camera flies through his head on its way to and from the monitor. Never show the hollow inside.
+    avatar.visible = !(avatar.getObjectByName('head')!.getWorldPosition(headPosition).distanceTo(camera.position) < 0.45);
   });
 
   useLayoutEffect(() => dressSurfaces(avatar), [avatar]);

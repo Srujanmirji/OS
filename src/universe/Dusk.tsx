@@ -105,7 +105,7 @@ export function Dusk({ high }: { high: boolean }) {
       <Lamps lit={high} />
       {high && buildings.map((building) => {
         const [x, , z] = doorstep(building, 1.5);
-        return <pointLight key={building.id} position={[x, 3.6, z]} color="#ffb070" intensity={20} distance={10} />;
+        return <pointLight key={building.id} position={[x, 3.1, z]} color="#ffb070" intensity={20} distance={10} />;
       })}
     </>
   );

@@ -69,7 +69,9 @@ function leafShader(shader: Shader) {
       transformed += vec3(1., .3, .55) * gust * sway * .022 / length(modelMatrix[0].xyz);`);
   // The normals fan out from each crown, so it lights as one volume. Flipping them on back faces would break it into patches.
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.;\nvec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;');
+    .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.;\nvec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;')
+    // Those normals often point away from the camera, where a glossy term would flash whole cards orange or blue.
+    .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nreflectedLight.directSpecular = vec3(0.);\nreflectedLight.indirectSpecular = vec3(0.);');
 }
 
 /** Panes turn to mirrors at a glancing angle, as real glazing does. */

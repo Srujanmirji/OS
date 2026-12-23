@@ -31,7 +31,7 @@ const WORLD_EDGE = 40;
 const CAMERA_DISTANCE = 4.9;
 const CAMERA_SHOULDER = 0.5;
 // Portrait screens stand far enough back to fit a whole sign, and look lower, lifting the avatar above the controls.
-const PORTRAIT_DISTANCE = 6.9;
+const PORTRAIT_DISTANCE = 7.1;
 const PORTRAIT_AIM_DROP = 0.6;
 const ROOM_CAMERA_DISTANCE = 3.4;
 const ROOM_AIM_DROP = 0.25;
@@ -188,8 +188,8 @@ function GreyboxCampus() {
           <meshStandardMaterial color={palette.path} />
         </mesh>
       ))}
-      {obstacles.map(({ position, half, yaw }) => (
-        <mesh key={position.join()} position={position} rotation={[0, yaw, 0]} scale={2}>
+      {obstacles.map(({ position, half, yaw }, index) => (
+        <mesh key={`obstacle ${index}`} position={position} rotation={[0, yaw, 0]} scale={2}>
           <boxGeometry args={half} />
           <meshStandardMaterial color={palette.path} />
         </mesh>
@@ -242,8 +242,8 @@ function GroundColliders() {
       {lamps.map(([x, z]) => (
         <CuboidCollider key={`lamp ${x},${z}`} args={[0.09, 1.7, 0.09]} position={[x, 1.7, z]} />
       ))}
-      {obstacles.map(({ position, half, yaw }) => (
-        <CuboidCollider key={`obstacle ${position.join()}`} args={half} position={position} rotation={[0, yaw, 0]} />
+      {obstacles.map(({ position, half, yaw }, index) => (
+        <CuboidCollider key={`obstacle ${index}`} args={half} position={position} rotation={[0, yaw, 0]} />
       ))}
     </RigidBody>
   );
@@ -430,7 +430,7 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
       snapCamera.current = false;
     } else view.target.lerp(view.goal, 1 - Math.exp(-10 * dt));
     // Sit over the right shoulder so the avatar never hides the way ahead.
-    // Narrow screens have less room beside the avatar, so the offset shrinks.
+    // Narrow screens have no room beside the avatar, so they centre it and the door signs.
     const lens = camera as PerspectiveCamera;
     const { aspect } = lens;
     const portrait = aspect < 0.8;
@@ -439,7 +439,7 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
       lens.fov = fov;
       lens.updateProjectionMatrix();
     }
-    const shoulder = CAMERA_SHOULDER * Math.min(1, aspect);
+    const shoulder = portrait ? 0 : CAMERA_SHOULDER * Math.min(1, aspect);
     const back = room.current ? ROOM_CAMERA_DISTANCE : portrait ? PORTRAIT_DISTANCE : CAMERA_DISTANCE;
     const sin = Math.sin(input.yaw);
     const cos = Math.cos(input.yaw);

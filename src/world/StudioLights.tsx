@@ -8,7 +8,7 @@ import { wallSpots } from './studioMaterials';
 /** Cool window light against warm practicals. Phones get the same lights without shadows. */
 export function StudioLights({ high }: { high: boolean }) {
   const plain = useThree(({ gl }) => drawsInSoftware(gl));
-  const spots = useMemo(() => mergeGeometries(wallSpots.map(([x, z]) =>
+  const spots = useMemo(() => mergeGeometries(wallSpots.map(({ x, z }) =>
     new CylinderGeometry(0.045, 0.045, 0.012, 14).translate(x, 2.996, z))), []);
   useEffect(() => () => spots.dispose(), [spots]);
   return (

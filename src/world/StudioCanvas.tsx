@@ -20,7 +20,7 @@ import { makeMonitor } from './monitor';
 import { StudioProps } from './StudioProps';
 import { StudioAsset } from './StudioAsset';
 import { Effects, STUDIO_LOOK } from './Effects';
-import { Grade, printExact } from './grade';
+import { Grade } from './grade';
 import { StudioQuality } from './StudioQuality';
 import type { Quality } from '../preferences/quality';
 import { BlenderRoom } from './BlenderRoom';
@@ -69,7 +69,7 @@ function Room({ interaction, onPropFailure }: { interaction: Interaction; onProp
       if (painting === 'boot') interaction.powerCue();
     }
     if (spill.current) {
-      const level = painting === 'boot' ? 0.77 : painting === 'plaza' ? 1.16 : 0;
+      const level = painting === 'plaza' ? 1.16 : painting === 'boot' ? 0.9 : 0.62;
       spill.current.intensity = interaction.reducedMotion() ? level
         : MathUtils.damp(spill.current.intensity, level, 12, Math.min(dt, 0.1));
     }
@@ -115,7 +115,7 @@ function Room({ interaction, onPropFailure }: { interaction: Interaction; onProp
       {Object.entries(anchors).map(([name, position]) => name === 'Monitor_Surface' ? (
         <mesh key={name} name={name} position={position} {...pcEvents}>
           <planeGeometry args={[MONITOR_SIZE.width, MONITOR_SIZE.height]} />
-          <meshBasicMaterial map={monitor.texture} toneMapped={false} onBeforeCompile={printExact} />
+          <meshBasicMaterial map={monitor.texture} toneMapped={false} />
         </mesh>
       ) : <group key={name} name={name} position={position} />)}
     </>
@@ -466,13 +466,13 @@ export default function StudioCanvas({
   const high = quality === 'high';
   return (
     <Canvas
-      frameloop={paused ? 'never' : 'always'} dpr={high ? [1, 2] : 1} shadows={high ? 'percentage' : false}
+      frameloop={paused ? 'never' : 'always'} dpr={high ? [1, 1.5] : 1} shadows={high ? 'percentage' : false}
       camera={{ near: 0.025, far: 30, fov: 53, position: [0, 2.5, 4.7] }} gl={{ toneMapping: Grade, toneMappingExposure: 1.45 }}
     >
       <StudioLights high={high} />
       <StudioReflections enabled={high} />
       <Effects enabled={high} look={STUDIO_LOOK} />
-      <StudioQuality active={adaptive && !paused} report={reportQuality} />
+      <StudioQuality active={adaptive && !paused} high={high} report={reportQuality} />
       <Suspense fallback={null}>
         <Physics timeStep={STEP} colliders={false}>
           <Room interaction={interaction} onPropFailure={onPropFailure} />

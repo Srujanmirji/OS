@@ -1,7 +1,7 @@
 import { Color, Matrix4 } from 'three';
 import type { Mesh, MeshStandardMaterial, Object3D, Texture, WebGLProgramParametersWithUniforms } from 'three';
 import { air, HORIZON } from './atmosphere';
-import { doorstep, buildingById, lamps } from './buildings';
+import { buildingById, buildings, doorstep, lamps } from './buildings';
 
 /**
  * The GLB and its materials are cached and outlive each plaza visit, so the
@@ -21,6 +21,12 @@ type Shader = WebGLProgramParametersWithUniforms;
 
 const LAMP = Math.abs(lamps[0][0]).toFixed(2);
 const DOOR = Math.abs(doorstep(buildingById.institute, 1.5)[2]).toFixed(2);
+
+/** Half width, height and distance of each facade, and whether its ground-floor glazing is lit. */
+const FACADES = buildings.map(({ id, position: [x, , z], size: [width, height, depth] }) => {
+  const site = [width / 2, height, Math.hypot(x, z) - depth / 2, Number(id === 'institute' || id === 'workshop')];
+  return `if (dot(side, vec2(${Math.sign(x).toFixed(1)}, ${Math.sign(z).toFixed(1)})) > .5) return vec4(${site.map((value) => value.toFixed(2)).join()});`;
+}).join('\n        ');
 
 const COMMON = /* glsl */ `
   varying vec3 vWorld; varying vec3 vFace;
@@ -63,6 +69,8 @@ const COMMON = /* glsl */ `
       light += vec3(1., .40, .13) * 15. * pool(vec3(${LAMP}, 3.3, ${LAMP}) - q, m);
       if (q.x > q.z) { q = q.zyx; m = m.zyx; }
       light += vec3(1., .47, .18) * 8. * pool(vec3(0., 3.1, ${DOOR}) - q, m);
+      // On a phone the top of a facade sits behind the header's labels.
+      light *= mix(1., .5, smoothstep(3.6, 4.2, p.y));
     }
     return light;
   }`;
@@ -163,17 +171,28 @@ function wetShader(shader: Shader) {
         float gap = length(at), ring = gap - age * .42;
         return at / max(gap, .02) * sin(ring * 60.) * exp(-ring * ring * 420.) * (1. - age) * (1. - age);
       }
+      vec4 facade(vec2 side) {
+        ${FACADES}
+        return vec4(0.);
+      }
       /** Without a mirror: the horizon, and the lit windows and doors where the ray meets a facade. */
       vec3 facadeReflection(vec3 p, vec3 ray) {
         vec3 color = mix(duskHorizon(ray), vec3(.05, .06, .14), smoothstep(0., .3, ray.y));
-        vec2 reach = (sign(ray.xz) * 17.7 - p.xz) / (abs(ray.xz) + 1e-4) * sign(ray.xz);
+        vec2 way = vec2(ray.x < 0. ? -1. : 1., ray.z < 0. ? -1. : 1.);
+        vec4 sideFacade = facade(vec2(way.x, 0.)), frontFacade = facade(vec2(0., way.y));
+        vec2 reach = (way * vec2(sideFacade.z, frontFacade.z) - p.xz) / (abs(ray.xz) + 1e-4) * way;
         bool sideways = reach.x < reach.y;
+        vec4 site = sideways ? sideFacade : frontFacade;
         float travel = max(sideways ? reach.x : reach.y, 0.), up = p.y + ray.y * travel;
-        float along = abs(sideways ? p.z + ray.z * travel : p.x + ray.x * travel);
-        float wall = smoothstep(6.6, 6.2, along) * smoothstep(7., 5.6, up);
+        float at = sideways ? p.z + ray.z * travel : p.x + ray.x * travel, along = abs(at);
+        float wall = smoothstep(site.x + 1., site.x - .8, along) * smoothstep(site.y + .4, site.y - 1., up);
         color = mix(color, vec3(.05, .042, .05), wall);
         float panes = smoothstep(.10, .24, abs(fract((along - 1.4) / 1.9) - .5)) * step(1.5, along) * smoothstep(5.4, 5., along);
-        color += vec3(1.5, .72, .27) * panes * smoothstep(1., 1.5, up) * smoothstep(4.4, 3.4, up);
+        color += vec3(1.5, .72, .27) * mix(.45, 1., smoothstep(4., 1.4, up)) * panes * site.w * smoothstep(1., 1.5, up) * smoothstep(4.4, 3.4, up);
+        // The offices above the Company's solid base, lit in the same rooms as its glass.
+        float office = step(.6, cellHash(floor(vec2(at + 2.45, up) / vec2(4.9, 2.62)) + 5.));
+        vec2 pane = abs(fract(vec2(at / 1.225, up / 2.62)) - .5);
+        color += vec3(.30, .19, .11) * office * wall * smoothstep(4.4, 5.2, up) * smoothstep(.47, .36, pane.x) * smoothstep(.44, .26, pane.y);
         return color + vec3(1., .5, .2) * smoothstep(1.5, .9, along) * smoothstep(3.6, 1., up) * .7;
       }
       void main() {`)
@@ -246,10 +265,28 @@ const glassShader = (warm: boolean) => (shader: Shader) => {
       float reach = min(wall.x, min(wall.y, wall.z));
       vec3 hit = from + into * reach;
       float seed = door ? .3 : cellHash(id + ${warm ? '1.' : '5.'});
-      vec3 paint = mix(vec3(.44, .27, .15), vec3(.24, .22, .20), seed);
+      // Contact and the Workshop are navy rooms with benches, like the ones a visitor walks into.
+      bool navy = max(vWorld.z, -vWorld.x) > 10.;
+      vec3 paint = navy ? vec3(.022, .075, .26) : mix(vec3(.44, .27, .15), vec3(.24, .22, .20), seed);
       vec3 screens = vec3(0.);
       vec2 side = reach == wall.z ? hit.xy : hit.zy;
-      if (reach == wall.y) paint *= hit.y > 1. ? .8 : .22;
+      if (reach == wall.y) {
+        // Floorboards run away from the glass and catch the lamp overhead.
+        float board = floor(hit.x / .19), gapLine = smoothstep(.0, .012, abs(fract(hit.x / .19) - .5) * .19 - .083);
+        paint = hit.y > 1. ? paint * .8 : vec3(.30, .165, .085) * (.55 + .6 * cellHash(vec2(board, floor(hit.z / 1.3 + cellHash(vec2(board)))))) * (1. - .6 * gapLine);
+      }
+      else if (navy) {
+        // A bench along the wall with equipment standing on it, under a row of framed boards.
+        float unit = floor(side.x / .62), tall = .98 + .62 * cellHash(vec2(unit, id.x + 4.)) * step(.35, cellHash(vec2(unit, 2.)));
+        float kit = step(.92, side.y) * step(side.y, tall) * step(abs(fract(side.x / .62) - .5), .36);
+        paint = mix(paint, mix(vec3(.24, .13, .06), vec3(.05, .11, .19), cellHash(vec2(unit, 6.))), kit);
+        paint = mix(paint, vec3(.24, .12, .05) * mix(.3, 1., step(.82, side.y)), step(side.y, .92));
+        vec2 board = abs(vec2(fract(side.x / 1.7) - .5, side.y - 2.05)) - vec2(.36, .24);
+        paint = mix(paint, vec3(.34, .18, .07), step(max(board.x, board.y), 0.));
+        paint = mix(paint, vec3(.03, .035, .05), step(max(board.x, board.y), -.03));
+        vec2 dial = vec2(fract(side.x / .155) - .5, (side.y - 1.05) / .155);
+        screens = kit * step(length(dial), .24) * step(.45, cellHash(vec2(floor(side.x / .155), 9.))) * vec3(1., .52, .16) * 1.2;
+      }
       else {
         // Bookshelves up to head height, a dark skirting, and frames on the wall above.
         vec2 grid = side / vec2(.62, .40);
@@ -263,11 +300,17 @@ const glassShader = (warm: boolean) => (shader: Shader) => {
         // The Company keeps desks and screens where the others keep books.
         if (vWorld.x > 10.) {
           vec2 cell = vec2(fract(side.x / 1.05) - .5, side.y - 1.08), screen = abs(cell) - vec2(.32, .2);
-          paint = vec3(.34, .30, .27) * step(.74, side.y) + .05;
+          float desk = floor(side.x / 1.05), awake = step(.38, cellHash(vec2(desk, id.y + 5.)));
+          paint = side.y > .80 ? vec3(.34, .30, .27) : side.y > .72 ? vec3(.46, .25, .11)
+            : vec3(.07, .055, .05) + vec3(.10, .055, .025) * step(.40, abs(cell.x));
+          // A stand under each screen and a chair pushed in at some desks.
+          paint *= 1. - .8 * step(abs(cell.x), .03) * step(.80, side.y) * step(side.y, .9);
+          float chair = step(length(vec2(max(abs(cell.x - .1) - .09, 0.), max(abs(side.y - .78) - .16, 0.))), .07) * step(.5, cellHash(vec2(desk, 7.)));
           float lit = step(max(screen.x, screen.y), 0.), row = floor(cell.y * 26.);
-          float line = step(cell.x + .28, .14 + .36 * cellHash(vec2(row, floor(side.x / 1.05)))) * step(-.28, cell.x) * step(.45, fract(cell.y * 26.));
+          float line = step(cell.x + .28, .14 + .36 * cellHash(vec2(row, desk))) * step(-.28, cell.x) * step(.45, fract(cell.y * 26.));
           paint *= 1. - lit;
-          screens = lit * mix(vec3(.035, .075, .16), vec3(.42, .62, .95), line * .8);
+          paint = mix(paint, vec3(.02, .022, .03), chair);
+          screens = lit * (1. - chair) * mix(vec3(.004), mix(vec3(.035, .075, .16), vec3(.42, .62, .95), line * .8), awake);
         }
         paint *= mix(.3, 1., smoothstep(.08, .12, side.y));
       }
@@ -282,9 +325,7 @@ const glassShader = (warm: boolean) => (shader: Shader) => {
       vec3 inside = paint * lamplight * (glow + .20) + lamplight * pendant * 3.6;
       inside = inside * mix(1., .62, smoothstep(1., .2, from.y)) + screens;
       ${warm ? 'totalEmissiveRadiance = inside * 3.;' : `
-      float distant = step(32., length(vWorld.xz));
-      float on = step(.6, seed) * (1. - distant);
-      totalEmissiveRadiance = door ? inside * 1.5 : inside * mix(.05, .62, on) * (1. - distant * .9);`}`)
+      totalEmissiveRadiance = inside * (door ? 1.5 : mix(.05, .62, step(.6, seed)));`}`)
     .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       diffuseColor.rgb = vec3(.012, .016, .022);
       roughnessFactor = .07;`);
@@ -329,8 +370,8 @@ export function dressCampus(scene: Object3D, high: boolean, plain: boolean) {
     const { name } = material;
     mesh.receiveShadow = true;
     mesh.castShadow = !/Asphalt|aving|Distant|soil/i.test(name);
-    // Trees.tsx grows these beds instead.
-    if (!plain && /^Landscape.*(Foliage|Leaves|Brick)/.test(mesh.name)) mesh.visible = false;
+    // Trees.tsx grows these beds instead, and the towers' shader draws their windows.
+    if (!plain && /^Landscape.*(Foliage|Leaves|Brick|glass)/.test(mesh.name)) mesh.visible = false;
     const wet = /^(Asphalt|Paving|Light paving)$/.test(name);
     // Meshes on the mirror plane would block the mirrored view, and wet ones
     // would sample the target while it is being drawn.

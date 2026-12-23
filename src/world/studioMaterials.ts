@@ -20,10 +20,12 @@ const finishes = new Map<string, Finish>([
 const wallPaint = new Color(0.118, 0.106, 0.098);
 
 /** Ceiling spots 15 cm out from the walls. StudioLights draws the fittings and the walls paint their pools. */
-export const SPOT_SPACING = 1.5;
-export const wallSpots: [x: number, z: number][] = [
-  [-2.78, -0.28], [-2.78, 1.22], [-2.78, 2.72], [-2.78, 4.22], [2.78, 2.72], [2.78, 4.22], [-1.5, 4.48], [0, 4.48], [1.5, 4.48],
+export const wallSpots: { x: number; z: number; power: number }[] = [
+  { x: -2.2, z: -2.28, power: 1 }, { x: 2.2, z: -2.28, power: 1.15 },
+  { x: -2.78, z: -0.28, power: 0.8 }, { x: -2.78, z: 1.22, power: 1.05 }, { x: -2.78, z: 3.55, power: 0.7 },
+  { x: 2.78, z: 2.72, power: 0.85 }, { x: -1.9, z: 4.48, power: 1.1 }, { x: 0.75, z: 4.48, power: 0.6 }, { x: 1.95, z: 4.48, power: 0.9 },
 ];
+const SPOTS = wallSpots.map(({ x, z, power }) => `vec3(${[x, z, power].map((value) => value.toFixed(2)).join()})`).join();
 
 function washWalls(shader: WebGLProgramParametersWithUniforms) {
   shader.vertexShader = shader.vertexShader
@@ -31,20 +33,26 @@ function washWalls(shader: WebGLProgramParametersWithUniforms) {
     .replace('#include <begin_vertex>', `#include <begin_vertex>
       vWorld = (modelMatrix * vec4(position, 1.)).xyz; vFace = mat3(modelMatrix) * normal;`);
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', '#include <common>\nvarying vec3 vWorld; varying vec3 vFace;')
+    .replace('#include <common>', `#include <common>
+      varying vec3 vWorld; varying vec3 vFace;
+      const vec3 SPOTS[${wallSpots.length}] = vec3[](${SPOTS});`)
     .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       vec3 face = normalize(vFace);
-      float along = 9., drop = max(3. - vWorld.y, 0.);
-      if (abs(face.x) > .7) along = vWorld.z + .28;
-      else if (face.z < -.7) along = vWorld.x;
-      // The window wall keeps its spots clear of the glass.
-      float reach = face.x < -.7 ? smoothstep(1.5, 2.7, vWorld.z) : 1.;
-      float off = (fract(along / ${SPOT_SPACING.toFixed(1)} + .5) - .5) * ${SPOT_SPACING.toFixed(1)} / (.08 + .30 * drop);
-      float pool = along > 8. ? 0. : reach * exp(-off * off) * exp(-drop * .62) * smoothstep(0., .22, drop);
-      totalEmissiveRadiance += diffuseColor.rgb * (vec3(1., .56, .27) * 2.6 * pool + vec3(1., .62, .36) * .05);
+      float drop = max(3. - vWorld.y, 0.), pool = 0.;
+      for (int i = 0; i < SPOTS.length(); i++) {
+        vec2 gap = vWorld.xz - SPOTS[i].xy;
+        float off = dot(gap, vec2(face.z, -face.x)) / (.08 + (.22 + .09 * SPOTS[i].z) * drop);
+        pool += step(abs(dot(gap, face.xz)), .4) * SPOTS[i].z * exp(-off * off);
+      }
+      pool *= exp(-drop * .62) * smoothstep(0., .22, drop) * step(abs(face.y), .5);
+      // Light returned by the floor and ceiling. The desk and window walls face away from the lamps, so they lean on it.
+      vec3 bounce = vec3(1., .62, .36) * .05;
+      if (face.z > .7) bounce = vec3(1., .66, .42) * .16;
+      if (face.x < -.7) bounce = mix(vec3(.62, .70, 1.), vec3(1., .68, .44), smoothstep(1., 3.4, vWorld.z)) * .30;
+      totalEmissiveRadiance += diffuseColor.rgb * (vec3(1., .56, .27) * 2.6 * pool + bounce);
       // Corners gather shade where two surfaces meet.
       vec3 inset = vec3(3. - abs(vWorld.x), min(vWorld.y, 3. - vWorld.y), min(vWorld.z + 2.5, 4.7 - vWorld.z)) + abs(face) * 9.;
-      diffuseColor.rgb *= mix(.58, 1., smoothstep(0., .55, min(inset.x, min(inset.y, inset.z))));`);
+      diffuseColor.rgb *= mix(.78, 1., smoothstep(0., .55, min(inset.x, min(inset.y, inset.z))));`);
 }
 
 /** Evening haze over the painted city outside, warmest where it meets the sill. */
@@ -94,7 +102,7 @@ function grain(kind: Finish, x: number, y: number, noise: number) {
   // Long straight figure with a slow drift. Tight waves read as drawn lines, not timber.
   const u = Math.PI * x / 256;
   const v = Math.PI * y / 128;
-  const drift = 0.30 * Math.sin(u + v) + 0.16 * Math.sin(2 * u - v * 3);
+  const drift = 0.10 * Math.sin(u + v) + 0.05 * Math.sin(2 * u - v * 3);
   const ring = v * 9 + drift * 3;
   const fibre = Math.sin(v * 41 + drift * 9) * Math.sin(v * 23 - drift * 5);
   const pore = ((x * 7 + y * 131) % 97) / 97 < 0.5 ? 1 : 0.4;
@@ -180,7 +188,7 @@ export function dressSurfaces(root: Object3D) {
     for (let i = 0; i < points.count; i++) {
       const x = points.getX(i), y = points.getY(i), z = points.getZ(i);
       if (kind === 'walnut') {
-        uv.setXY(i, (vertical ? y : x) / 1.85 + (courses?.[i] ?? 0), (z + (vertical ? x : y)) / 0.72);
+        uv.setXY(i, (vertical ? y : x) / 1.85 + (courses?.[i] ?? 0), (z + (vertical ? x : y)) / 0.72 + (courses?.[i] ?? 0) * 1.618);
       } else {
         uv.setXY(i, (x + z * 0.8) * repeat, (y + z * 0.6) * repeat);
       }

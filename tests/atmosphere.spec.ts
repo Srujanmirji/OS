@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { ShaderChunk } from 'three';
+import { MeshBasicMaterial, ShaderChunk, ShaderLib } from 'three';
+import type { WebGLProgramParametersWithUniforms, WebGLRenderer } from 'three';
 import { makeNoise } from '../src/universe/atmosphere';
 import { Grade } from '../src/world/grade';
 
@@ -8,6 +9,19 @@ test('the shared grade and haze replace the shader chunks this Three release shi
   expect(ShaderChunk.tonemapping_pars_fragment).toContain('vec3 film = ACESFilmicToneMapping( color );');
   expect(ShaderChunk.fog_fragment).toContain('duskHorizon');
   expect(ShaderChunk.fog_vertex).toContain('vFogRay');
+});
+
+test('only materials that opt out of tone mapping undo the grade, in a program of their own', () => {
+  const compile = (material: MeshBasicMaterial) => {
+    const shader = { uniforms: {}, fragmentShader: ShaderLib.basic.fragmentShader } as WebGLProgramParametersWithUniforms;
+    material.onBeforeCompile(shader, {} as WebGLRenderer);
+    return shader;
+  };
+  const sign = new MeshBasicMaterial({ toneMapped: false }), wall = new MeshBasicMaterial();
+  expect(compile(sign).fragmentShader).toContain('gl_FragColor.rgb = undevelop( gl_FragColor.rgb );');
+  expect(compile(sign).uniforms).toHaveProperty('uDeveloping');
+  expect(compile(wall).fragmentShader).toBe(ShaderLib.basic.fragmentShader);
+  expect(sign.customProgramCacheKey()).not.toBe(wall.customProgramCacheKey());
 });
 
 test('cloud noise spans its range and tiles without a seam', () => {

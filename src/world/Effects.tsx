@@ -22,6 +22,9 @@ export const STUDIO_LOOK: Look = { radius: 0.42, occlusion: 0.9, bloom: 0.11, th
 /** Exhibit boards are lit past white, so only the fittings themselves may bloom. */
 export const ROOM_LOOK: Look = { ...STUDIO_LOOK, bloom: 0.07, threshold: 2.8 };
 
+/** Most pixels the chain will shade. A denser canvas gets this frame scaled up, which costs far less than it shows. */
+const PIXEL_BUDGET = 3.7e6;
+
 /** Phones and software renderers keep the plain path, whatever quality is chosen. */
 const canAfford = (gl: WebGLRenderer) => !matchMedia('(pointer: coarse)').matches && !drawsInSoftware(gl);
 
@@ -77,14 +80,13 @@ function makeChain(gl: WebGLRenderer, scene: Scene, camera: Camera) {
   return {
     render(look: Look, near: number, far: number) {
       const next = gl.getDrawingBufferSize(size);
+      next.multiplyScalar(Math.min(1, Math.sqrt(PIXEL_BUDGET / (next.x * next.y)))).floor();
       if (next.x !== frame.width || next.y !== frame.height) {
-        // Soft passes gain nothing from dense screens, so they shrink further there.
-        const density = Math.max(1, gl.getPixelRatio());
-        frame.samples = density > 1.5 ? 2 : 4;
         frame.setSize(next.x, next.y);
         lit.setSize(next.x, next.y);
-        const coarse = density > 1.5 ? 3 : 2;
-        occlusion.setSize(Math.ceil(next.x / coarse), Math.ceil(next.y / coarse));
+        occlusion.setSize(Math.ceil(next.x / 2), Math.ceil(next.y / 2));
+        // Bloom is soft, so it gains nothing from a dense screen.
+        const density = Math.max(1, gl.getPixelRatio());
         bloom.setSize(next.x / density, next.y / density);
       }
       gl.setRenderTarget(frame);

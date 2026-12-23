@@ -95,24 +95,32 @@ const LAMP = Math.abs(lamps[0][0]).toFixed(2);
 function leafShader(shader: WebGLProgramParametersWithUniforms, lit: boolean) {
   shader.uniforms.uTime = air.time;
   shader.vertexShader = shader.vertexShader
-    .replace('#include <common>', '#include <common>\nuniform float uTime; varying vec3 vLeaf; varying float vDepth;')
+    .replace('#include <common>', '#include <common>\nuniform float uTime; varying vec3 vLeaf; varying float vDepth, vSky;')
     .replace('#include <begin_vertex>', `#include <begin_vertex>
       vec3 root = (instanceMatrix * vec4(0., 0., 0., 1.)).xyz;
       float gust = .6 + .4 * sin(uTime * .37 + root.x * .13 + root.z * .09);
       float flutter = sin(uTime * 1.7 + root.x + position.y * 5.) * .022 + sin(uTime * 4.1 + position.x * 17. + position.z * 13.) * .009;
       transformed += vec3(flutter, flutter * .4, flutter * .7) * gust + vec3(.05, 0., .02) * gust * sin(uTime * .6 + root.z) * (position.y + 1.);
       vLeaf = (instanceMatrix * vec4(transformed, 1.)).xyz;
-      vDepth = clamp(length(position) * .95, 0., 1.);`);
+      vDepth = clamp(length(position) * .95, 0., 1.);
+      vSky = .5 + .5 * normalize(mat3(instanceMatrix) * normal).y;`);
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', '#include <common>\nvarying vec3 vLeaf; varying float vDepth;')
+    .replace('#include <common>', '#include <common>\nvarying vec3 vLeaf; varying float vDepth, vSky;')
     // Leaves face the viewer from both sides; flipping their normals would blacken half the crown.
     .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);')
     .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       diffuseColor.rgb *= mix(.22, 1.1, vDepth * vDepth);
       vec3 toLamp = vec3(abs(vLeaf.x) - ${LAMP}, vLeaf.y - 3.3, abs(vLeaf.z) - ${LAMP});
       // Lamplight bleeds through thin leaves${lit ? '' : ', and stands in for the lamps phones leave out'}.
-      totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .46, .16) * ${lit ? '1.6' : '5.'} / (1.5 + dot(toLamp, toLamp) * .16);`);
+      totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .46, .16) * ${lit ? '1.6' : '5.'} / (1.5 + dot(toLamp, toLamp) * .16);
+      // Dusk sky from above and the city's glow from below, or leaves far from a lamp would be black cut-outs.
+      totalEmissiveRadiance += diffuseColor.rgb * mix(vec3(.30, .17, .12), vec3(.34, .46, .86), vSky) * ${lit ? '.8' : '.3'};`);
 }
+
+/** Height of a crown's centre above its roots, before scaling. */
+const CROWN = 3.7;
+const HEDGE = 88;
+const OUTER_TREES = 26;
 
 type Plant = { at: Vector3; scale: Vector3; turn: number; tint: Color };
 
@@ -122,16 +130,31 @@ function plantOut() {
     at: new Vector3(x, y, z), scale: new Vector3(wide * (0.9 + next() * 0.2), tall * (0.9 + next() * 0.2), wide * (0.9 + next() * 0.2)),
     turn: next() * 6.3, tint: new Color(tint).offsetHSL((next() - 0.5) * 0.05, 0, (next() - 0.5) * 0.12),
   });
-  const trees = planting.map(([x, z]) => plant(x, 3.7, z, 1.75, 1.75, '#c7c79a'));
+  const trees = planting.map(([x, z]) => plant(x, CROWN, z, 1.75, 1.75, '#c7c79a'));
   const shrubs = planting.map(([x, z]) => plant(x, 0.26, z, 0.62, 0.42, '#a9b98a'));
-  // A belt outside the walkable edge hides where the towers meet the ground.
-  const belt = Array.from({ length: 46 }, (_, i) => {
-    const angle = (i + next() * 0.7) / 46 * Math.PI * 2;
-    const out = 44 + next() * 7;
-    const tall = 2.4 + next() * 1.6;
-    return plant(Math.cos(angle) * out, tall * 0.8, Math.sin(angle) * out, tall * 1.25, tall, '#7d8a78');
+  // Past the walkable square, a hedge rooted below the paving hides where the towers meet the
+  // ground, and trees behind it break up its top.
+  const around = (i: number, count: number, out: number) => {
+    const angle = (i + next() * 0.7) / count * Math.PI * 2;
+    const x = Math.cos(angle), z = Math.sin(angle);
+    const reach = out / (x ** 8 + z ** 8) ** 0.125;
+    return [x * reach, z * reach] as const;
+  };
+  const hedge = Array.from({ length: HEDGE }, (_, i) => {
+    const [x, z] = around(i, HEDGE, 43.4 + next() * 1.6);
+    const tall = 1.5 + next() * 0.9;
+    return plant(x, tall * 0.4, z, 2.7, tall, '#8f9c84');
   });
-  return { trees, low: [...shrubs, ...belt] };
+  const outer = Array.from({ length: OUTER_TREES }, (_, i) => {
+    const [x, z] = around(i, OUTER_TREES, 47 + next() * 2.5);
+    const size = 1.15 + next() * 0.5;
+    return plant(x, CROWN * size, z, 1.75 * size, 1.5 * size, '#a3a98a');
+  });
+  // Two looser clumps make each distant crown for fewer triangles than one full crown.
+  const crowns = outer.flatMap(({ at, scale, turn, tint }) => [-1, 1].map((side) => ({
+    at: at.clone().add(new Vector3(Math.cos(turn) * side * 0.7, side * 0.45, Math.sin(turn) * side * 0.7)), scale, turn: turn + side, tint,
+  })));
+  return { trees, trunks: [...trees, ...outer], low: [...shrubs, ...hedge, ...crowns] };
 }
 
 function Leaves({ plants, geometry, material, shadow }: { plants: Plant[]; geometry: BufferGeometry; material: MeshStandardMaterial; shadow: boolean }) {
@@ -152,7 +175,7 @@ export function Trees({ high }: { high: boolean }) {
   const trunks = useRef<InstancedMesh>(null);
   const grove = useMemo(() => {
     const map = paintLeaves();
-    const material = new MeshStandardMaterial({ map, alphaTest: 0.42, side: DoubleSide, roughness: 0.78 });
+    const material = new MeshStandardMaterial({ map, alphaTest: 0.42, alphaToCoverage: true, side: DoubleSide, roughness: 0.78 });
     material.onBeforeCompile = (shader) => leafShader(shader, high);
     material.customProgramCacheKey = () => `leaves ${high}`;
     const bark = new MeshStandardMaterial({ color: '#33291f', roughness: 0.95 });
@@ -160,13 +183,13 @@ export function Trees({ high }: { high: boolean }) {
   }, [high]);
   useEffect(() => () => [grove.map, grove.material, grove.bark, grove.crown, grove.bush, grove.trunk].forEach((part) => part.dispose()), [grove]);
   useLayoutEffect(() => {
-    const matrix = new Matrix4();
-    grove.trees.forEach(({ at, turn }, i) => trunks.current?.setMatrixAt(i, matrix.makeRotationY(turn).setPosition(at.x, 0, at.z)));
+    const matrix = new Matrix4(), size = new Vector3();
+    grove.trunks.forEach(({ at, turn }, i) => trunks.current?.setMatrixAt(i, matrix.makeRotationY(turn).scale(size.setScalar(at.y / CROWN)).setPosition(at.x, 0, at.z)));
     trunks.current?.computeBoundingSphere();
   }, [grove]);
   return (
     <group name="Plaza_Trees">
-      <instancedMesh ref={trunks} args={[grove.trunk, grove.bark, grove.trees.length]} castShadow={high} />
+      <instancedMesh ref={trunks} args={[grove.trunk, grove.bark, grove.trunks.length]} castShadow={high} />
       <Leaves plants={grove.trees} geometry={grove.crown} material={grove.material} shadow={high} />
       <Leaves plants={grove.low} geometry={grove.bush} material={grove.material} shadow={false} />
     </group>

@@ -1,12 +1,12 @@
 import {
-  DataTexture, Float32BufferAttribute, LinearFilter, LinearMipmapLinearFilter,
-  Mesh, MeshStandardMaterial, RepeatWrapping, type Object3D,
+  Color, DataTexture, Float32BufferAttribute, LinearFilter, LinearMipmapLinearFilter,
+  Mesh, MeshStandardMaterial, RepeatWrapping, type Object3D, type WebGLProgramParametersWithUniforms,
 } from 'three';
 
 type Finish = 'walnut' | 'cloth' | 'plaster' | 'leather' | 'metal' | 'rubber';
 const finishes = new Map<string, Finish>([
   ['Warm walnut', 'walnut'], ['Oiled walnut', 'walnut'], ['Walnut veneer', 'walnut'],
-  ['Soft charcoal', 'plaster'], ['Slate upholstery', 'cloth'],
+  ['Soft charcoal', 'plaster'], ['Camera wall charcoal', 'plaster'], ['Slate upholstery', 'cloth'],
   ['Avatar black hoodie', 'cloth'], ['Avatar black cargo', 'cloth'],
   ['Avatar hoodie rib', 'cloth'],
   ['Hoodie | brushed charcoal cotton', 'cloth'], ['Trousers | graphite twill', 'cloth'],
@@ -15,6 +15,50 @@ const finishes = new Map<string, Finish>([
   ['Graphite aluminum', 'metal'], ['Anodized charcoal', 'metal'],
   ['Powder-coated graphite', 'metal'], ['Hardware | anodized graphite', 'metal'],
 ]);
+
+/** The authored walls reflect 5% of light, less than the floor, so no lamp could lift them on its own. */
+const wallPaint = new Color(0.118, 0.106, 0.098);
+
+/** Ceiling spots 15 cm out from the walls. StudioLights draws the fittings and the walls paint their pools. */
+export const SPOT_SPACING = 1.5;
+export const wallSpots: [x: number, z: number][] = [
+  [-2.78, -0.28], [-2.78, 1.22], [-2.78, 2.72], [-2.78, 4.22], [2.78, 2.72], [2.78, 4.22], [-1.5, 4.48], [0, 4.48], [1.5, 4.48],
+];
+
+function washWalls(shader: WebGLProgramParametersWithUniforms) {
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vWorld; varying vec3 vFace;')
+    .replace('#include <begin_vertex>', `#include <begin_vertex>
+      vWorld = (modelMatrix * vec4(position, 1.)).xyz; vFace = mat3(modelMatrix) * normal;`);
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vWorld; varying vec3 vFace;')
+    .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      vec3 face = normalize(vFace);
+      float along = 9., drop = max(3. - vWorld.y, 0.);
+      if (abs(face.x) > .7 && (face.x > 0. || vWorld.z > 1.97)) along = vWorld.z + .28;
+      else if (face.z < -.7) along = vWorld.x;
+      float off = (fract(along / ${SPOT_SPACING.toFixed(1)} + .5) - .5) * ${SPOT_SPACING.toFixed(1)} / (.08 + .30 * drop);
+      float pool = along > 8. ? 0. : exp(-off * off) * exp(-drop * .62) * smoothstep(0., .22, drop);
+      totalEmissiveRadiance += diffuseColor.rgb * (vec3(1., .56, .27) * 2.6 * pool + vec3(1., .62, .36) * .05);
+      // Corners gather shade where two surfaces meet.
+      vec3 inset = vec3(3. - abs(vWorld.x), min(vWorld.y, 3. - vWorld.y), min(vWorld.z + 2.5, 4.7 - vWorld.z)) + abs(face) * 9.;
+      diffuseColor.rgb *= mix(.58, 1., smoothstep(0., .55, min(inset.x, min(inset.y, inset.z))));`);
+}
+
+/** Evening haze over the painted city outside, warmest where it meets the sill. */
+const cityScape = /^(Blue hour|Near towers|Distant blue-hour roofs)$/;
+
+function hazeCity(shader: WebGLProgramParametersWithUniforms) {
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vWorld;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWorld = (modelMatrix * vec4(position, 1.)).xyz;');
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vWorld;')
+    .replace('#include <opaque_fragment>', `
+      float up = vWorld.y - .87, glow = exp(-up * 1.9), west = smoothstep(1.6, -1., vWorld.z);
+      outgoingLight = mix(outgoingLight * .8, mix(vec3(.10, .07, .13), vec3(.50, .20, .10), west), glow * .55);
+      #include <opaque_fragment>`);
+}
 
 export function surfaceMap(width: number, height: number, ink: (x: number, y: number, noise: number) => number) {
   const pixels = new Uint8ClampedArray(width * height * 4);
@@ -45,11 +89,15 @@ function grain(kind: Finish, x: number, y: number, noise: number) {
   if (kind === 'metal') return 15 * Math.cos(y * Math.PI / 4) + noise * 20;
   if (kind === 'leather') return 10 * Math.cos(x * Math.PI / 2) * Math.cos(y * Math.PI / 2) + noise * 45;
   if (kind === 'plaster' || kind === 'rubber') return noise * 61;
+  // Long straight figure with a slow drift. Tight waves read as drawn lines, not timber.
   const u = Math.PI * x / 256;
   const v = Math.PI * y / 128;
-  const ring = v * 12 + 2.3 * Math.sin(u + v * 3) + 0.9 * Math.sin(3 * u - v * 2);
-  return 20 * Math.sin(ring) + 13 * Math.cos(ring * 3 + v)
-    - 36 * Math.pow(Math.cos(ring * 2 + u), 12) + noise * 33;
+  const drift = 0.30 * Math.sin(u + v) + 0.16 * Math.sin(2 * u - v * 3);
+  const ring = v * 9 + drift * 3;
+  const fibre = Math.sin(v * 41 + drift * 9) * Math.sin(v * 23 - drift * 5);
+  const pore = ((x * 7 + y * 131) % 97) / 97 < 0.5 ? 1 : 0.4;
+  return 15 * Math.sin(ring) + 11 * fibre + 7 * Math.sin(v * 64 + drift * 3)
+    - 26 * Math.max(0, Math.sin(ring * 2 + 1)) ** 9 * pore + noise * 24;
 }
 
 function finishMaps(kind: Finish) {
@@ -97,6 +145,16 @@ export function dressSurfaces(root: Object3D) {
       });
       return;
     }
+    if (cityScape.test(name)) {
+      const hazy = material.clone();
+      hazy.onBeforeCompile = hazeCity;
+      node.material = hazy;
+      restore.push(() => {
+        node.material = material;
+        hazy.dispose();
+      });
+      return;
+    }
     const kind = finishes.get(name);
     if (!kind || material.map) return;
     const textures = maps.get(kind) ?? finishMaps(kind);
@@ -132,7 +190,11 @@ export function dressSurfaces(root: Object3D) {
     finish.bumpMap = textures.height;
     finish.bumpScale = relief[kind];
     finish.color.multiplyScalar(kind === 'cloth' ? 1.22 : 1.14);
-    finish.roughness = courses ? 0.78 : material.roughness;
+    finish.roughness = courses ? 0.56 : material.roughness;
+    if (kind === 'plaster') {
+      finish.color.copy(wallPaint);
+      finish.onBeforeCompile = washWalls;
+    }
     node.geometry = surface;
     node.material = finish;
     restore.push(() => {

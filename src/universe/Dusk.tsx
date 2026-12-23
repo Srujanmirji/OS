@@ -1,47 +1,65 @@
 import { useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useLayoutEffect, useMemo } from 'react';
 import {
-  AdditiveBlending, BackSide, CanvasTexture, HalfFloatType, Mesh, PerspectiveCamera, PMREMGenerator,
-  Scene, ShaderMaterial, SphereGeometry, Vector3, WebGLRenderTarget,
+  AdditiveBlending, BackSide, BoxGeometry, CircleGeometry, Color, CylinderGeometry, HalfFloatType,
+  InstancedBufferAttribute, InstancedBufferGeometry, LatheGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, PerspectiveCamera,
+  PlaneGeometry, PMREMGenerator, Scene, ShaderMaterial, SphereGeometry, Vector2, Vector3, WebGLRenderTarget,
 } from 'three';
+import type { BufferGeometry } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { AFTERGLOW, air, makeNoise, MOON, SKY } from './atmosphere';
 import { buildings, doorstep, lamps } from './buildings';
 import { wetStone } from './campusMaterials';
+import { Trees } from './Trees';
 
 const SKY_RADIUS = 130;
+const LANTERN = 3.5;
 
 function makeSky() {
-  const material = new ShaderMaterial({
+  const sky = new Mesh(new SphereGeometry(SKY_RADIUS, 32, 24), new ShaderMaterial({
     side: BackSide, depthWrite: false, fog: false,
-    uniforms: { sun: { value: new Vector3(-0.55, 0.02, -1).normalize() } },
+    uniforms: { uNoise: air.noise, uTime: air.time },
     vertexShader: `varying vec3 vDirection;
       void main() { vDirection = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
-    fragmentShader: `varying vec3 vDirection; uniform vec3 sun;
-      float hash(vec3 p) { return fract(sin(dot(p, vec3(12.99, 78.23, 37.7))) * 43758.5); }
+    fragmentShader: `varying vec3 vDirection; ${SKY}
       void main() {
-        vec3 view = normalize(vDirection);
-        float height = max(view.y, 0.);
-        vec3 color = mix(vec3(.26, .125, .075), vec3(.085, .095, .15), smoothstep(0., .16, height));
-        color = mix(color, vec3(.020, .045, .105), smoothstep(.1, .42, height));
-        color = mix(color, vec3(.004, .010, .032), smoothstep(.4, 1., height));
-        float glow = max(dot(view, sun), 0.);
-        color += vec3(1., .36, .10) * (pow(glow, 5.) * .34 + pow(glow, 40.) * .5) * (1. - smoothstep(0., .5, height));
-        vec3 grid = view * 110., cell = floor(grid);
-        float star = step(.996, hash(cell)) * smoothstep(.16, .03, length(fract(grid) - .5)) * smoothstep(.2, .6, height);
-        gl_FragColor = vec4(color + star * (.3 + hash(cell + 2.)) * .8, 1.);
+        gl_FragColor = vec4(duskSky(normalize(vDirection)), 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
-  });
-  const sky = new Mesh(new SphereGeometry(SKY_RADIUS, 32, 24), material);
+  }));
   sky.name = 'Dusk_Sky';
   sky.frustumCulled = false;
   return sky;
 }
 
+/** Wet ground, lit facades and lamps for the reflection probe. Metal and glass need something to catch. */
+function addProbeCampus(scene: Scene) {
+  const add = (mesh: Mesh<BoxGeometry | CircleGeometry | SphereGeometry, MeshBasicMaterial>, x: number, y: number, z: number, facing = 0) => {
+    mesh.position.set(x, y, z);
+    mesh.rotation.y = facing;
+    scene.add(mesh);
+  };
+  add(new Mesh(new CircleGeometry(SKY_RADIUS, 24).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: '#241f26' })), 0, 0, 0);
+  for (const { position: [x, , z], size: [width, height, depth], facing } of buildings) {
+    add(new Mesh(new BoxGeometry(width, height, depth), new MeshBasicMaterial({ color: '#2b2a34' })), x, height / 2, z, facing);
+    add(new Mesh(new BoxGeometry(width * 0.7, 1.6, depth + 0.2), new MeshBasicMaterial({ color: new Color(1.5, 0.74, 0.28) })), x, 2.6, z, facing);
+  }
+  for (const [x, z] of lamps) add(new Mesh(new SphereGeometry(0.45, 10, 8), new MeshBasicMaterial({ color: new Color(9, 5, 2.2) })), x, LANTERN, z);
+}
+
 /** The dusk dome. `probe` also bakes reflections from it, which costs every lit pixel a lookup. */
-function Sky({ probe: bakes }: { probe: boolean }) {
+function Sky({ probe: bakes, reducedMotion }: { probe: boolean; reducedMotion: () => boolean }) {
   const { gl, scene } = useThree();
   const sky = useMemo(makeSky, []);
+  useLayoutEffect(() => {
+    const noise = makeNoise();
+    air.noise.value = noise;
+    return () => {
+      air.noise.value = null;
+      noise.dispose();
+    };
+  }, []);
   useEffect(() => () => {
     sky.geometry.dispose();
     sky.material.dispose();
@@ -50,70 +68,118 @@ function Sky({ probe: bakes }: { probe: boolean }) {
     if (!bakes) return;
     const probeScene = new Scene();
     const dome = new Mesh(sky.geometry, sky.material);
+    addProbeCampus(probeScene);
+    const props = [...probeScene.children] as Mesh<BoxGeometry, MeshBasicMaterial>[];
     probeScene.add(dome);
     const generator = new PMREMGenerator(gl);
-    const probe = generator.fromScene(probeScene, 0, 0.1, SKY_RADIUS * 2);
+    const probe = generator.fromScene(probeScene, 0, 0.1, SKY_RADIUS * 2, { position: new Vector3(0, 1.8, 0) });
     generator.dispose();
+    for (const { geometry, material } of props) {
+      geometry.dispose();
+      material.dispose();
+    }
     scene.environment = probe.texture;
-    scene.environmentIntensity = 0.85;
+    scene.environmentIntensity = 0.9;
     return () => {
       scene.environment = null;
       probe.dispose();
     };
   }, [bakes, gl, scene, sky]);
+  useFrame((_, delta) => {
+    if (!reducedMotion()) air.time.value += Math.min(delta, 0.05);
+  });
   return <primitive object={sky} />;
 }
 
-function Lamps({ lit }: { lit: boolean }) {
-  const glow = useMemo(() => {
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 128;
-    const context = canvas.getContext('2d');
-    if (context) {
-      const gradient = context.createRadialGradient(64, 64, 0, 64, 64, 64);
-      gradient.addColorStop(0, 'rgba(255, 190, 120, 1)');
-      gradient.addColorStop(0.25, 'rgba(255, 150, 70, 0.35)');
-      gradient.addColorStop(1, 'rgba(255, 120, 40, 0)');
-      context.fillStyle = gradient;
-      context.fillRect(0, 0, 128, 128);
-    }
-    return new CanvasTexture(canvas);
-  }, []);
-  useEffect(() => () => glow.dispose(), [glow]);
-  return lamps.map(([x, z]) => (
-    <group key={`${x},${z}`} position={[x, 0, z]}>
-      <mesh position={[0, 1.7, 0]} castShadow>
-        <cylinderGeometry args={[0.045, 0.07, 3.4, 10]} />
-        <meshStandardMaterial color="#1b1c22" metalness={0.6} roughness={0.4} />
-      </mesh>
-      <mesh position={[0, 3.5, 0]}>
-        <sphereGeometry args={[0.17, 20, 14]} />
-        <meshBasicMaterial color={[4, 2.3, 1.1]} />
-      </mesh>
-      <sprite position={[0, 3.5, 0]} scale={2.1}>
-        <spriteMaterial map={glow} blending={AdditiveBlending} depthWrite={false} opacity={0.65} />
-      </sprite>
-      {lit && <pointLight position={[0, 3.3, 0]} color="#ffa45c" intensity={26} distance={13} />}
-    </group>
-  ));
+function makeLampPosts() {
+  const profile = [
+    [0.2, 0], [0.2, 0.1], [0.13, 0.16], [0.1, 0.5], [0.065, 0.56], [0.05, 3], [0.1, 3.06], [0.17, 3.16], [0.17, 3.21], [0, 3.21],
+  ].map(([radius = 0, y = 0]) => new Vector2(radius, y));
+  const post = mergeGeometries([
+    new LatheGeometry(profile, 14).toNonIndexed(),
+    new CylinderGeometry(0.06, 0.235, 0.12, 14).translate(0, 3.85, 0).toNonIndexed(),
+    new CylinderGeometry(0.018, 0.03, 0.12, 6).translate(0, 3.96, 0).toNonIndexed(),
+    ...[0, 1, 2, 3].map((side) => new BoxGeometry(0.016, 0.6, 0.016).translate(0.158, 3.5, 0).rotateY(side * Math.PI / 2 + 0.4).toNonIndexed()),
+  ]);
+  const globe = new CylinderGeometry(0.115, 0.115, 0.5, 14).translate(0, LANTERN, 0);
+  const everywhere = (part: BufferGeometry) => mergeGeometries(lamps.map(([x, z]) => part.clone().translate(x, 0, z)));
+  return { posts: everywhere(post), globes: everywhere(globe) };
 }
 
-export function Dusk({ high }: { high: boolean }) {
+/** A halo and a dusty cone of light on one upright card per lamp. Neither has an edge to give it away. */
+function makeLampGlow() {
+  const card = new PlaneGeometry(7, 5.4).translate(0, -0.9, 0);
+  const geometry = new InstancedBufferGeometry();
+  geometry.setIndex(card.index);
+  geometry.setAttribute('position', card.getAttribute('position'));
+  geometry.setAttribute('home', new InstancedBufferAttribute(new Float32Array(lamps.flat()), 2));
+  geometry.instanceCount = lamps.length;
+  const material = new ShaderMaterial({
+    transparent: true, depthWrite: false, blending: AdditiveBlending,
+    uniforms: { uNoise: air.noise, uTime: air.time },
+    vertexShader: /* glsl */ `
+      attribute vec2 home; varying vec2 vAt; varying float vFade; varying vec2 vHome;
+      void main() {
+        vAt = position.xy; vHome = home;
+        vec3 centre = vec3(home.x, ${LANTERN.toFixed(1)}, home.y);
+        vec2 away = cameraPosition.xz - centre.xz;
+        vec3 side = normalize(vec3(away.y, 0., -away.x));
+        vFade = smoothstep(1.2, 5., length(away));
+        gl_Position = projectionMatrix * viewMatrix * vec4(centre + side * position.x + vec3(0., position.y, 0.), 1.);
+      }`,
+    fragmentShader: /* glsl */ `
+      varying vec2 vAt, vHome; varying float vFade; uniform sampler2D uNoise; uniform float uTime;
+      void main() {
+        float far = length(vAt);
+        float halo = .32 / (1. + far * far * 16.) * smoothstep(1.7, .2, far);
+        float drop = max(-vAt.y, 0.);
+        float spread = vAt.x / (.16 + drop * .56);
+        float dust = texture2D(uNoise, vAt * .13 + vHome + vec2(uTime * .006, uTime * .011)).r;
+        float cone = exp(-spread * spread * 1.6) * smoothstep(.05, .5, drop) * smoothstep(3.55, 1.6, drop) / (1. + drop * .8);
+        gl_FragColor = vec4(vec3(1., .60, .28) * (halo + cone * .125 * (.45 + dust)) * vFade, 1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+  return { geometry, material };
+}
+
+function Lamps({ lit }: { lit: boolean }) {
+  const { posts, globes, glow } = useMemo(() => ({ ...makeLampPosts(), glow: makeLampGlow() }), []);
+  useEffect(() => () => [posts, globes, glow.geometry, glow.material].forEach((part) => part.dispose()), [posts, globes, glow]);
   return (
     <>
-      <fog attach="fog" args={['#4a4a5c', 34, 150]} />
-      <Sky probe={high} />
-      <hemisphereLight args={high ? ['#7f97c4', '#221c1a', 0.55] : ['#b3a9cc', '#8a6a66', 3.4]} />
+      <mesh geometry={posts} castShadow receiveShadow>
+        <meshStandardMaterial color="#23242b" metalness={0.55} roughness={0.42} />
+      </mesh>
+      <mesh geometry={globes}>
+        <meshBasicMaterial color={lit ? [5, 2.9, 1.35] : [2.6, 1.7, 0.95]} fog={false} />
+      </mesh>
+      <mesh {...glow} frustumCulled={false} renderOrder={2} />
+      {lit && lamps.map(([x, z]) => (
+        <pointLight key={`${x},${z}`} position={[x, 3.3, z]} color="#ffa75e" intensity={64} distance={18} />
+      ))}
+    </>
+  );
+}
+
+export function Dusk({ high, reducedMotion }: { high: boolean; reducedMotion: () => boolean }) {
+  return (
+    <>
+      <fogExp2 attach="fog" args={['#dcdcec', 0.0105]} />
+      <Sky probe={high} reducedMotion={reducedMotion} />
+      <hemisphereLight args={high ? ['#7d92cc', '#3b2a26', 0.35] : ['#8296d0', '#4c3a38', 1.7]} />
       <directionalLight
-        position={[-24, 11, -20]} color="#ff9a5c" intensity={2.9}
-        castShadow={high} shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.04}
+        position={MOON} color="#a9bcff" intensity={high ? 1.15 : 1.25}
+        castShadow={high} shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.05} shadow-radius={4}
         shadow-camera-left={-28} shadow-camera-right={28} shadow-camera-top={28} shadow-camera-bottom={-28} shadow-camera-far={80}
       />
-      {high && <directionalLight position={[14, 12, 22]} color="#8fa6ff" intensity={1.2} />}
+      <directionalLight position={[AFTERGLOW.x * 30, 7, AFTERGLOW.z * 30]} color="#ff8f58" intensity={0.7} />
       <Lamps lit={high} />
+      <Trees high={high} />
       {high && buildings.map((building) => {
         const [x, , z] = doorstep(building, 1.5);
-        return <pointLight key={building.id} position={[x, 3.6, z]} color="#ffb070" intensity={20} distance={10} />;
+        return <pointLight key={building.id} position={[x, 3.1, z]} color="#ffb574" intensity={22} distance={11} />;
       })}
     </>
   );
@@ -124,7 +190,9 @@ export function Dusk({ high }: { high: boolean }) {
  * Mount it after the player so it runs once the follow camera has moved.
  */
 export function WetStoneMirror() {
-  const target = useMemo(() => new WebGLRenderTarget(960, 540, { type: HalfFloatType, samples: 2 }), []);
+  const target = useMemo(() => new WebGLRenderTarget(1024, 512, {
+    type: HalfFloatType, samples: 2, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter,
+  }), []);
   const mirror = useMemo(() => ({ camera: new PerspectiveCamera(), direction: new Vector3() }), []);
 
   useEffect(() => {

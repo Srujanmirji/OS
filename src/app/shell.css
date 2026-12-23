@@ -618,7 +618,8 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
   .universe-enter { animation: prompt-in 180ms cubic-bezier(0.16, 1, 0.3, 1); }
 }
 
-@keyframes prompt-in { from { opacity: 0; translate: 0 0.5rem; } }
+/* Fades in without moving, so it can be pressed the moment it appears. */
+@keyframes prompt-in { from { opacity: 0; } }
 
 .universe-note { padding: 0.5rem 0.75rem; max-inline-size: 18rem; background: var(--scrim); font-size: var(--small); pointer-events: auto; }
 .universe-note p { margin: 0; line-height: 1.35; }

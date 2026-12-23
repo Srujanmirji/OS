@@ -59,6 +59,8 @@ const MAX_STEP = 0.05;
 /** The lit profile signs hang on the back wall, one on each side of the antenna. */
 const SIGN = { width: 2.5, height: 1.15, x: 2.5, y: 2.62, z: -END + 0.24 };
 const signX = (index: number) => (index % 2 ? SIGN.x : -SIGN.x);
+/** Where each sign is read from. The right one stops short, so the terminal never comes between the avatar and the camera. */
+const SIGN_SPOTS: Point[] = [[-SIGN.x, 0, -2.75], [1.8, 0, -2.05]];
 /** The email terminal stands to the right, turned to the door, where the arriving camera sees all of it. */
 const TERMINAL = { x: 3.1, z: -0.7, yaw: -0.6, reach: 1.25, scale: 0.86 };
 
@@ -701,6 +703,7 @@ export const Contact: Interior = {
     { half: [0.45, 0.8, 0.4], position: [-3.95, 0.8, -4.1] },
     { half: [0.45, 0.4, 0.45], position: [3.85, 0.4, -3.95] },
     { half: [0.4, 0.5, 0.7], position: [-4.05, 0.5, 3.25] },
+    { half: [0.2, 1.4, 1.45], position: [4.3, 1.4, 1.7] },
     ...(email ? [{ half: [0.45, 1.2, 1.5] as Point, position: [-4.07, 1.2, 0] as Point }] : []),
     ...(email ? [{ half: [0.68, 1.1, 0.55] as Point, position: [TERMINAL.x, 1.1, TERMINAL.z] as Point }] : []),
   ],
@@ -709,7 +712,7 @@ export const Contact: Interior = {
       title: 'Email', radius: 1.25,
       position: [TERMINAL.x + Math.sin(TERMINAL.yaw) * TERMINAL.reach, 0, TERMINAL.z + Math.cos(TERMINAL.yaw) * TERMINAL.reach] as Point,
     }] : []),
-    ...links.map((link, index) => ({ title: link.label, position: [signX(index), 0, -2.75] as Point, radius: 1.35 })),
+    ...links.map((link, index) => ({ title: link.label, position: SIGN_SPOTS[index]!, radius: 1.35 })),
   ],
   Scene,
 };

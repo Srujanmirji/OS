@@ -84,6 +84,7 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
   const map = useRef<HTMLElement>(null);
   /** The control that E presses: whatever the prompt offers right now. */
   const primary = useRef<HTMLElement | null>(null);
+  const pressedByKey = useRef(false);
   const setPrimary = useCallback((element: HTMLElement | null) => { primary.current = element; }, []);
   const [near, setNear] = useState<BuildingId | null>(null);
   const [arrival, setArrival] = useState<BuildingId | 'plaza' | null>('plaza');
@@ -195,7 +196,9 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
     if (open || paused || status !== 'ready' || event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.code === 'KeyE' && !event.repeat && primary.current) {
       event.preventDefault();
+      pressedByKey.current = true;
       primary.current.click();
+      pressedByKey.current = false;
     } else if (movementKeys.has(event.code)) {
       event.preventDefault();
       moved();
@@ -346,7 +349,7 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
           )}
           {status === 'ready' && inside && !leaving && !email && !profile && (
             <button ref={setPrimary} type="button" className={spot ? 'universe-enter' : 'studio-button'} disabled={Boolean(open)}
-              onClick={({ currentTarget }) => showBuilding(inside, currentTarget === document.activeElement ? currentTarget : null)}>
+              onClick={({ currentTarget }) => showBuilding(inside, pressedByKey.current ? null : currentTarget)}>
               {spot && <kbd aria-hidden="true">E</kbd>}Read {spot ?? 'details'}
             </button>
           )}

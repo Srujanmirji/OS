@@ -70,10 +70,11 @@ function useReflections(group: { current: Group | null }, enabled: boolean, look
     room.updateWorldMatrix(true, true);
     const probe = generator.fromScene(room as unknown as Scene, 0, 0.1, 40, { size: 128, position: room.localToWorld(new Vector3(0, EYE, 0)) });
     generator.dispose();
+    const { environment, environmentIntensity } = scene;
     scene.environment = probe.texture;
     scene.environmentIntensity = 1;
     return () => {
-      if (scene.environment === probe.texture) scene.environment = null;
+      if (scene.environment === probe.texture) Object.assign(scene, { environment, environmentIntensity });
       probe.dispose();
     };
   }, [enabled, gl, group, look, scene]);

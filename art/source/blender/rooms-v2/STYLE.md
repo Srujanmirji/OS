@@ -16,7 +16,9 @@ You need three things of your own and no shared file:
 | `art/exports/rooms/<id>/` | Written by the export. Your own textures go here too, as `<name>.webp` |
 | `src/universe/interiors/<Room>.tsx` | Reads the manifest, paints the boards, returns `<RoomShell>` |
 
-Ids are `institute`, `company`, `workshop`, `contact` and `studio`. Building rooms are preloaded from the plaza by id.
+Ids are `institute`, `company`, `workshop`, `contact` and `studio`. The four building rooms are preloaded
+from the plaza by id. The studio is not: it is the first screen, so call `preloadRoom('studio', high)` from its own code
+if something can load ahead of it.
 
 ```bash
 # Look first. Previews go through the game's camera and film. About 10 s, plus 8 s a view.
@@ -119,6 +121,7 @@ Every pool of light needs a lamp the visitor can see. Leave corners darker than 
 - `furnace.py` is the calibration room and `test_units.py` compares lamp units with three.js.
 
 `grade.py` copies `src/world/grade.ts`, the vignette and the camera. Change them together, or previews will lie.
+Low has no vignette, so its corners are 10 to 30 steps brighter than a preview.
 
 ## Rules from the camera
 

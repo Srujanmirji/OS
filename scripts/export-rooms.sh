@@ -8,6 +8,7 @@ blender="${BLENDER_BIN:-/Applications/Blender.app/Contents/MacOS/Blender}"
 test -x "$blender"
 room="${1:?Which room? For example: scripts/export-rooms.sh institute}"
 shift
+test -f "$root/art/source/blender/rooms-v2/$room.py" || { echo "There is no art/source/blender/rooms-v2/$room.py" >&2; exit 1; }
 out="${ROOMS_OUT:-$root/art/exports/rooms}/$room"
 raw="$(mktemp -d)"
 trap 'rm -r "$raw"' EXIT

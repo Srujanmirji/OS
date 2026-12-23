@@ -590,7 +590,7 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
   .project-tile:nth-child(4n + 3) { grid-column: span 5; }
 
   .project-tile:nth-child(4n + 1) > .screen[data-shape="phone"] { display: block; position: absolute; inset: auto 4% 3.5rem auto; inline-size: 17%; }
-  .project-tile:nth-child(4n + 1) .project-plate { margin: -7rem 34% 0 -2px; padding: var(--space-lg) var(--space-lg) var(--space-md) 2px; }
+  .project-tile:nth-child(4n + 1) .project-plate { margin: -3.5rem 34% 0 -2px; padding: var(--space-lg) var(--space-lg) var(--space-md) 2px; }
   .project-tile:nth-child(4n + 1) .project-link { justify-content: start; font-size: clamp(3rem, 6cqi, 5.5rem); }
 
   .project-tile:nth-child(4n) { grid-template-columns: minmax(0, 5fr) minmax(0, 8fr); gap: clamp(2rem, 5cqi, 5rem); align-items: end; padding: clamp(2rem, 4cqi, 4rem); }
@@ -632,6 +632,9 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
 .project-neighbours a + a { color: var(--ink); background: var(--board); }
 .project-neighbours small { font-size: var(--small); font-weight: 600; }
 .project-neighbours span { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); font-size: clamp(1.5rem, 1rem + 2vw, 2.5rem); font-stretch: 125%; font-weight: 800; letter-spacing: -0.02em; line-height: 1.05; }
+/* The way back points back. */
+.project-neighbours a:first-child span { justify-content: start; }
+.project-neighbours a:first-child .arrow { order: -1; scale: -1 1; }
 .project-neighbours a:hover span { text-decoration: underline; text-decoration-color: var(--signal); text-decoration-thickness: 0.1em; text-underline-offset: 0.2em; }
 .project-neighbours a:focus-visible { outline-offset: -6px; }
 .project-neighbours a + a:focus-visible { outline-color: var(--ink); }

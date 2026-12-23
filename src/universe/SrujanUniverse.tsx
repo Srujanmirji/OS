@@ -250,7 +250,8 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
             if (!event.currentTarget.hasPointerCapture(event.pointerId)) endOrbit(event);
           }}
           onPointerCancel={endOrbit}
-          onLostPointerCapture={endOrbit}
+          // The canvas gives up its own touch capture when the drag begins. Only losing ours ends it.
+          onLostPointerCapture={(event) => { if (event.target === event.currentTarget) endOrbit(event); }}
         >
           {status !== 'fallback' && (
             <StudioAsset fallback={null} onFailure={fail}>

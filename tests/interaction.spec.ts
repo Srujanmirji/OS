@@ -117,8 +117,12 @@ test('every room keeps its arrival point, exit and displays clear of furniture',
   const bodyRadius = 0.3;
   for (const [id, interior] of Object.entries(interiors)) {
     const [width, height, depth] = interior.size;
-    const blocked = (x: number, z: number) => interior.solids.some(({ half, position }) => position[1] - half[1] < 1.8
-      && Math.abs(x - position[0]) < half[0] + bodyRadius && Math.abs(z - position[2]) < half[2] + bodyRadius);
+    const blocked = (x: number, z: number) => interior.solids.some(({ half, position, turn = 0 }) => {
+      const [dx, dz] = [x - position[0], z - position[2]];
+      return position[1] - half[1] < 1.8
+        && Math.abs(dx * Math.cos(turn) - dz * Math.sin(turn)) < half[0] + bodyRadius
+        && Math.abs(dx * Math.sin(turn) + dz * Math.cos(turn)) < half[2] + bodyRadius;
+    });
     const [x, floor, z] = arrivalPoint(interior);
     expect(floor).toBe(ROOM_FLOOR);
     expect(blocked(x, z), `${id} arrival`).toBe(false);
@@ -133,6 +137,26 @@ test('every room keeps its arrival point, exit and displays clear of furniture',
     }
     expect(height).toBeGreaterThan(3);
   }
+});
+
+test('a Workshop panel stays selected from its face out to reading distance', () => {
+  const panels = interiors.workshop.solids.filter(({ turn }) => turn);
+  expect(panels).toHaveLength(3);
+  panels.forEach(({ position: [x, , z], turn = 0 }, index) => {
+    const title = ['Vision3D', 'Trust Analyzer', 'Tanvo'][index];
+    for (const [out, asides] of [[0.4, [-1.9, 0, 1.9]], [1.5, [-1.4, 0, 1.4]], [3, [0, -Math.sign(x)]]] as const) {
+      for (const aside of asides) for (const glance of out < 1 ? [-0.6, 0, 0.6] : [0]) {
+        const at = [x + Math.sin(turn) * out + Math.cos(turn) * aside, z + Math.cos(turn) * out - Math.sin(turn) * aside] as const;
+        expect(spotAt(interiors.workshop, ...at, turn + glance), `${title}, ${out} m out, ${aside} m aside, looking ${glance}`).toBe(title);
+      }
+    }
+  });
+  // Walking the aisle offers each project once, in order.
+  const aisle = Array.from({ length: 200 }, (_, step) => spotAt(interiors.workshop, 0, 5.1 - step * 0.05, 0));
+  expect(aisle.filter((title, step) => title !== aisle[step - 1])).toEqual(['Vision3D', 'Trust Analyzer', 'Tanvo', 'SRUJAN OS']);
+  // Between two panels, the one being looked at wins.
+  expect(spotAt(interiors.workshop, 0, 0, 0.5)).toBe('Tanvo');
+  expect(spotAt(interiors.workshop, 0, 0, -0.5)).toBe('Trust Analyzer');
 });
 
 test('far use gives guidance and E runs the animated loop after a safe approach', async ({ page }) => {

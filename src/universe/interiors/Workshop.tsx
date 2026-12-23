@@ -94,20 +94,23 @@ function useMotion(start: number, reducedMotion: () => boolean, pose: (time: num
   });
 }
 
-const SIGN = { margin: 40, leading: 1.18, pixels: 1536 };
+/** Plates are painted at one scale, so their margins match: `pixels` and `margin` are per metre and in metres. */
+const SIGN = { margin: 0.075, leading: 1.18, pixels: 512, rule: 0.03 };
 function wrap(c: CanvasRenderingContext2D, text: string, width: number) {
   return text.split(/\s+/).reduce<string[]>((lines, word) => {
     const joined = `${lines.at(-1)} ${word}`;
     return lines.length && c.measureText(joined).width <= width ? [...lines.slice(0, -1), joined] : [...lines, word];
   }, []);
 }
-const paintSign = ({ title, summary, stack }: Project): Paint => (c, width, height) => {
-  const room = width - SIGN.margin * 2;
-  const rows = [
-    { text: title, size: 112, weight: 800, stretch: 'expanded', color: C.cream },
+const paintPlate = ({ title, summary, stack }: Project, shows: Plate['shows']): Paint => (c, width, height) => {
+  const margin = SIGN.margin * SIGN.pixels, rule = SIGN.rule * SIGN.pixels;
+  const room = width - margin * 2;
+  const name = [{ text: title, size: 112, weight: 800, stretch: 'expanded', color: C.cream }] as const;
+  const about = [
     { text: summary, size: 50, weight: 500, stretch: 'normal', color: C.cream },
     { text: stack.join('  ·  '), size: 44, weight: 600, stretch: 'normal', color: C.lamp },
   ] as const;
+  const rows = { name, about, both: [...name, ...about] }[shows];
   const layout = (scale: number) => rows.map((row) => {
     const size = row.size * scale;
     c.fontStretch = row.stretch;
@@ -119,21 +122,24 @@ const paintSign = ({ title, summary, stack }: Project): Paint => (c, width, heig
   // Shrinks everything together until the copy fits both ways.
   let scale = 1.9;
   let placed = layout(scale);
-  while (scale > 0.2 && (tall(placed) > height - SIGN.margin * 1.4 || placed.some(({ fits }) => !fits))) placed = layout(scale -= 0.04);
+  while (scale > 0.2 && (tall(placed) > height - rule - margin * 1.2 || placed.some(({ fits }) => !fits))) placed = layout(scale -= 0.04);
   fill(c, C.plate, 0, 0, width, height);
-  fill(c, C.orange, 0, height - 12, width, 12);
+  fill(c, C.orange, 0, height - rule, width, rule);
   c.textBaseline = 'top';
   placed.reduce((y, row) => {
     c.fontStretch = row.stretch;
     c.font = row.font;
     c.fillStyle = row.color;
-    row.lines.forEach((line, index) => c.fillText(line, SIGN.margin, y + index * row.step));
+    row.lines.forEach((line, index) => c.fillText(line, margin, y + index * row.step));
     return y + row.tall;
-  }, (height - 12 - tall(placed)) / 2);
+  }, (height - rule - tall(placed)) / 2);
 };
-function Sign({ project, at, width, height }: { project: Project; at: Point; width: number; height: number }) {
-  const map = usePainting(SIGN.pixels, Math.round((SIGN.pixels * height) / width), paintSign(project));
-  return <mesh position={at}><planeGeometry args={[width, height]} /><meshBasicMaterial map={map} toneMapped={false} /></mesh>;
+/** A night plate. On a free-standing panel the name is repeated on the back, for the walk out. */
+function Sign({ project, plate: { at: [x, y], width, height, shows }, back }: { project: Project; plate: Plate; back: boolean }) {
+  const map = usePainting(Math.round(width * SIGN.pixels), Math.round(height * SIGN.pixels), paintPlate(project, shows));
+  return [0.085, -0.225].slice(0, back && shows === 'name' ? 2 : 1).map((z) => (
+    <mesh key={z} position={[x, y, z]} rotation={[0, z < 0 ? PI : 0, 0]}><planeGeometry args={[width, height]} /><meshBasicMaterial map={map} toneMapped={false} /></mesh>
+  ));
 }
 
 /** One screenshot on the graphics card, only while its screen is mounted. Until it arrives, or if it never does, the dark glass under its named sign shows instead. */
@@ -166,7 +172,8 @@ function Shot({ src, at, width, height }: { src: string; at: Point; width: numbe
 
 // ---- SRUJAN OS: the plaza outside, at 1:20 on a round table ----
 const MINI = 1 / 20;
-const TABLE = { radius: 1.5, top: 1.03, reach: 1.85, tilt: 0.11 };
+/** Low enough that the model's tower stays under the screen behind it. */
+const TABLE = { radius: 1.5, top: 0.72, reach: 1.85, tilt: 0.11 };
 const LEG_SECONDS = 5;
 
 function miniWindows(k: Kit, id: string, width: number, height: number, front: number) {
@@ -250,9 +257,10 @@ function Plaza({ reducedMotion }: SceneProps) {
 }
 function plazaTable(k: Kit) {
   k.rod(1.05, 0.12, [0, 0.06, TABLE.reach], C.iron, undefined, 32);
-  k.rod(1.03, 0.8, [0, 0.5, TABLE.reach], C.dark, undefined, 20, 1.1);
-  for (let i = 0; i < 20; i += 1) k.box([0.27, 0.74, 0.07], [Math.sin(i * PI / 10) * 1.06, 0.5, TABLE.reach + Math.cos(i * PI / 10) * 1.06], i % 2 ? C.timber : C.oak, [0, i * PI / 10, 0]);
-  k.ring(1.11, 0.03, [0, 0.72, TABLE.reach], C.amber, [PI / 2, 0, 0]);
+  const tall = TABLE.top - 0.23, middle = 0.1 + tall / 2;
+  k.rod(1.03, tall, [0, middle, TABLE.reach], C.dark, undefined, 20, 1.1);
+  for (let i = 0; i < 20; i += 1) k.box([0.27, tall - 0.06, 0.07], [Math.sin(i * PI / 10) * 1.06, middle, TABLE.reach + Math.cos(i * PI / 10) * 1.06], i % 2 ? C.timber : C.oak, [0, i * PI / 10, 0]);
+  k.ring(1.11, 0.03, [0, middle + tall * 0.28, TABLE.reach], C.amber, [PI / 2, 0, 0]);
 }
 
 // ---- Vision3D: a photo whose subject steps out of the print as a solid ----
@@ -410,19 +418,35 @@ function Tanvo({ reducedMotion }: SceneProps) {
 // ---- The room ----
 type Spot = { at: Point; turn: number };
 type Hung = { at: [x: number, y: number]; width: number };
+type Plate = Hung & { height: number; shows: 'name' | 'about' | 'both' };
+/** A circle on the floor, `aside` along the wall and `out` from it. In the `aisle`, where two displays compete, the one in view wins. */
+type Stop = { aside: number; out: number; radius: number; aisle?: true };
 /** One project's place in the exhibition. `at` and `turn` set a frame whose +Z faces the visitor. */
-type Bay = Spot & { slug: string; sign: Hung & { height: number }; cover: Hung; phone: Hung; wash: number; stand: number };
-const FIN = { half: [2.15, 1.9, 0.09] as Point, lean: 0.87, aside: 3.8, sign: { at: [0, 3.17], width: 4.1, height: 0.86 }, cover: { at: [-0.5, 1.69], width: 3 }, phone: { at: [1.56, 1.69], width: 0.86 }, wash: 3.74, stand: 3.4 } satisfies Omit<Bay, 'slug' | 'at' | 'turn'> & { half: Point; lean: number; aside: number };
-/** Three panels lean towards the door on alternate sides, so the walk to the plaza table passes each in turn. */
+type Bay = Spot & { slug: string; plates: Plate[]; cover: Hung; phone: Hung; wash: Hung; stops: Stop[]; standing: boolean };
+const FIN = { half: [2.1, 1.52, 0.09] as Point, lean: 0.4, aside: 2.98, first: 0.7, step: 2.35 };
+/**
+ * Three panels face the door from alternate sides, so the walk to the plaza table passes each in turn.
+ * Each keeps its name and phone screen beside the aisle, where a tall phone view still shows them.
+ */
+const fin = (slug: string, index: number): Bay => {
+  const side = index % 2 ? 1 : -1;
+  return {
+    slug, standing: true, at: [side * FIN.aside, 0, FIN.first - index * FIN.step], turn: -side * FIN.lean,
+    plates: [{ at: [-side * 1.475, 2.68], width: 1.17, height: 0.56, shows: 'name' }, { at: [side * 0.605, 2.68], width: 2.91, height: 0.56, shows: 'about' }],
+    cover: { at: [side * 0.605, 1.43], width: 2.75 }, phone: { at: [-side * 1.475, 1.43], width: 0.82 }, wash: { at: [0, 3.22], width: 3.6 },
+    // From the panel's own face out to the aisle, so walking right up to a screen never loses it.
+    stops: [{ aside: -side * 1.3, out: 3.7, radius: 2.6, aisle: true }, { aside: -side * 1.3, out: 1.1, radius: 1.5 }, { aside: side, out: 1.1, radius: 1.5 }],
+  };
+};
 const PLANS: Bay[] = [
-  ...['vision3d', 'trust-analyzer', 'tanvo'].map((slug, i): Bay => {
-    const side = i % 2 ? 1 : -1;
-    return { ...FIN, slug, at: [side * FIN.aside, 0, 1.5 - i * 2.6], turn: -side * FIN.lean };
-  }),
-  { slug: 'srujan-os', at: [0, 0, -DEPTH / 2], turn: 0, sign: { at: [3.95, 2.62], width: 2.8, height: 1.8 }, cover: { at: [0, 2.62], width: 4.3 }, phone: { at: [-2.95, 2.62], width: 1.15 }, wash: 4.2, stand: 4.35 },
+  ...['vision3d', 'trust-analyzer', 'tanvo'].map(fin),
+  {
+    slug: 'srujan-os', standing: false, at: [0, 0, -DEPTH / 2], turn: 0, plates: [{ at: [2.14, 2.51], width: 1.6, height: 1.9, shows: 'both' }],
+    cover: { at: [-0.55, 2.66], width: 3.5 }, phone: { at: [-2.95, 2.66], width: 1 }, wash: { at: [-0.55, 4.05], width: 4 }, stops: [{ aside: 0, out: 4.4, radius: 2, aisle: true }],
+  },
 ];
 const BAYS = PLANS.flatMap((plan) => portfolio.projects.filter(({ slug }) => slug === plan.slug).slice(0, 1).map((project) => ({ ...plan, project })));
-const FINS = BAYS.filter(({ stand }) => stand === FIN.stand);
+const FINS = BAYS.filter(({ standing }) => standing);
 /** The hanging place of each picture a project really has. */
 const hung = ({ project: { image, gallery }, cover, phone }: (typeof BAYS)[number]) => {
   const isPhone = ({ width, height }: ProjectImage) => height > width;
@@ -434,7 +458,7 @@ const TABLE_SPOT: Spot = { at: [0, 0, -DEPTH / 2], turn: 0 };
 type Model = Spot & { slug: string; half: Point; out: number; build: (k: Kit) => void; Live: ComponentType<SceneProps> };
 const BENCH = { half: [1.25, 0.5, 0.55] as Point, out: 0.55 };
 const MODELS: Model[] = ([
-  { ...TABLE_SPOT, slug: 'srujan-os', half: [1.4, 0.5, 1.4], out: TABLE.reach, build: plazaTable, Live: Plaza },
+  { ...TABLE_SPOT, slug: 'srujan-os', half: [1.4, TABLE.top / 2, 1.4], out: TABLE.reach, build: plazaTable, Live: Plaza },
   { ...BENCH, slug: 'vision3d', at: [-WIDTH / 2, 0, 4.72], turn: PI / 2, build: visionBench, Live: Vision },
   { ...BENCH, slug: 'trust-analyzer', at: [WIDTH / 2, 0, 1.9], turn: -PI / 2, build: trustBench, Live: Trust },
   { ...BENCH, slug: 'tanvo', at: [-WIDTH / 2, 0, -0.75], turn: PI / 2, build: tanvoBench, Live: Tanvo },
@@ -516,25 +540,30 @@ function wallLamp(k: Kit, { at, turn }: Spot) {
 }
 function bayFittings(k: Kit, bay: (typeof BAYS)[number]) {
   k.frame(bay.at, bay.turn);
-  const { sign, cover, wash, stand } = bay;
-  k.box([sign.width + 0.08, sign.height + 0.08, 0.08], [sign.at[0], sign.at[1], 0.04], C.iron);
-  // A bar of light over the picture. Its bulb is drawn with the others.
-  k.box([cover.width + 0.6, 0.07, 0.12], [0, wash, 0.5], C.iron);
-  for (const side of [-1, 1]) k.box([0.04, 0.04, 0.5], [side * cover.width * 0.4, wash, 0.26], C.iron);
+  const { plates, wash: { at: [middle, over], width: reach }, standing } = bay;
+  plates.forEach(({ at: [x, y], width, height }) => k.box([width, height + 0.06, 0.08], [x, y, 0.04], C.iron));
+  // A bar of light over the pictures. Its bulb is drawn with the others.
+  k.box([reach, 0.07, 0.12], [middle, over, 0.5], C.iron);
+  for (const side of [-1, 1]) k.box([0.04, 0.04, 0.5], [middle + side * reach * 0.36, over, 0.26], C.iron);
   hung(bay).forEach(({ at: [x, y], width, height }) => {
     k.block([width + 0.16, height + 0.16, 0.12], [x, y, 0.06], C.bezel);
     k.box([width + 0.2, 0.035, 0.14], [x, y - height / 2 - 0.1, 0.07], C.orange);
   });
-  if (stand !== FIN.stand) return;
+  if (!standing) return;
   // The panel stands on its own: a boarded wall in a timber frame, on two splayed feet.
   const [half, tall] = FIN.half;
-  for (let i = 0; i < 10; i += 1) k.box([(half * 2) / 10 - 0.012, tall * 2 - 0.1, 0.1], [(i + 0.5) * (half / 5) - half, tall, -0.06], pick(['#1b2333', '#181f2d', '#1e2738'], i));
+  for (let i = 0; i < 10; i += 1) k.box([(half * 2) / 10 - 0.012, tall * 2, 0.1], [(i + 0.5) * (half / 5) - half, tall, -0.06], pick(['#1b2333', '#181f2d', '#1e2738'], i));
   for (const side of [-1, 1]) {
     k.block([0.14, tall * 2 + 0.06, 0.2], [side * (half + 0.05), tall, -0.06], C.timber);
     k.block([0.12, 0.1, 1.1], [side * (half - 0.35), 0.05, -0.1], C.iron);
     k.rod(0.02, 1.5, [side * (half - 0.35), 0.68, -0.38], C.steel, [0.4, 0, 0], 6);
   }
   k.block([half * 2 + 0.24, 0.12, 0.24], [0, tall * 2 + 0.04, -0.06], C.timber);
+  // The back is seen on the walk out: studs, rails and a brace either side of the middle.
+  for (let i = -2; i <= 2; i += 1) k.box([0.08, tall * 2 - 0.1, 0.07], [i * half * 0.48, tall, -0.145], C.oak);
+  for (const y of [0.2, tall, tall * 2 - 0.16]) k.box([half * 2, 0.09, 0.06], [0, y, -0.15], C.timber);
+  for (const side of [-1, 1]) k.box([0.08, 2.35, 0.04], [side * half * 0.49, tall * 0.56, -0.19], C.oak, [0, 0, side * 1.02]);
+  plates.filter(({ shows }) => shows === 'name').forEach(({ at: [x, y], width, height }) => k.box([width + 0.06, height + 0.06, 0.05], [x, y, -0.195], C.iron));
 }
 function modelFittings(k: Kit, model: Model) {
   k.frame(model.at, model.turn);
@@ -604,14 +633,14 @@ function buildFurniture(k: Kit) {
 }
 function buildBulbs(k: Kit) {
   LAMP_SPOTS.forEach(({ at, turn }) => { k.frame(at, turn); k.rod(0.09, 0.1, [0, 3.6, 0.42], C.glow, undefined, 12, 0.07); });
-  BAYS.forEach(({ at, turn, cover, wash }) => { k.frame(at, turn); k.box([cover.width + 0.5, 0.02, 0.07], [0, wash - 0.04, 0.5], C.glow); });
+  BAYS.forEach(({ at, turn, wash: { at: [x, y], width } }) => { k.frame(at, turn); k.box([width - 0.1, 0.02, 0.07], [x, y - 0.04, 0.5], C.glow); });
   k.frame(DOORWAY.at, DOORWAY.turn);
   for (const side of [-1, 1]) k.box([0.03, DOOR.height, 0.05], [side * (DOOR.half - 0.01), DOOR.height / 2, 0.02], C.glow);
   k.box([DOOR.half * 2, 0.03, 0.05], [0, DOOR.height - 0.01, 0.02], C.glow);
 }
 function buildPools(k: Kit) {
   [...LAMP_SPOTS, TABLE_SPOT].forEach(({ at, turn }) => { k.frame(at, turn); k.add(new PlaneGeometry(5, 3.6), [0, 2.7, 0.03], C.paper); });
-  FINS.forEach((bay) => { k.frame(bay.at, bay.turn); k.add(new PlaneGeometry(4.2, 1.5), [0, 3.4, 0.005], C.paper); });
+  FINS.forEach((bay) => { k.frame(bay.at, bay.turn); k.add(new PlaneGeometry(4.2, 1.3), [0, 2.8, 0.005], C.paper); });
 }
 /** The screens' cool light on the boards in front of them. */
 function buildSpill(k: Kit) {
@@ -675,7 +704,7 @@ function Scene({ high, reducedMotion }: SceneProps) {
       {MODELS.map(({ slug, at, turn, Live }) => <group key={slug} position={at} rotation={[0, turn, 0]}><Live high={high} reducedMotion={reducedMotion} /></group>)}
       {BAYS.map((bay) => (
         <group key={bay.slug} position={bay.at} rotation={[0, bay.turn, 0]}>
-          <Sign project={bay.project} at={[...bay.sign.at, 0.085]} width={bay.sign.width} height={bay.sign.height} />
+          {bay.plates.map((plate) => <Sign key={plate.shows} project={bay.project} plate={plate} back={bay.standing} />)}
           {hung(bay).map(({ image, at: [x, y], width, height }) => {
             const src = (high ? null : smallImage(image)) ?? image.src;
             return <Shot key={src} src={src} at={[x, y, 0.125]} width={width} height={height} />;
@@ -691,13 +720,13 @@ const against = (spot: Spot, [x, y, z]: Point, out: number) => ({ half: (Math.ab
 export const Workshop: Interior = {
   size: [WIDTH, HEIGHT, DEPTH],
   solids: [
-    ...FINS.map((fin) => ({ half: FIN.half, position: before(fin, -0.06, FIN.half[1]), turn: fin.turn })),
+    ...FINS.map((bay) => ({ half: FIN.half, position: before(bay, -0.06, FIN.half[1]), turn: bay.turn })),
     ...MODELS.map((model) => against(model, model.half, model.out)),
     against(TOOLS, BENCH.half, BENCH.out),
     ...SHELVES.map((spot) => against(spot, [0.92, 1.25, 0.24], 0.24)),
     { half: [0.35, 0.45, 0.45], position: [-5.35, 0.45, DEPTH / 2 - 1.3] },
     { half: [0.45, 0.6, 0.45], position: [5.42, 0.6, 7.7] },
   ],
-  exhibits: BAYS.map((bay) => ({ title: bay.project.title, position: before(bay, bay.stand), radius: 1.7 })),
+  exhibits: BAYS.flatMap((bay) => bay.stops.map(({ aside, out, radius, aisle }) => ({ title: bay.project.title, position: before(bay, out, 0, aside), radius, display: aisle && before(bay, 0, 0, aside) }))),
   Scene,
 };

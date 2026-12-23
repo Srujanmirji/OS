@@ -1,11 +1,13 @@
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
 import { CapsuleCollider, CuboidCollider, Physics, RigidBody, useBeforePhysicsStep, useRapier } from '@react-three/rapier';
 import type { RapierCollider, RapierRigidBody } from '@react-three/rapier';
-import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { Box3, CanvasTexture, Raycaster, Vector2, Vector3 } from 'three';
+import { Suspense, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { Box3, CanvasTexture, Raycaster, TextureLoader, Vector2, Vector3 } from 'three';
 import type { Group, PerspectiveCamera } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import campusUrl from '../../art/exports/universe/campus.glb?url';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import campusUrl from '../../art/exports/universe/campus-v2.glb?url';
+import colliderBoxes from '../../art/exports/universe/campus-colliders.json';
 import { boomLift, ROOMY, runningFov, stepBoom, stepRecentre, swingAside } from '../character/followCamera';
 import {
   damp, facingGoal, INDOOR_WEIGHT, mix, PLAZA_WEIGHT, runShare, stepFacing, stepSpring, stepStriding, turnThrottle, isNewCommand,
@@ -15,7 +17,6 @@ import type { Input } from '../character/movement';
 import { AnimatedAvatar, createAvatarSample } from '../world/AnimatedAvatar';
 import { StudioAsset } from '../world/StudioAsset';
 import { Effects, PLAZA_LOOK, ROOM_LOOK } from '../world/Effects';
-import { drawsInSoftware } from '../world/gpu';
 import { Grade } from '../world/grade';
 import { StudioQuality } from '../world/StudioQuality';
 import type { Quality } from '../preferences/quality';
@@ -24,7 +25,7 @@ import { CAPSULE_CENTER, CAPSULE_HALF_SEGMENT, CAPSULE_RADIUS, STEP } from '../w
 import type { Point } from '../world/room';
 import { buildingById, buildings, doorstep, lamps, nearestDoor, planting } from './buildings';
 import type { Building, BuildingId, UniverseLink } from './buildings';
-import { dressCampus } from './campusMaterials';
+import { breeze, campusMapUrls, applyFinishes } from './campusTextures';
 import { Dusk, WetStoneMirror } from './Dusk';
 import { arrivalPoint, interiors, Room, RoomFloor, spotAt } from './interiors';
 import { PlazaLife } from './PlazaLife';
@@ -37,8 +38,8 @@ const ROOM_SPEED = 1.75;
 const WORLD_EDGE = 40;
 const CAMERA_DISTANCE = 4.9;
 const CAMERA_SHOULDER = 0.62;
-// Portrait screens stand further back and look lower, lifting the avatar above the controls.
-const PORTRAIT_DISTANCE = 6;
+// Portrait screens stand far enough back to fit a whole sign, and look lower, lifting the avatar above the controls.
+const PORTRAIT_DISTANCE = 7.1;
 const PORTRAIT_AIM_DROP = 0.6;
 const ROOM_CAMERA_DISTANCE = 3.4;
 const ROOM_AIM_DROP = 0.42;
@@ -55,7 +56,13 @@ const GLANCE_RANGE = 7;
 // A wall stops the camera backing off indoors, so tall screens widen the lens instead.
 const PORTRAIT_ROOM_FOV = 70;
 const SPAWN: Point = [0, 0, 4];
-const SIGNPOST: Point = [-2.6, 0, 0];
+const SIGNPOST: Point = [-6.9, 0, -3.6];
+// The camera's sphere cast starts 1.45 m up. Boxes that end below it stop the visitor but never jerk the view in.
+const SLIM_HALF_HEIGHT = 0.6;
+/** Planters, benches, bollards, bins, trees, shrubs, the signpost and the bike rack, written by the campus build. */
+const obstacles = colliderBoxes as unknown as { position: Point; half: Point; yaw: number }[];
+// Finger plates on the post, in the order of the buildings. The lowest hangs above the follow camera.
+const BOARD_HEIGHTS = [3.93, 3.52, 3.11, 2.7];
 const palette = { ground: '#323f35', plaza: '#4a4740', path: '#3f3c38', door: '#ff6a00', glass: '#ffd29a' };
 
 function Roof({ building }: { building: Building }) {
@@ -166,10 +173,26 @@ function GreyboxBuilding({ building }: { building: Building }) {
   );
 }
 
-function CampusArt({ high }: { high: boolean }) {
-  const { scene } = useLoader(GLTFLoader, campusUrl);
-  const plain = useThree(({ gl }) => drawsInSoftware(gl));
-  useLayoutEffect(() => dressCampus(scene, high, plain), [scene, high, plain]);
+const readMeshopt = (loader: GLTFLoader) => { loader.setMeshoptDecoder(MeshoptDecoder); };
+
+/** Starts the campus download, or does nothing if it has begun already. */
+export function preloadCampus(high: boolean) {
+  useLoader.preload(GLTFLoader, campusUrl, readMeshopt);
+  useLoader.preload(TextureLoader, campusMapUrls(high));
+}
+
+function CampusArt({ high, reducedMotion }: { high: boolean; reducedMotion: () => boolean }) {
+  // A new quality loads behind the current one, so the campus never drops back to its greybox.
+  const tier = useDeferredValue(high);
+  const urls = useMemo(() => campusMapUrls(tier), [tier]);
+  preloadCampus(tier);
+  const { scene } = useLoader(GLTFLoader, campusUrl, readMeshopt);
+  const maps = useLoader(TextureLoader, urls);
+  const anisotropy = useThree(({ gl }) => gl.capabilities.getMaxAnisotropy());
+  useLayoutEffect(() => applyFinishes(scene, maps, tier, anisotropy), [scene, maps, tier, anisotropy]);
+  useFrame((_, delta) => {
+    if (!reducedMotion()) breeze.value += Math.min(delta, 0.05);
+  });
   return <primitive object={scene} />;
 }
 
@@ -184,6 +207,18 @@ function GreyboxCampus() {
           <meshStandardMaterial color={palette.path} />
         </mesh>
       ))}
+      {obstacles.map(({ position, half, yaw }, index) => (
+        <mesh key={`obstacle ${index}`} position={position} rotation={[0, yaw, 0]} scale={2}>
+          <boxGeometry args={half} />
+          <meshStandardMaterial color={palette.path} />
+        </mesh>
+      ))}
+      {[SIGNPOST, ...lamps.map(([x, z]): Point => [x, 0, z])].map(([x, y, z]) => (
+        <mesh key={`${x},${z}`} position={[x, y + 1.75, z]}>
+          <cylinderGeometry args={[0.06, 0.08, 3.5, 10]} />
+          <meshStandardMaterial color="#2b2b2f" />
+        </mesh>
+      ))}
     </>
   );
 }
@@ -193,24 +228,13 @@ function Signpost() {
   useEffect(() => () => boards.forEach(({ texture }) => texture.dispose()), [boards]);
   return (
     <group name="Plaza_Signpost" position={SIGNPOST}>
-      <RigidBody type="fixed" colliders={false}>
-        <CuboidCollider args={[0.14, 1.6, 0.14]} position={[0, 1.6, 0]} />
-      </RigidBody>
-      <mesh position={[0, 1.6, 0]}>
-        <cylinderGeometry args={[0.07, 0.09, 3.2, 10]} />
-        <meshStandardMaterial color="#6b6158" />
-      </mesh>
       {boards.map(({ building, texture }, index) => {
         const [x, , z] = building.position;
         return (
-          <group key={building.id} position={[0, 2.8 - index * 0.34, 0]} rotation={[0, Math.atan2(x, z) - Math.PI / 2, 0]}>
-            <mesh position={[0.6, 0, 0]}>
-              <boxGeometry args={[1.3, 0.3, 0.04]} />
-              <meshStandardMaterial color="#2b2b2f" />
-            </mesh>
+          <group key={building.id} position={[0, BOARD_HEIGHTS[index] ?? 0, 0]} rotation={[0, Math.atan2(x, z) - Math.PI / 2, 0]}>
             {[0, Math.PI].map((turn) => (
-              <mesh key={turn} position={[0.6, 0, turn ? -0.021 : 0.021]} rotation={[0, turn, 0]}>
-                <planeGeometry args={[1.26, 0.27]} />
+              <mesh key={turn} position={[0.72, 0, turn ? -0.028 : 0.028]} rotation={[0, turn, 0]}>
+                <planeGeometry args={[1.2, 0.375]} />
                 <meshBasicMaterial map={texture} toneMapped={false} fog={false} />
               </mesh>
             ))}
@@ -229,10 +253,13 @@ function GroundColliders() {
         <CuboidCollider key={`${x},${z}`} args={[x ? 0.2 : WORLD_EDGE, 3, z ? 0.2 : WORLD_EDGE]} position={[x, 3, z]} />
       ))}
       {planting.map(([x, z]) => (
-        <CuboidCollider key={`${x},${z}`} args={[0.17, 0.8, 0.17]} position={[x, 0.8, z]} />
+        <CuboidCollider key={`${x},${z}`} args={[0.17, SLIM_HALF_HEIGHT, 0.17]} position={[x, SLIM_HALF_HEIGHT, z]} />
       ))}
       {lamps.map(([x, z]) => (
-        <CuboidCollider key={`lamp ${x},${z}`} args={[0.09, 1.7, 0.09]} position={[x, 1.7, z]} />
+        <CuboidCollider key={`lamp ${x},${z}`} args={[0.09, SLIM_HALF_HEIGHT, 0.09]} position={[x, SLIM_HALF_HEIGHT, z]} />
+      ))}
+      {obstacles.map(({ position, half, yaw }, index) => (
+        <CuboidCollider key={`obstacle ${index}`} args={half} position={position} rotation={[0, yaw, 0]} />
       ))}
     </RigidBody>
   );
@@ -490,7 +517,7 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
     input.yaw = view.recentre.yaw;
 
     // Sit over the right shoulder so the avatar never hides the way ahead.
-    // Narrow screens have less room beside the avatar, so the offset shrinks.
+    // Narrow screens centre the avatar and the door signs outdoors, and keep a smaller offset in the rooms.
     const lens = camera as PerspectiveCamera;
     const { aspect } = lens;
     const portrait = aspect < 0.8;
@@ -501,7 +528,7 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
       lens.fov = fov;
       lens.updateProjectionMatrix();
     }
-    const shoulder = CAMERA_SHOULDER * Math.min(1, aspect);
+    const shoulder = portrait && !room.current ? 0 : CAMERA_SHOULDER * Math.min(1, aspect);
     const back = room.current ? ROOM_CAMERA_DISTANCE : portrait ? PORTRAIT_DISTANCE : CAMERA_DISTANCE;
     const sin = Math.sin(input.yaw);
     const cos = Math.cos(input.yaw);
@@ -613,7 +640,7 @@ export default function UniverseCanvas({ input, link, inside, paused, quality, a
             {buildings.map((building) => <BuildingCollider key={building.id} building={building} />)}
             {buildings.map((building) => <BuildingSign key={building.id} building={building} />)}
             <StudioAsset fallback={<GreyboxCampus />} onFailure={onArtFailure}>
-              <CampusArt high={high} />
+              <CampusArt high={high} reducedMotion={reducedMotion} />
             </StudioAsset>
           </group>
           {!inside && <PlazaLife high={high} reducedMotion={reducedMotion} />}

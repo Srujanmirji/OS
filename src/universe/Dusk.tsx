@@ -1,17 +1,14 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo } from 'react';
 import {
-  AdditiveBlending, BackSide, BoxGeometry, CircleGeometry, Color, CylinderGeometry, HalfFloatType,
-  InstancedBufferAttribute, InstancedBufferGeometry, LatheGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, PerspectiveCamera,
-  PlaneGeometry, PMREMGenerator, Scene, ShaderMaterial, SphereGeometry, Vector2, Vector3, WebGLRenderTarget,
+  AdditiveBlending, BackSide, BoxGeometry, CircleGeometry, Color, HalfFloatType,
+  InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, PerspectiveCamera,
+  PlaneGeometry, PMREMGenerator, Scene, ShaderMaterial, SphereGeometry, Vector3, WebGLRenderTarget,
 } from 'three';
-import type { BufferGeometry } from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { AFTERGLOW, air, makeNoise, MOON, SKY } from './atmosphere';
 import { drawsInSoftware } from '../world/gpu';
 import { buildings, doorstep, lamps } from './buildings';
 import { wetStone } from './campusMaterials';
-import { Trees } from './Trees';
 
 const SKY_RADIUS = 130;
 const LANTERN = 3.5;
@@ -92,21 +89,6 @@ function Sky({ probe: bakes, reducedMotion }: { probe: boolean; reducedMotion: (
   return <primitive object={sky} />;
 }
 
-function makeLampPosts() {
-  const profile = [
-    [0.2, 0], [0.2, 0.1], [0.13, 0.16], [0.1, 0.5], [0.065, 0.56], [0.05, 3], [0.1, 3.06], [0.17, 3.16], [0.17, 3.21], [0, 3.21],
-  ].map(([radius = 0, y = 0]) => new Vector2(radius, y));
-  const post = mergeGeometries([
-    new LatheGeometry(profile, 14).toNonIndexed(),
-    new CylinderGeometry(0.06, 0.235, 0.12, 14).translate(0, 3.85, 0).toNonIndexed(),
-    new CylinderGeometry(0.018, 0.03, 0.12, 6).translate(0, 3.96, 0).toNonIndexed(),
-    ...[0, 1, 2, 3].map((side) => new BoxGeometry(0.016, 0.6, 0.016).translate(0.158, 3.5, 0).rotateY(side * Math.PI / 2 + 0.4).toNonIndexed()),
-  ]);
-  const globe = new CylinderGeometry(0.115, 0.115, 0.5, 14).translate(0, LANTERN, 0);
-  const everywhere = (part: BufferGeometry) => mergeGeometries(lamps.map(([x, z]) => part.clone().translate(x, 0, z)));
-  return { posts: everywhere(post), globes: everywhere(globe) };
-}
-
 /** A halo and a dusty cone of light on one upright card per lamp. Neither has an edge to give it away. */
 function makeLampGlow() {
   const card = new PlaneGeometry(7, 5.4).translate(0, -0.9, 0);
@@ -145,17 +127,15 @@ function makeLampGlow() {
   return { geometry, material };
 }
 
+/** Light from the lamps. The campus model holds the posts and lanterns. */
 function Lamps({ lit, plain }: { lit: boolean; plain: boolean }) {
-  const { posts, globes, glow } = useMemo(() => ({ ...makeLampPosts(), glow: makeLampGlow() }), []);
-  useEffect(() => () => [posts, globes, glow.geometry, glow.material].forEach((part) => part.dispose()), [posts, globes, glow]);
+  const glow = useMemo(makeLampGlow, []);
+  useEffect(() => () => {
+    glow.geometry.dispose();
+    glow.material.dispose();
+  }, [glow]);
   return (
     <>
-      <mesh geometry={posts} castShadow receiveShadow>
-        <meshStandardMaterial color="#23242b" metalness={0.55} roughness={0.42} />
-      </mesh>
-      <mesh geometry={globes}>
-        <meshBasicMaterial color={lit ? [5, 2.9, 1.35] : [2.6, 1.7, 0.95]} fog={false} />
-      </mesh>
       {!plain && <mesh {...glow} frustumCulled={false} renderOrder={2} />}
       {lit && lamps.map(([x, z]) => (
         <pointLight key={`${x},${z}`} position={[x, 3.3, z]} color="#ffa75e" intensity={64} distance={18} />
@@ -178,7 +158,6 @@ export function Dusk({ high, reducedMotion }: { high: boolean; reducedMotion: ()
       />
       {!plain && <directionalLight position={[AFTERGLOW.x * 30, 7, AFTERGLOW.z * 30]} color="#ff8f58" intensity={0.7} />}
       <Lamps lit={high} plain={plain} />
-      {!plain && <Trees high={high} />}
       {high && buildings.map((building) => {
         const [x, , z] = doorstep(building, 1.5);
         return <pointLight key={building.id} position={[x, 3.1, z]} color="#ffb574" intensity={22} distance={11} />;

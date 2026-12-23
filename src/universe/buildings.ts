@@ -17,10 +17,10 @@ export type Building = {
 const RING = 22;
 
 export const buildings: Building[] = [
-  { id: 'institute', title: 'Institute', label: 'School and college', position: [0, 0, -RING], size: [13, 6.5, 8], color: '#8a6f5a', facing: 0 },
-  { id: 'company', title: 'Company', label: 'Work experience', position: [RING, 0, 0], size: [8, 14, 8], color: '#55606e', facing: -Math.PI / 2 },
-  { id: 'workshop', title: 'Workshop', label: 'Projects', position: [-RING, 0, 0], size: [12, 5.5, 10], color: '#6c5d48', facing: Math.PI / 2 },
-  { id: 'contact', title: 'Contact', label: 'Get in touch', position: [0, 0, RING], size: [7, 5, 7], color: '#4f5d57', facing: Math.PI },
+  { id: 'institute', title: 'Institute', label: 'School and college', position: [0, 0, -RING], size: [13, 9.45, 8], color: '#8a6f5a', facing: 0 },
+  { id: 'company', title: 'Company', label: 'Work experience', position: [RING, 0, 0], size: [8, 19, 8], color: '#55606e', facing: -Math.PI / 2 },
+  { id: 'workshop', title: 'Workshop', label: 'Projects', position: [-RING, 0, 0], size: [12, 7.6, 10], color: '#6c5d48', facing: Math.PI / 2 },
+  { id: 'contact', title: 'Contact', label: 'Get in touch', position: [0, 0, RING], size: [7, 5.4, 7], color: '#4f5d57', facing: Math.PI },
 ];
 
 // Terrain coordinates feed both Blender placement and the Rapier trunk colliders.

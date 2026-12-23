@@ -21,6 +21,12 @@ const UniverseCanvas = lazy(async () => {
   return canvas;
 });
 const PLAZA = { title: 'The Plaza', label: 'Srujan Universe' };
+
+/** Fetches the plaza early. Any failure is reported when the plaza itself opens. */
+export function prepareUniverse(quality: Quality) {
+  import('./UniverseCanvas').then(({ preloadCampus }) => preloadCampus(quality === 'high')).catch(() => undefined);
+}
+
 const TAP_SLOP = 8;
 /** How long the fade covers a new place. Matches `universe-fade` in shell.css. */
 const FADE_MS = 500;

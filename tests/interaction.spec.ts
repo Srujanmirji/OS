@@ -567,7 +567,7 @@ test('the high quality plaza compiles its shaders and reflects again on a second
   const enter = studio.getByRole('button', { name: 'Enter Srujan Universe' });
   const plaza = studio.getByRole('region', { name: 'Plaza', exact: true });
 
-  // The stone ahead of the avatar mirrors lit windows, so it holds bright warm pixels.
+  // The stone ahead of the avatar mirrors lit windows. About 15% of it is this bright, and under 1% without the mirror.
   const brightStone = async () => {
     const png = await plaza.locator('canvas').screenshot({ scale: 'css' });
     return page.evaluate(async (base64) => {
@@ -578,7 +578,7 @@ test('the high quality plaza compiles its shaders and reflects again on a second
       context.drawImage(image, 0, 0);
       const { data } = context.getImageData(image.width * 0.42, image.height * 0.54, image.width * 0.2, image.height * 0.12);
       let bright = 0;
-      for (let i = 0; i < data.length; i += 4) if ((data[i] ?? 0) > 200) bright++;
+      for (let i = 0; i < data.length; i += 4) if ((data[i] ?? 0) > 140) bright++;
       return bright / (data.length / 4);
     }, png.toString('base64'));
   };
@@ -586,7 +586,7 @@ test('the high quality plaza compiles its shaders and reflects again on a second
   for (const visit of [1, 2]) {
     await enter.click({ timeout: limit(15000) });
     await expect(plaza.getByText('WASD or arrows to walk. Drag to look. Press E at a door.')).toBeVisible({ timeout: limit(15000) });
-    await expect.poll(brightStone, { message: `reflections on visit ${visit}`, timeout: limit(10000) }).toBeGreaterThan(0.02);
+    await expect.poll(brightStone, { message: `reflections on visit ${visit}`, timeout: limit(10000) }).toBeGreaterThan(0.05);
     await studio.getByRole('button', { name: 'Leave' }).click();
     await studio.getByRole('button', { name: 'Release movement' }).click();
   }

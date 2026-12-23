@@ -4,7 +4,7 @@ import type { Input } from '../character/movement';
 import { transition } from '../interactions/sequence';
 import type { Advance, Phase, Sequence } from '../interactions/sequence';
 import type { Interaction } from '../world/StudioCanvas';
-import { SrujanUniverse } from '../universe/SrujanUniverse';
+import { prepareUniverse, SrujanUniverse } from '../universe/SrujanUniverse';
 import { useStudioQuality } from '../preferences/useStudioQuality';
 import { parseQuality } from '../preferences/quality';
 import { useStudioSound } from './useStudioSound';
@@ -274,6 +274,11 @@ export function StudioEntry() {
   const atEntry = stage === 'waiting' || stage === 'loading' || (stage === 'explore' && !active);
   // Phones keep the lighter plaza unless the visitor asks for High.
   const plazaQuality = mode === 'auto' && window.matchMedia('(pointer: coarse)').matches ? 'low' : quality;
+
+  // The walk to the computer covers the download, so the plaza opens finished instead of as plain blocks.
+  useEffect(() => {
+    if (stage === 'align') prepareUniverse(plazaQuality);
+  }, [stage, plazaQuality]);
 
   return (
     <section

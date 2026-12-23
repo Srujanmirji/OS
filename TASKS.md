@@ -395,3 +395,18 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - NOT RUN — The full Playwright suite, Safari, Firefox and physical phones.
 - RESOLVED — An independent review found the camera pressed against the avatar at the LinkedIn sign, a title card that replayed after closing a board, and a phone arrival with no whole contact object. Email and both signs now share the centre of the Contact room, inside the view of a 375px screen, and no reading spot there has furniture between the avatar and the camera.
 - OPEN — A 375x812 screen sees about 36 degrees across, so Institute and Company still arrive with only the boards nearest the centre in view.
+
+### Srujan Universe U9 textured campus
+
+- [x] Rebuild the four buildings, the plaza and the surrounding city in Blender with tiled textures. See the [style guide](art/source/blender/campus-v2/STYLE.md) and [captures](docs/reviews/campus-v2/).
+- [x] Load a High and a Low version from one file, and start the download during the walk to the computer.
+- [x] Match colliders to benches, planters, lamps, bollards and the signpost.
+- PASS — `scripts/check-blender-universe.mjs` checks geometry, bounds, anchors, building heights, clear paths, textures and budgets. It now also runs on GitHub. It was confirmed to fail on a file with wrong bounds.
+- PASS — High 177,861 triangles in 46 draws, Low 56,864 in 44. Total art 6.57 MB.
+- PASS — Frame time with vsync off, hardware Chrome on the development Mac at 1280 x 720: High 3.8 to 4.7 ms median (old campus 2.6 to 4.1), Low 1.5 to 2.4 ms (old 1.2 to 1.8). Other work was running on the Mac at the time.
+- PASS — Review fixes: matt leaves, sharper signs centred on phones, a signpost clear of the Workshop path and the camera, colliders that follow the planters, shrubs and bikes, relief on the nearest city block, a varied lawn, and no thin light strips in the puddle mirror.
+- PASS — Second review: the signpost no longer covers the Workshop sign, leaves and trunks no longer block or pull in the camera, hedges are solid, and the lawn has mowing stripes and planted beds. The street has sixteen illustrated shops and fuller trees, and the second line on the signs is larger. The check script now fails on low leaves and on a signpost plate in front of a door sign; both checks failed on the previous campus.
+- PASS — All four doors reached with real key presses. A missing campus file or texture falls back to the plain plaza with a message.
+- OPEN — The first-screen stills in `src/app/hero/` still show the old plaza. Recapture them once the lighting and character branches are merged.
+- OPEN — Mirrored lamps and windows still show some grain in the High puddles. That belongs to the lighting work.
+- OPEN — Playwright suite not run on this branch. Owner review, physical phone, Safari and Firefox are pending.

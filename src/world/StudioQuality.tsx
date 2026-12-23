@@ -1,15 +1,22 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 
-export function StudioQuality({ active, report }: { active: boolean; report: (p90: number) => void }) {
+/**
+ * Reports frame times so Auto can pick a tier. High gets one second chance here. After
+ * that Low stays: it always looks fast enough to climb back, so the room would swap looks forever.
+ */
+export function StudioQuality({ active, high, report }: { active: boolean; high: boolean; report: (p90: number) => void }) {
   const samples = useRef<number[]>([]);
   const elapsed = useRef(0);
   const warmed = useRef(false);
+  const triedHigh = useRef(false);
+  const drops = useRef(0);
 
   useEffect(() => {
     samples.current = [];
     elapsed.current = 0;
     warmed.current = false;
+    triedHigh.current = false;
   }, [active]);
 
   useFrame((_, seconds) => {
@@ -26,7 +33,9 @@ export function StudioQuality({ active, report }: { active: boolean; report: (p9
     const frames = samples.current.sort((a, b) => a - b);
     const p90 = frames[Math.floor((frames.length - 1) * 0.9)];
     samples.current = [];
-    if (p90 !== undefined) report(p90);
+    if (triedHigh.current && !high) drops.current += 1;
+    triedHigh.current = high;
+    if (p90 !== undefined && (high || drops.current < 2)) report(p90);
   });
 
   return null;

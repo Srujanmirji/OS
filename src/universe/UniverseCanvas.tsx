@@ -14,6 +14,9 @@ import { createMotionState, movementInput, stepCapsule } from '../character/move
 import type { Input } from '../character/movement';
 import { AnimatedAvatar, createAvatarSample } from '../world/AnimatedAvatar';
 import { StudioAsset } from '../world/StudioAsset';
+import { Effects, PLAZA_LOOK, ROOM_LOOK } from '../world/Effects';
+import { drawsInSoftware } from '../world/gpu';
+import { Grade } from '../world/grade';
 import { StudioQuality } from '../world/StudioQuality';
 import type { Quality } from '../preferences/quality';
 import { AVATAR_FRAME } from '../world/avatar-fit';
@@ -137,9 +140,9 @@ function BuildingSign({ building }: { building: Building }) {
   useEffect(() => () => sign.dispose(), [sign]);
   return (
     <group position={building.position} rotation={[0, building.facing, 0]}>
-      <mesh position={[0, 3.39, building.size[2] / 2 + 0.328]}>
+      <mesh position={[0, 3.39, building.size[2] / 2 + 0.37]}>
         <planeGeometry args={[3.2, 1]} />
-        <meshBasicMaterial map={sign} toneMapped={false} />
+        <meshBasicMaterial map={sign} toneMapped={false} fog={false} />
       </mesh>
     </group>
   );
@@ -163,9 +166,10 @@ function GreyboxBuilding({ building }: { building: Building }) {
   );
 }
 
-function CampusArt() {
+function CampusArt({ high }: { high: boolean }) {
   const { scene } = useLoader(GLTFLoader, campusUrl);
-  useLayoutEffect(() => dressCampus(scene), [scene]);
+  const plain = useThree(({ gl }) => drawsInSoftware(gl));
+  useLayoutEffect(() => dressCampus(scene, high, plain), [scene, high, plain]);
   return <primitive object={scene} />;
 }
 
@@ -207,7 +211,7 @@ function Signpost() {
             {[0, Math.PI].map((turn) => (
               <mesh key={turn} position={[0.6, 0, turn ? -0.021 : 0.021]} rotation={[0, turn, 0]}>
                 <planeGeometry args={[1.26, 0.27]} />
-                <meshBasicMaterial map={texture} toneMapped={false} />
+                <meshBasicMaterial map={texture} toneMapped={false} fog={false} />
               </mesh>
             ))}
           </group>
@@ -592,11 +596,12 @@ export default function UniverseCanvas({ input, link, inside, paused, quality, a
   return (
     <Canvas
       frameloop={paused ? 'never' : 'always'} dpr={high ? [1, 1.5] : 1} shadows={high ? 'percentage' : false}
-      camera={{ near: 0.1, far: 300, fov: FOV, position: [0, 3, 10] }} gl={{ toneMappingExposure: 1.25 }}
+      camera={{ near: 0.1, far: 300, fov: FOV, position: [0, 3, 10] }} gl={{ toneMapping: Grade, toneMappingExposure: 1.3 }}
     >
-      {!inside && <Dusk high={high} />}
+      {!inside && <Dusk high={high} reducedMotion={reducedMotion} />}
+      <Effects enabled={high} look={inside ? ROOM_LOOK : PLAZA_LOOK} />
       {/* Only step down here. The studio, with its lighter scene, can step back up. */}
-      <StudioQuality active={adaptive && high && !paused} report={reportQuality} />
+      <StudioQuality active={adaptive && high && !paused} high={high} report={reportQuality} />
       <CanvasStatus onFailure={onFailure} />
       <BuildingPicker link={link} />
       <Suspense fallback={null}>
@@ -608,7 +613,7 @@ export default function UniverseCanvas({ input, link, inside, paused, quality, a
             {buildings.map((building) => <BuildingCollider key={building.id} building={building} />)}
             {buildings.map((building) => <BuildingSign key={building.id} building={building} />)}
             <StudioAsset fallback={<GreyboxCampus />} onFailure={onArtFailure}>
-              <CampusArt />
+              <CampusArt high={high} />
             </StudioAsset>
           </group>
           {!inside && <PlazaLife high={high} reducedMotion={reducedMotion} />}

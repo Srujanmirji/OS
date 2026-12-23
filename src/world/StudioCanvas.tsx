@@ -1,4 +1,5 @@
 import { FootShadow } from './StudioFloor';
+import { StudioLights } from './StudioLights';
 import { StudioReflections } from './StudioReflections';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import {
@@ -20,6 +21,8 @@ import type { Point } from './room';
 import { makeMonitor } from './monitor';
 import { StudioProps } from './StudioProps';
 import { StudioAsset } from './StudioAsset';
+import { Effects, STUDIO_LOOK } from './Effects';
+import { Grade } from './grade';
 import { StudioQuality } from './StudioQuality';
 import type { Quality } from '../preferences/quality';
 import { BlenderRoom } from './BlenderRoom';
@@ -70,7 +73,7 @@ function Room({ interaction, onPropFailure }: { interaction: Interaction; onProp
       if (painting === 'boot') interaction.powerCue();
     }
     if (spill.current) {
-      const level = painting === 'boot' ? 0.77 : painting === 'plaza' ? 1.16 : 0;
+      const level = painting === 'plaza' ? 1.16 : painting === 'boot' ? 0.9 : 0.62;
       spill.current.intensity = interaction.reducedMotion() ? level
         : MathUtils.damp(spill.current.intensity, level, 12, Math.min(dt, 0.1));
     }
@@ -518,24 +521,13 @@ export default function StudioCanvas({
   const high = quality === 'high';
   return (
     <Canvas
-      frameloop={paused ? 'never' : 'always'} dpr={high ? [1, 2] : 1} shadows={high ? 'percentage' : false}
-      camera={{ near: 0.025, far: 30, fov: FOV, position: [0, 2.5, 4.7] }} gl={{ toneMappingExposure: 1.4 }}
+      frameloop={paused ? 'never' : 'always'} dpr={high ? [1, 1.5] : 1} shadows={high ? 'percentage' : false}
+      camera={{ near: 0.025, far: 30, fov: FOV, position: [0, 2.5, 4.7] }} gl={{ toneMapping: Grade, toneMappingExposure: 1.45 }}
     >
-      <color attach="background" args={['#1b1d26']} />
-      <hemisphereLight args={['#cee0f4', '#a79181', 1.9]} />
-      <pointLight position={[-0.53, 1.27, -1.64]} color="#ffc17d" intensity={2.15} distance={3.15} />
-      {[-0.84, 0.84].map((x) => (
-        <pointLight key={x} position={[x, 2.59, -1.97]} color="#ffc08b" intensity={0.91} distance={3.4} />
-      ))}
-      <pointLight position={[0, 1.04, -1.85]} color="#ffd09b" intensity={0.34} distance={1.72} />
-      <directionalLight
-        position={[3, 2.43, 0.36]} color="#c4daff" intensity={1.52}
-        castShadow={high} shadow-mapSize={[1024, 1024]} shadow-normalBias={0.015} shadow-radius={3}
-        shadow-camera-near={0.3} shadow-camera-far={10}
-        shadow-camera-left={-4} shadow-camera-right={4} shadow-camera-top={4} shadow-camera-bottom={-4}
-      />
+      <StudioLights high={high} />
       <StudioReflections enabled={high} />
-      <StudioQuality active={adaptive && !paused} report={reportQuality} />
+      <Effects enabled={high} look={STUDIO_LOOK} />
+      <StudioQuality active={adaptive && !paused} high={high} report={reportQuality} />
       <Suspense fallback={null}>
         <Physics timeStep={STEP} colliders={false} updatePriority={AVATAR_FRAME.physics}>
           <Room interaction={interaction} onPropFailure={onPropFailure} />

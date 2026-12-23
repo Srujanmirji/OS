@@ -19,13 +19,12 @@ def desk_lamp(room, power=9, finish="Enamel", tint="#22352f", reach=.30, avatar=
     """Jointed desk lamp. The head reaches `reach` metres towards +x and lights the table under it."""
     knee, head = Vector((-.10, 0, .30)), Vector((reach, 0, .43))
     room.lathe(finish, [(.088, 0), (.09, .006), (.086, .018), (.03, .028), (.012, .036), (0, .036)], segments=28, tint=tint)
-    for y in (-.007, .007):
-        room.tube("Brass", [(0, y, .03), (*knee.xy, knee.z)], .004, 6)
-        room.tube("Brass", [(knee.x, y, knee.z), (*head.xy, head.z)], .004, 6)
+    # One bar, not a pair of rods: thinner than about 10 mm, metal breaks up into dots a few metres away.
+    room.tube("Brass", [(0, 0, .03), knee, head], .0065, 8)
     for joint in ((0, 0, .04), knee, head):
         room.tube(finish, [(joint[0], -.014, joint[2]), (joint[0], .014, joint[2])], .012, 10, tint=tint)
     with room.at(head, roll=.30):
-        room.lathe(finish, [(.075, -.10), (.077, -.10), (.062, -.055), (.032, -.012), (.022, .02), (0, .024)], segments=24, tint=tint)
+        room.lathe(finish, [(.075, -.10), (.077, -.099), (.066, -.055), (.042, -.018), (.026, .012), (.018, .026), (0, .028)], segments=28, soft=True, tint=tint)
         room.lathe("Enamel", [(0, -.012), (.030, -.014), (.060, -.056), (.075, -.10)], segments=24, tint="#f3ead8")
         room.lathe("Bulb", [(0, -.088), (.018, -.082), (.026, -.066), (.022, -.046), (.012, -.03)], segments=12)
         room.spotlight((0, 0, -.06), (0, 0, -1), power * 3.2, 118, .7, WARM, .025, avatar)
@@ -50,7 +49,7 @@ def floor_lamp(room, height=1.62, power=26, finish="Brass", shade="#ffffff", rad
 def table_lamp(room, height=.5, power=12, base="Ceramic", tint="#3d4f52", radius=.15):
     """A turned base with a cloth shade, for sideboards and side tables."""
     body = height * .52
-    room.lathe(base, [(.05, 0), (.055, .008), (.05, .02), (.085, body * .4), (.075, body * .7), (.022, body), (.014, body + .02)], segments=28, tint=tint)
+    room.lathe(base, [(.05, 0), (.055, .008), (.05, .02), (.085, body * .4), (.075, body * .7), (.022, body), (.014, body + .02)], segments=32, soft=True, tint=tint)
     room.tube("Brass", [(0, 0, body), (0, 0, height - .05)], .006, 8)
     room.lathe("Lamp shade", [(radius, height * .56), (radius * .72, height)], segments=32)
     room.lathe("Lamp shade", [(radius * .71, height), (radius * .985, height * .56)], segments=32)
@@ -64,7 +63,7 @@ def pendant(room, drop=1.2, power=45, finish="Enamel", tint="#1f2a28", radius=.1
     with room.at((0, 0, -drop)):
         r = radius
         room.lathe("Brass", [(.024, .14), (.024, .2), (.012, .215), (0, .215)], segments=16)
-        room.lathe(finish, [(r, 0), (r + .003, .004), (r * .97, .03), (r * .80, .085), (r * .48, .125), (.024, .145)], segments=36, tint=tint)
+        room.lathe(finish, [(r, 0), (r + .003, .004), (r * .97, .03), (r * .80, .085), (r * .48, .125), (.024, .145)], segments=36, soft=True, tint=tint)
         room.lathe("Enamel", [(.02, .13), (r * .46, .118), (r * .78, .078), (r * .95, .026), (r, 0)], segments=36, tint="#efe5d2")
         room.lathe("Bulb", [(0, .022), (.026, .03), (.034, .055), (.024, .085), (.014, .10)], segments=14)
         room.spotlight((0, 0, .05), (0, 0, -1), power * 2.4, 128, .8, WARM, .05, avatar, key)
@@ -345,7 +344,7 @@ def pen_pot(room, tint="#2c3a3c", seed=1):
 
 def vase(room, height=.24, tint="#4c5a57"):
     h = height
-    room.lathe("Ceramic", [(h * .20, 0), (h * .22, .006), (h * .34, h * .35), (h * .30, h * .62), (h * .13, h * .85), (h * .16, h), (h * .135, h), (h * .11, h * .86), (h * .2, h * .6)], segments=28, tint=tint)
+    room.lathe("Ceramic", [(h * .20, 0), (h * .22, .006), (h * .34, h * .35), (h * .30, h * .62), (h * .13, h * .85), (h * .16, h), (h * .135, h), (h * .11, h * .86), (h * .2, h * .6)], segments=32, soft=True, tint=tint)
 
 
 def carton(room, width=.32, depth=.24, height=.2, tint="#b08a5c"):

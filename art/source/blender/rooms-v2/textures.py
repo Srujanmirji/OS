@@ -11,7 +11,7 @@ import math
 import sys
 
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[4]
 OUT = ROOT / "art/exports/rooms/textures"
@@ -124,15 +124,15 @@ def parquet():
     rng = np.random.default_rng(21)
     count = 2 * units * units
     pick = lambda low, high: rng.uniform(low, high, count)[identity]
-    source = veneer("7d583c", 1.4, 0.34, 31)
+    source = veneer("73573f", 1.3, 0.30, 31)
     u = (along / long * 0.36 + pick(0, 1)) % 1
     v = (across * 0.075 + pick(0, 1)) % 1
     wood = source[(v * size).astype(int) % size, (u * size).astype(int) % size]
-    warm = mix(np.array([1, 1, 1.0]), np.array([1.10, 0.95, 0.82]), pick(0, 1))
+    warm = mix(np.array([1, 1, 1.0]), np.array([1.05, 0.98, 0.90]), pick(0, 1))
     edge = np.minimum(np.minimum(across, 1 - across), np.minimum(along, long - along)) * 0.09
     gap = smooth(0.0022, 0.0006, edge)
     scuff = noise(size, 2.0, 2, 60, 23)
-    color = wood * warm * (pick(0.72, 1.16) * (0.92 + scuff * 0.16))[..., None]
+    color = wood * warm * (pick(0.80, 1.10) * (0.92 + scuff * 0.16))[..., None]
     save("parquet-d", mix(color, rgb("1c120c"), gap * 0.88), quality=74)
     height = -smooth(0.0045, 0.0004, edge) * 0.0012 + wood.mean(-1) * 0.0012 + pick(0, 1) * 0.0004
     save("parquet-n", normal_map(height, 1.8, 1.2), 512)
@@ -336,9 +336,17 @@ def leaf():
     save("leaf-d", np.concatenate(pictures, 1), quality=76)
 
 
+def outlook(path):
+    """The window view from outlook.py, softened so that it sits behind the glass."""
+    picture = Image.open(path).convert("RGB").filter(ImageFilter.GaussianBlur(1.6)).resize((1024, 328), Image.LANCZOS)
+    picture.save(OUT / "outlook-d.webp", quality=80, method=6)
+
+
 GENERATORS = (walnut, oak, parquet, planks, plaster, concrete, stone, leather, fabric, carpet, rug, metal, books, leaf)
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--outlook"]:
+        sys.exit(outlook(sys.argv[2]))
     if POLY is None or not POLY.is_dir():
         sys.exit(__doc__)
     wanted = set(sys.argv[2:])

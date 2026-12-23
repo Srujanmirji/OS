@@ -1,5 +1,5 @@
 import {
-  Color, DoubleSide, LinearFilter, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, RepeatWrapping, ShaderChunk, Vector2,
+  Color, DoubleSide, LinearFilter, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, RepeatWrapping, ShaderChunk, Vector2, Vector3,
 } from 'three';
 import type { Material, Texture, WebGLProgramParametersWithUniforms } from 'three';
 import type { Finish, RoomFiles } from './shellFiles';
@@ -37,7 +37,8 @@ const INDIRECT = swap(swap(
   'vec3 lightMapIrradiance = lightMapTexel.rgb * lightMapIntensity;',
   `vec3 roomCode = lightMapTexel.rgb * lightMapTexel.rgb;
 		vec3 lightMapIrradiance = PI * roomCode / max( 1. - roomCode, .02 );
-		lightMapIrradiance -= min( roomBlocked, lightMapIrradiance * .82 );
+		// The visitor also stands in the way of lamps that cast no real-time shadow, hence the factor.
+		lightMapIrradiance -= min( roomBlocked * 1.7, lightMapIrradiance * .82 );
 		#ifdef USE_NORMALMAP
 			// Most lamps hang overhead, so relief is shaded as if from the middle of the ceiling.
 			vec3 roomLamp = normalize( ( viewMatrix * vec4( uLamp, 1. ) ).xyz + vViewPosition );
@@ -46,18 +47,36 @@ const INDIRECT = swap(swap(
 ), 'iblIrradiance += getIBLIrradiance( geometryNormal );', '') + /* glsl */ `
   #if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular ) && defined( USE_LIGHTMAP )
     float roomShare = dot( lightMapIrradiance, vec3( 1. ) ) / max( dot( getIBLIrradiance( nonPerturbedNormal ), vec3( 1. ) ), .01 );
-    radiance *= mix( 1., clamp( roomShare, .05, 2. ), smoothstep( .05, .45, material.roughness ) );
+    radiance *= mix( 1., clamp( roomShare, .05, 1. ), smoothstep( .05, .45, material.roughness ) );
   #endif`;
 
-/** The middle of the ceiling in world space, shared by every material of a room. */
-export type Lamp = { value: { x: number; y: number; z: number } };
+/**
+ * The probe sees the room from one point, so reflections would slide about on the floor. Following each ray to
+ * the wall it hits puts windows and lamps back in place.
+ */
+const REFLECT = swap(
+  ShaderChunk.envmap_physical_pars_fragment,
+  'reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );',
+  `reflectVec = transformDirectionByInverseViewMatrix( reflectVec, viewMatrix );
+			vec3 roomAt = clamp( cameraPosition + ( vec4( - vViewPosition, 0. ) * viewMatrix ).xyz, uRoomMin + .01, uRoomMax - .01 );
+			vec3 roomWay = max( ( uRoomMin - roomAt ) / reflectVec, ( uRoomMax - roomAt ) / reflectVec );
+			reflectVec = normalize( roomAt + reflectVec * min( roomWay.x, min( roomWay.y, roomWay.z ) ) - uProbe );`,
+);
 
-function wearLight(material: Material, lamp: Lamp) {
+/** Where the room is in the world, shared by all its materials. Rooms may be moved but not turned. */
+export const makePlace = () => ({
+  uLamp: { value: new Vector3() }, uProbe: { value: new Vector3() }, uRoomMin: { value: new Vector3() }, uRoomMax: { value: new Vector3() },
+});
+export type Place = ReturnType<typeof makePlace>;
+
+function wearLight(material: Material, place: Place) {
   material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
-    shader.uniforms.uLamp = lamp;
-    shader.fragmentShader = swap(swap(swap(
-      shader.fragmentShader, '#include <common>', '#include <common>\nuniform vec3 uLamp;',
-    ), '#include <lights_fragment_begin>', DIRECT), '#include <lights_fragment_maps>', INDIRECT);
+    Object.assign(shader.uniforms, place);
+    shader.fragmentShader = [
+      ['#include <common>', '#include <common>\nuniform vec3 uLamp; uniform vec3 uProbe; uniform vec3 uRoomMin; uniform vec3 uRoomMax;'],
+      ['#include <lights_fragment_begin>', DIRECT], ['#include <lights_fragment_maps>', INDIRECT],
+      ...(material instanceof MeshStandardMaterial ? [['#include <envmap_physical_pars_fragment>', REFLECT]] : []),
+    ].reduce((source, [from, to]) => swap(source, from!, to!), shader.fragmentShader);
   };
   material.customProgramCacheKey = () => 'room shell';
 }
@@ -79,7 +98,7 @@ export function prepareLight(light: Texture) {
 }
 
 /** One finish as a Three.js material. `picture` replaces its map on a board the game paints. */
-export function makeMaterial(name: string, finish: Finish, files: RoomFiles, tier: Tier, anisotropy: number, lamp: Lamp, picture?: Texture) {
+export function makeMaterial(name: string, finish: Finish, files: RoomFiles, tier: Tier, anisotropy: number, place: Place, picture?: Texture) {
   const pick = (map?: string) => repeat((map && files.maps[map]) || null, anisotropy);
   const base = {
     name, color: finish.color, map: picture ?? pick(finish.map), vertexColors: !picture, ...(finish.doubleSided && { side: DoubleSide }),
@@ -95,7 +114,7 @@ export function makeMaterial(name: string, finish: Finish, files: RoomFiles, tie
   const lit = { ...base, lightMap: files.light };
   if (tier === 'plain') {
     const material = new MeshLambertMaterial(lit);
-    wearLight(material, lamp);
+    wearLight(material, place);
     return material;
   }
   const arm = tier === 'high' ? pick(finish.armMap) : null;
@@ -104,6 +123,6 @@ export function makeMaterial(name: string, finish: Finish, files: RoomFiles, tie
     normalMap: tier === 'high' ? pick(finish.normalMap) : null,
     normalScale: new Vector2(1, 1).multiplyScalar(finish.normalScale ?? 1),
   });
-  wearLight(material, lamp);
+  wearLight(material, place);
   return material;
 }

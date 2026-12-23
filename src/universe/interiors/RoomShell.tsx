@@ -6,8 +6,8 @@ import { drawsInSoftware } from '../../world/gpu';
 import { StudioAsset } from '../../world/StudioAsset';
 import { loadRoom } from './shellFiles';
 import type { RoomFiles, RoomManifest } from './shellFiles';
-import { makeMaterial, prepareLight } from './shellMaterials';
-import type { Lamp, Tier } from './shellMaterials';
+import { makeMaterial, makePlace, prepareLight } from './shellMaterials';
+import type { Tier } from './shellMaterials';
 
 /** Pictures for the boards the Blender script made with `room.print`, by name. The caller owns and disposes them. */
 export type Prints = Readonly<Record<string, Texture>>;
@@ -40,25 +40,24 @@ function makeLights({ lights }: RoomManifest, high: boolean) {
 
 /** Puts this visit's materials on the cached meshes. They cast no shadow: the lightmap already holds theirs. */
 function dress(room: RoomManifest, files: RoomFiles, tier: Tier, anisotropy: number, prints: Prints) {
-  const lamp: Lamp = { value: new Vector3() };
+  const place = makePlace();
   const materials = new Map<string, Material>();
   const meshes: Mesh[] = [];
   prepareLight(files.light);
   files.scene.traverse((object) => {
     if (!(object instanceof Mesh)) return;
-    const finishName = (object.userData.finish ??= (object.material as Material).name) as string;
-    const board = object.name.startsWith('print:') ? object.name.slice(6) : undefined;
+    const { finish: finishName, print: board } = object.userData as { finish: string; print?: string };
     const finish = room.finishes[finishName];
     if (!finish) throw new Error(`${room.id} has no finish called ${finishName}.`);
-    const key = board ? object.name : finishName;
+    const key = board ? `Print ${board}` : finishName;
     const material = materials.get(key)
-      ?? makeMaterial(key, finish, files, tier, anisotropy, lamp, board ? prints[board] : undefined);
+      ?? makeMaterial(key, finish, files, tier, anisotropy, place, board ? prints[board] : undefined);
     materials.set(key, material);
     object.material = material;
     object.receiveShadow = true;
     meshes.push(object);
   });
-  return { lamp, materials: [...materials.values()], meshes };
+  return { place, materials: [...materials.values()], meshes };
 }
 
 /** What the finished room looks like from its middle: reflections for the room, soft light for the visitor. */
@@ -90,9 +89,14 @@ function Shell({ room, high, prints }: { room: RoomManifest; high: boolean; prin
   ), [files, gl, high, prints, room, software]);
   const lights = useMemo(() => makeLights(room, high), [high, room]);
   useLayoutEffect(() => {
-    const [, height] = room.size;
+    const [width, height, depth] = room.size;
+    const { uLamp, uProbe, uRoomMin, uRoomMax } = look.place;
+    uLamp.value.set(0, height - 0.4, 0);
+    uProbe.value.set(0, EYE, 0);
+    uRoomMin.value.set(-width / 2, 0, -depth / 2);
+    uRoomMax.value.set(width / 2, height, depth / 2);
     group.current?.updateWorldMatrix(true, false);
-    group.current?.localToWorld((look.lamp.value as Vector3).set(0, height - 0.4, 0));
+    for (const { value } of Object.values(look.place)) group.current?.localToWorld(value);
   }, [look, room]);
   useReflections(group, !software, look);
   // The files stay cached, so the next visit uploads them again without a download.

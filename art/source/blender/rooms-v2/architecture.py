@@ -170,16 +170,16 @@ def window(room, x, z, width, height, columns=2, rows=3, frame="Painted wood", t
         room.area((x, .02, z + height / 2), (x, -4, z + height / 2 - 1.6), (width * .92, height * .92), light * width * height, (.36, .52, 1), avatar)
 
 
-def outlook(room, x=0.0, width=16.0, bottom=-1.2, distance=3.5):
+def outlook(room, x=0.0, width=20.0, bottom=-.6, distance=3.2):
     """The plaza at dusk behind every window of the current wall. Draw it once per wall, wider than the windows."""
     height = width * .32
     room.picture("Outlook", x, bottom, width, height, distance)
 
 
-def door(room, x=0.0, width=1.0, height=2.1, leaves=1, finish="Walnut", tint="#ffffff", panels=(.36, .64), wall_tint="#ffffff", glazed=False):
+def door(room, x=0.0, width=1.0, height=2.1, leaves=1, finish="Walnut", tint="#ffffff", panels=(.36, .64), glazed=False):
     """A closed panelled door in an opening of the same size. The way out is leaves=2, width=1.7 on the front wall."""
     y, leaf = .10, (width - .012) / leaves
-    reveal(room, x, 0, width, height, tint=wall_tint, depth=y + .02, sill=False)
+    reveal(room, x, 0, width, height, finish, tint, depth=y + .02, sill=False)
     casing(room, x, 0, width, height, finish, tint, foot=True)
     room.box("Stone", (x, .03, .006), (width, .22, .012), .004, omit="bottom")
     for i in range(leaves):

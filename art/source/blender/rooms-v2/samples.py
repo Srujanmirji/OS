@@ -40,7 +40,7 @@ def build(room):
         fit.curtain(room, -2.05, .1, .4, 2.9, 4)
         socket(room, .2)
     with room.wall("front"):
-        door(room, width=1.7, leaves=2, wall_tint=WALLS)
+        door(room, width=1.7, leaves=2)
         switch(room, 1.2)
         slats(room, 3.2, .16, 1.8, 2.7)
         panelling(room, -2.8, 2.6, tint=TRIM)
@@ -65,7 +65,7 @@ def build(room):
         fur.office_chair(room)
     with room.at((-3.0, .1, 0), math.pi / 2 + .1):
         fur.sofa(room, 2)
-        fur.pillow(room, (-.45, .12, .47), yaw=.2)
+        fur.pillow(room, (-.42, -.02, .46), yaw=.35, tilt=-.42)
     with room.at((-1.55, -1.5, 0), math.pi - .6):
         fur.armchair(room, finish="Fabric", tint="#6b6f62")
     with room.at((-1.8, .15, 0)):

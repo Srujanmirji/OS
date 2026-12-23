@@ -32,6 +32,17 @@ def newell(points):
     return normal.normalized() if normal.length > 1e-12 else UP.copy()
 
 
+def smooth_path(controls, steps):
+    """Catmull-Rom through every control point."""
+    padded = [controls[0] * 2 - controls[1], *controls, controls[-1] * 2 - controls[-2]]
+    path = []
+    for a, b, c, d in zip(padded, padded[1:], padded[2:], padded[3:]):
+        for i in range(steps):
+            t = i / steps
+            path.append(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t ** 2 + (3 * b - a - 3 * c + d) * t ** 3))
+    return [*path, controls[-1]]
+
+
 class Group:
     """One finish: everything that becomes a single draw."""
 
@@ -347,21 +358,17 @@ class Geometry:
 
     def curve(self, finish, controls, radius, steps=8, **options):
         """Tube through control points, smoothed. For cables, gooseneck lamps and pipe bends."""
-        controls = [Vector(p) for p in controls]
-        padded = [controls[0] * 2 - controls[1], *controls, controls[-1] * 2 - controls[-2]]
         steps = steps if self.high else max(2, steps // 2)
-        path = []
-        for a, b, c, d in zip(padded, padded[1:], padded[2:], padded[3:]):
-            for i in range(steps):
-                t = i / steps
-                path.append(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t ** 2 + (3 * b - a - 3 * c + d) * t ** 3))
-        self.tube(finish, [*path, controls[-1]], radius, **options)
+        self.tube(finish, smooth_path([Vector(p) for p in controls], steps), radius, **options)
 
-    def lathe(self, finish, profile, at=(0, 0, 0), segments=28, **options):
+    def lathe(self, finish, profile, at=(0, 0, 0), segments=28, soft=False, **options):
         """Turn an (r, z) profile, bottom to top, around a vertical axis: lamps, mugs, pots, turned legs.
 
         List the outside first, bottom to top, then the inside top to bottom, for an open vessel.
+        soft=True rounds the profile between its points: vases, lamp bases, domes.
         """
+        if soft and self.high:
+            profile = [(max(0, p.x), p.y) for p in smooth_path([Vector((*p, 0)) for p in profile], 3)]
         segments = segments if self.high else max(8, segments * 2 // 5)
         tile = self.tile(finish)
         slopes = [Vector((b[1] - a[1], a[0] - b[0])).normalized() for a, b in zip(profile, profile[1:])]

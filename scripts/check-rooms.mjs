@@ -108,7 +108,8 @@ async function checkTier(folder, room, tier) {
       assert.ok(Number.isFinite(p.x + p.y + p.z + uv.getX(i) + uv.getY(i)), `${tier}: ${mesh.name} has an invalid vertex.`);
       assert.ok(Math.abs(p.x) <= width / 2 + reach && Math.abs(p.z) <= depth / 2 + reach && p.y >= -reach && p.y <= height + reach,
         `${tier}: ${mesh.name} leaves the room at ${p.toArray().map((v) => v.toFixed(2))}.`);
-      points.push(p);
+      // Leaves may brush past a visitor.
+      if (mesh.material.name !== 'Leaf') points.push(p);
     }
   }
   const light = await readFile(join(folder, `light-${tier}.webp`));
@@ -176,7 +177,7 @@ function checkLayout(room, points) {
   }
   // And nothing drawn at body height may be open to walk through.
   const loose = points.filter(({ x, y, z }) => y > 0.35 && y < 1.7 && Math.abs(x) < width / 2 - 0.3 && Math.abs(z) < depth / 2 - 0.3
-    && !room.solids.some((solid) => within(solid, x, y, z, 0.12)));
+    && !room.solids.some((solid) => within(solid, x, Math.min(y, solid.position[1]), z, 0.12))); // Lamps on a table are out of reach.
   if (loose.length) warnings.push(`${loose.length} vertices at body height have no collider, such as ${loose[0].toArray().map((value) => +value.toFixed(2))}.`);
   return warnings;
 }

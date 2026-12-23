@@ -86,7 +86,8 @@ def write_glb(path, stage):
         if finish not in finishes:
             finishes.append(finish)
         meshes.append({"name": name, "primitives": [{"attributes": attributes, "indices": indices, "material": finishes.index(finish)}]})
-        nodes.append({"name": f"print:{board}" if board else finish, "mesh": len(meshes) - 1, "translation": centre.tolist(), "scale": [scale] * 3})
+        nodes.append({"name": name, "mesh": len(meshes) - 1, "translation": centre.tolist(), "scale": [scale] * 3,
+                      "extras": {"finish": finish, **({"print": board} if board else {})}})
     document = {
         "asset": {"version": "2.0", "generator": "SRUJAN OS room kit"}, "extensionsUsed": ["KHR_mesh_quantization"],
         "extensionsRequired": ["KHR_mesh_quantization"], "scene": 0, "scenes": [{"nodes": list(range(len(nodes)))}],

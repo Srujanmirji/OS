@@ -42,6 +42,7 @@ scene.traverse((node) => {
   assert.ok(drawn.min.distanceTo(node.geometry.boundingBox.min) + drawn.max.distanceTo(node.geometry.boundingBox.max) < 0.001,
     `${node.name} declares bounds that do not match its vertices.`);
 });
+assert.deepEqual([...used].sort(), Object.keys(materials).sort(), 'Every finish in the table must be used.');
 
 const tiers = {};
 for (const tier of Object.keys(TIERS)) {

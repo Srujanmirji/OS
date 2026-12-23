@@ -35,7 +35,7 @@ from architecture import Module  # noqa: E402
 ROOT = HERE.parents[3]
 TEXTURES = ROOT / "art/exports/universe/textures"
 # Nothing darkens these with baked occlusion: they are light sources, glass or lit pictures.
-UNSHADED = ("Rooms", "Clear glass", "Warm glass", "Blue glass", "Amber light", "Light wash", "Distant city")
+UNSHADED = ("Rooms", "Clear glass", "Blue glass", "Amber light", "Light wash", "Distant city")
 # Light the preview like src/universe/Dusk.tsx, so what passes here passes in the game.
 SUN_FROM, SUN_COLOR, SUN_POWER = Vector((-24, 20, 11)), "ff9a5c", 2.9
 FILL_FROM, FILL_COLOR, FILL_POWER = Vector((14, -22, 12)), "8fa6ff", 1.2

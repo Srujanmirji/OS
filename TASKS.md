@@ -393,4 +393,5 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - PASS — High 145,087 triangles in 45 draws, Low 48,884 in 43. Total art 5.67 MB; High transfers 5.7 MB and Low 4.7 MB, including two studio images.
 - PASS — Frame time with vsync off, hardware Chrome on the development Mac at 1280 x 720: High 3.5 to 4.5 ms median (previous campus 2.6 to 4.1), Low 1.7 to 2.3 ms (previous 1.2 to 1.8).
 - PASS — All four doors reached with real key presses. A missing campus file or texture falls back to the plain plaza with a message.
+- OPEN — The first-screen stills in `src/app/hero/` still show the old plaza. Recapture them once the lighting and character branches are merged.
 - OPEN — Playwright suite not run on this branch. Owner review, physical phone, Safari and Firefox are pending.

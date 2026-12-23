@@ -11,7 +11,9 @@ import type { Group, MeshStandardMaterial, PerspectiveCamera, PointLight } from 
 import type { Advance, Sequence } from '../interactions/sequence';
 import { canReachPC, cinematicDelta, timing } from '../interactions/sequence';
 import { routeLength, seatRoutes } from '../interactions/seat';
-import { createMotionState, RUN_SPEED, stepCapsule, turnDirection, wantsRun, WALK_SPEED } from '../character/movement';
+import { boomLift, runningFov, stepBoom } from '../character/followCamera';
+import { damp, facingGoal, headingOf, stepFacing, stepSpring, turnThrottle } from '../character/locomotion';
+import { createMotionState, movementInput, RUN_SPEED, stepCapsule, turnDirection, wantsRun, WALK_SPEED } from '../character/movement';
 import type { Input } from '../character/movement';
 import { anchors, blocks, MONITOR_SIZE, CAPSULE_CENTER, CAPSULE_HALF_SEGMENT, CAPSULE_RADIUS, colliders, STEP } from './room';
 import type { Point } from './room';
@@ -21,16 +23,18 @@ import { StudioAsset } from './StudioAsset';
 import { StudioQuality } from './StudioQuality';
 import type { Quality } from '../preferences/quality';
 import { BlenderRoom } from './BlenderRoom';
-import { AnimatedAvatar } from './AnimatedAvatar';
-import type { AvatarSample } from './AnimatedAvatar';
-import { avatarSeatOffset, RUN_STRIDE, STRIDE_LENGTH, TURN_ANGLE } from './avatar-fit';
+import { AnimatedAvatar, createAvatarSample } from './AnimatedAvatar';
+import { AVATAR_FRAME, avatarSeatOffset, STRIDE_LENGTH } from './avatar-fit';
 
 const colors = { floor: '#504840', wall: '#383738', wood: '#976745', equipment: '#24252a' };
 const frontCameraGroups = interactionGroups(0, [0]);
 const followDistance = 3.04;
+const FOV = 53;
 // Leave space for the recessed window trim and the avatar when the camera
 // swings toward the right wall.
 const windowCameraLimit = 2.15;
+// The left wall's panelling stands proud of its collider.
+const panelCameraLimit = -2.5;
 // Seconds allowed beyond the time the walk to the chair should take.
 const ALIGN_GRACE = 2;
 
@@ -145,16 +149,24 @@ function Avatar({ input, interaction, onArtFailure }: {
   const screenCamera = useMemo(() => new Vector3(), []);
   const armGoal = useMemo(() => new Vector3(), []);
   const armDown = useMemo(() => new Vector3(0, -1, 0), []);
+  // Pace and step of the block figure shown if the avatar cannot load.
   const stride = useRef(0);
-  const facing = useRef(0);
+  const step = useRef(0);
+  const pace = useRef(0);
+  const facing = useRef({ yaw: 0, rate: 0 });
+  const offset = useMemo(() => new Vector3(), []);
   const [spawnX, spawnY, spawnZ] = anchors.Spawn_Player;
   const state = useRef(createMotionState());
-  const animation = useRef<AvatarSample>({ stage: 'loading', time: 0, gaitPhase: 0, walking: false, running: false, turn: 0, turnProgress: 0, reduced: false });
+  const animation = useRef(createAvatarSample('loading'));
   const { world, rapier } = useRapier();
   const controller = useRef<ReturnType<typeof world.createCharacterController> | null>(null);
   const view = useMemo(() => ({
+    x: { value: 0, speed: 0 },
+    y: { value: 1.12, speed: 0 },
+    z: { value: 2, speed: 0 },
+    fov: FOV,
     target: new Vector3(0, 1.12, 2),
-    desiredTarget: new Vector3(),
+    glance: new Vector3(),
     desiredCamera: new Vector3(),
     direction: new Vector3(),
     cameraPosition: new Vector3(),
@@ -233,24 +245,15 @@ function Avatar({ input, interaction, onArtFailure }: {
         eligible.current = inRange;
         interaction.eligibility(inRange);
       }
-      const prior = animation.current;
       const run = wantsRun(input) && !interaction.reducedMotion();
-      const delta = stepCapsule(player, playerCollider, motor, state.current, input, run ? RUN_SPEED : WALK_SPEED);
+      const way = movementInput(input);
+      const throttle = input.active ? turnThrottle(facing.current.yaw, way.x, way.z, 0.8) : 1;
+      const delta = stepCapsule(player, playerCollider, motor, state.current, input, (run ? RUN_SPEED : WALK_SPEED) * throttle);
       const travelled = Math.hypot(delta.x, delta.z);
-      const speed = travelled / STEP;
-      prior.running = run && speed > WALK_SPEED + 0.12;
-      prior.gaitPhase = (prior.gaitPhase + travelled / (prior.running ? RUN_STRIDE : STRIDE_LENGTH)) % 1;
-      stride.current = Math.min(1, speed / WALK_SPEED);
-      const turn = speed < 0.08 ? turnDirection(input) : 0;
-      if (turn !== prior.turn) prior.turnProgress = 0;
-      prior.turn = turn;
-      if (turn) {
-        const radians = 1.45 * STEP;
-        facing.current += turn * radians;
-        prior.turnProgress = (prior.turnProgress + radians / TURN_ANGLE) % 1;
-      } else if (speed > 0.08) {
-        facing.current = Math.atan2(-delta.x, -delta.z);
-      }
+      stride.current = Math.min(1, travelled / STEP / WALK_SPEED);
+      step.current = (step.current + travelled / STRIDE_LENGTH) % 1;
+      pace.current = travelled / STEP;
+      animation.current.turn = pace.current < 0.08 ? turnDirection(input) : 0;
       return;
     }
 
@@ -259,15 +262,17 @@ function Avatar({ input, interaction, onArtFailure }: {
       interaction.eligibility(false);
     }
     stride.current = 0;
-    animation.current.running = false;
     animation.current.turn = 0;
-    if (sequence.phase !== 'align') return;
+    if (sequence.phase !== 'align') {
+      pace.current = 0;
+      state.current = createMotionState();
+      return;
+    }
 
     alignAge.current += STEP;
     const waypoint = path.current[0];
     if (!waypoint) {
       parked.current = [pose.x, pose.y, pose.z];
-      facing.current = 0;
       interaction.advance({ type: 'complete', ...sequence });
       return;
     }
@@ -288,40 +293,59 @@ function Avatar({ input, interaction, onArtFailure }: {
       path.current.shift();
       return;
     }
-    const scale = Math.min(1, STEP * WALK_SPEED / remaining);
+    // Ease off the mark, around the corner and into the last half step.
+    const arriving = path.current.length === 1 ? MathUtils.clamp(remaining / 0.4, 0.35, 1) : 1;
+    pace.current = damp(pace.current, WALK_SPEED * arriving * turnThrottle(facing.current.yaw, x, z, 0.45), 11, STEP);
+    const scale = Math.min(1, STEP * pace.current / remaining);
     motor.computeColliderMovement(playerCollider, { x: x * scale, y: -0.008, z: z * scale });
-    const offset = motor.computedMovement();
-    player.setNextKinematicTranslation({ x: pose.x + offset.x, y: pose.y + offset.y, z: pose.z + offset.z });
-    const travelled = Math.hypot(offset.x, offset.z);
-    animation.current.gaitPhase = (animation.current.gaitPhase + travelled / STRIDE_LENGTH) % 1;
+    const moved = motor.computedMovement();
+    player.setNextKinematicTranslation({ x: pose.x + moved.x, y: pose.y + moved.y, z: pose.z + moved.z });
+    const travelled = Math.hypot(moved.x, moved.z);
+    step.current = (step.current + travelled / STRIDE_LENGTH) % 1;
     stride.current = Math.min(1, travelled / (STEP * WALK_SPEED));
-    facing.current = Math.atan2(-x, -z);
   });
 
   useFrame(({ camera }, frameDelta) => {
     const player = body.current;
     const avatar = visual.current;
-    if (!player || !avatar || !capsule.current) return;
+    if (!player || !avatar?.parent || !capsule.current) return;
     const dt = Math.min(frameDelta, 0.05);
-    const p = player.translation();
-    view.desiredTarget.set(p.x, p.y + 0.34, p.z);
-    view.target.lerp(view.desiredTarget, 1 - Math.exp(-12 * dt));
+    const reduced = interaction.reducedMotion();
+    // The drawn body, which glides between physics steps. The raw one jumps.
+    const p = avatar.parent.position;
+    if (reduced) {
+      view.x = { value: p.x, speed: 0 };
+      view.y = { value: p.y + 0.34, speed: 0 };
+      view.z = { value: p.z, speed: 0 };
+    } else {
+      view.x = stepSpring(view.x, p.x, 0.16, dt);
+      view.y = stepSpring(view.y, p.y + 0.34, 0.22, dt);
+      view.z = stepSpring(view.z, p.z, 0.16, dt);
+    }
+    view.target.set(view.x.value, view.y.value, view.z.value);
     // Orbit around the same collision-tested pivot. The left shoulder opens
     // a sightline to the power button as the player approaches from the right.
     const azimuth = input.yaw - 0.49;
     view.direction.set(Math.sin(azimuth), 0.36, Math.cos(azimuth)).normalize();
     view.desiredCamera.copy(view.target).addScaledVector(view.direction, followDistance);
-    view.desiredCamera.x = Math.min(view.desiredCamera.x, windowCameraLimit);
+    view.desiredCamera.x = MathUtils.clamp(view.desiredCamera.x, panelCameraLimit, windowCameraLimit);
     view.direction.subVectors(view.desiredCamera, view.target);
     const requestedDistance = view.direction.length();
     view.direction.divideScalar(requestedDistance);
-    const hit = world.castShape(
-      view.target, { x: 0, y: 0, z: 0, w: 1 }, view.direction, view.sphere,
-      0, requestedDistance, true, undefined, frontCameraGroups, capsule.current, player,
-    );
-    const clearDistance = hit ? Math.max(0.035, hit.time_of_impact - 0.03) : requestedDistance;
-    view.distance = Math.min(clearDistance, MathUtils.damp(view.distance, clearDistance, 10, dt));
+    const clearance = (turn: number) => {
+      const { x, y, z } = view.direction;
+      const [c, s] = [Math.cos(turn), Math.sin(turn)];
+      const hit = world.castShape(
+        view.target, { x: 0, y: 0, z: 0, w: 1 }, { x: x * c + z * s, y, z: z * c - x * s }, view.sphere,
+        0, requestedDistance, true, undefined, frontCameraGroups, capsule.current ?? undefined, player,
+      );
+      return hit ? Math.max(0.035, hit.time_of_impact - 0.03) : requestedDistance;
+    };
+    const clear = clearance(0);
+    view.distance = reduced ? clear : stepBoom(view.distance, clear, Math.min(clearance(0.25), clearance(-0.25)), dt);
+    const lift = boomLift(view.distance);
     view.cameraPosition.copy(view.target).addScaledVector(view.direction, view.distance);
+    view.cameraPosition.y += lift * 0.75;
     const sequence = interaction.read();
     const { phase: stage } = sequence;
     const clock = frameState.current;
@@ -331,17 +355,32 @@ function Avatar({ input, interaction, onArtFailure }: {
       cameraStart.copy(camera.position);
       lookStart.copy(currentLook);
     }
-    const reduced = interaction.reducedMotion();
     clock.time += cinematicDelta(frameDelta);
     animation.current.stage = stage;
     animation.current.time = clock.time;
-    animation.current.walking = stride.current > 0.056;
     animation.current.reduced = reduced;
+    const exploring = stage === 'explore';
+    // The handoff frames the monitor from the resting lens, so only free walking widens it.
+    const lens = camera as PerspectiveCamera;
+    view.fov = reduced ? FOV : damp(view.fov, FOV + (exploring ? runningFov(pace.current, WALK_SPEED, RUN_SPEED) : 0), 4, dt);
+    if (Math.abs(lens.fov - view.fov) > 0.01) {
+      lens.fov = view.fov;
+      lens.updateProjectionMatrix();
+    }
+    // Close to the desk the monitor draws the eye. Elsewhere it follows the camera and the next step.
+    const way = exploring && input.active ? movementInput(input) : { x: 0, z: 0 };
+    view.glance.set(p.x - Math.sin(input.yaw) * 6 + way.x * 5, p.y + 0.65, p.z - Math.cos(input.yaw) * 6 + way.z * 5);
+    if (screen.distanceTo(p) < 1.9) view.glance.copy(screen);
+    animation.current.look = view.glance;
     let seating = 0;
     cameraLook.copy(view.target);
     const framing = Math.min(1, view.distance / followDistance);
     cameraLook.x -= Math.cos(azimuth) * 0.42 * framing;
     cameraLook.z += Math.sin(azimuth) * 0.42 * framing;
+    // With a wall close behind, look past the player instead of down at the crown of the head.
+    cameraLook.x -= Math.sin(azimuth) * lift * 1.8;
+    cameraLook.y += lift * 0.3;
+    cameraLook.z -= Math.cos(azimuth) * lift * 1.8;
 
     if (stage === 'sit' || stage === 'boot' || stage === 'handoff' || stage === 'exit') {
       const { sit, boot, handoff, exitCamera, stand } = timing;
@@ -375,15 +414,29 @@ function Avatar({ input, interaction, onArtFailure }: {
     const seated = seating > 0;
     const reach = stage === 'boot' && !reduced ? Math.sin(Math.min(1, clock.time / timing.boot) * Math.PI) : 0;
     const seatHeight = avatarSeatOffset(seating, anchors.Seat_Root[1]);
-    avatar.position.set(
+    offset.set(
       seated ? MathUtils.lerp(parked.current[0], anchors.Seat_Root[0], seating) - p.x + reach * 0.12 : 0,
       -CAPSULE_CENTER + seatHeight,
       seated ? MathUtils.lerp(parked.current[2], anchors.Seat_Root[2], seating) - p.z - reach * 0.13 : 0,
     );
-    const angle = MathUtils.euclideanModulo(facing.current - avatar.rotation.y + Math.PI, Math.PI * 2) - Math.PI;
-    if (animation.current.turn) avatar.rotation.y = facing.current;
-    else avatar.rotation.y += angle * (1 - Math.exp(-14 * dt));
-    const swing = Math.cos(animation.current.gaitPhase * Math.PI * 2) * 0.39 * stride.current;
+    // Cancelling part-way leaves the chair over a few frames instead of in one.
+    if (exploring && !reduced) avatar.position.lerp(offset, 1 - Math.exp(-14 * dt));
+    else avatar.position.copy(offset);
+
+    const { turn } = animation.current;
+    if (stage === 'align') {
+      const [waypoint] = path.current;
+      const heading = waypoint && !reduced ? headingOf(waypoint[0] - p.x, waypoint[2] - p.z) : 0;
+      const near = waypoint && Math.hypot(waypoint[0] - p.x, waypoint[2] - p.z) < 0.12;
+      facing.current = stepFacing(facing.current, near ? facing.current.yaw : heading, pace.current, dt);
+    } else if (turn) facing.current = { yaw: facing.current.yaw + turn * 1.45 * dt, rate: turn * 1.45 };
+    else if (exploring) {
+      const { vx, vz } = state.current;
+      facing.current = stepFacing(facing.current, facingGoal(facing.current.yaw, vx, vz, way.x, way.z), pace.current, dt);
+    } else facing.current = stepFacing(facing.current, 0, 0, dt);
+    if (reduced && !exploring) facing.current = { yaw: 0, rate: 0 };
+    avatar.rotation.y = facing.current.yaw;
+    const swing = Math.cos(step.current * Math.PI * 2) * 0.39 * stride.current;
     if (leftLeg.current && rightLeg.current && leftArm.current && rightArm.current && leftShin.current && rightShin.current) {
       leftLeg.current.rotation.x = swing + seating * 1.52;
       rightLeg.current.rotation.x = -swing + seating * 1.52;
@@ -398,7 +451,7 @@ function Avatar({ input, interaction, onArtFailure }: {
         rightArm.current.rotation.set(swing * 0.68, 0, 0);
       }
     }
-  });
+  }, AVATAR_FRAME.body);
 
   return (
     <RigidBody ref={body} type="kinematicPosition" colliders={false} position={[spawnX, spawnY + CAPSULE_CENTER + 0.02, spawnZ]}>
@@ -464,7 +517,7 @@ export default function StudioCanvas({
   return (
     <Canvas
       frameloop={paused ? 'never' : 'always'} dpr={high ? [1, 2] : 1} shadows={high ? 'percentage' : false}
-      camera={{ near: 0.025, far: 30, fov: 53, position: [0, 2.5, 4.7] }} gl={{ toneMappingExposure: 1.4 }}
+      camera={{ near: 0.025, far: 30, fov: FOV, position: [0, 2.5, 4.7] }} gl={{ toneMappingExposure: 1.4 }}
     >
       <color attach="background" args={['#1b1d26']} />
       <hemisphereLight args={['#cee0f4', '#a79181', 1.9]} />
@@ -482,7 +535,7 @@ export default function StudioCanvas({
       <StudioReflections enabled={high} />
       <StudioQuality active={adaptive && !paused} report={reportQuality} />
       <Suspense fallback={null}>
-        <Physics timeStep={STEP} colliders={false}>
+        <Physics timeStep={STEP} colliders={false} updatePriority={AVATAR_FRAME.physics}>
           <Room interaction={interaction} onPropFailure={onPropFailure} />
           <Avatar input={input} interaction={interaction} onArtFailure={onPropFailure} />
           <CanvasStatus onReady={onReady} onFailure={onFailure} />

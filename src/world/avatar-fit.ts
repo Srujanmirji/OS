@@ -11,3 +11,6 @@ export function avatarSeatOffset(amount: number, seatHeight: number) {
   const midArcMargin = 0.015 * Math.sin(Math.PI * amount);
   return Math.max(amount * (seatHeight - 0.95), footClearance + midArcMargin);
 }
+
+/** Frame order: physics moves the body, the canvas turns it and frames it, then the avatar is posed. */
+export const AVATAR_FRAME = { physics: -3, body: -2, pose: -1 };

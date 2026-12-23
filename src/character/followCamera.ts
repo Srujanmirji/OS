@@ -1,0 +1,35 @@
+import { clamp, damp, headingOf, mix, smoothstep, wrapAngle } from './locomotion.ts';
+
+// Follow-camera maths. The canvases do the collision queries and own the Three.js camera.
+
+const RECENTRE_DELAY = 0.7;
+const DRAG_COOLDOWN = 1.6;
+const RECENTRE_RATE = 0.95;
+
+/** Swings the view behind the player. Any yaw change it did not make is a drag, which wins for a while. */
+export type Recentre = { yaw: number; wait: number };
+export function stepRecentre(state: Recentre, yaw: number, vx: number, vz: number, dt: number, enabled: boolean): Recentre {
+  const dragged = Math.abs(yaw - state.yaw) > 1e-6;
+  const speed = Math.hypot(vx, vz);
+  const wait = dragged ? DRAG_COOLDOWN : speed < 0.6 ? Math.max(state.wait, RECENTRE_DELAY) : Math.max(0, state.wait - dt);
+  if (!enabled || wait > 0) return { yaw, wait };
+  const error = wrapAngle(headingOf(vx, vz) - yaw);
+  // Only travel that is partly "forward" on screen recentres. Pure sidesteps would otherwise walk in circles.
+  const forward = Math.max(0, Math.cos(error));
+  return { yaw: yaw + Math.sin(error) * forward * RECENTRE_RATE * Math.min(1, speed / 2.5) * dt, wait };
+}
+
+/**
+ * Boom length for this frame. `clear` is the wall on the boom itself and is never exceeded.
+ * `beside` is the clearance just either side: it draws the camera in before the wall arrives.
+ */
+export function stepBoom(length: number, clear: number, beside: number, dt: number) {
+  const goal = Math.min(clear, mix(beside, clear, 0.45));
+  return Math.min(clear, damp(length, goal, goal < length ? 9 : 2.6, dt));
+}
+
+/** Raises the camera as the boom shortens, so a wall behind the player never puts it inside the head. */
+export const boomLift = (length: number) => 1 - smoothstep(length, 0.35, 1.35);
+
+export const runningFov = (speed: number, walkSpeed: number, runSpeed: number) =>
+  5 * clamp((speed - walkSpeed) / (runSpeed - walkSpeed), 0, 1);

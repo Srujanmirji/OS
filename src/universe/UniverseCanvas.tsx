@@ -2,18 +2,19 @@ import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
 import { CapsuleCollider, CuboidCollider, Physics, RigidBody, useBeforePhysicsStep, useRapier } from '@react-three/rapier';
 import type { RapierCollider, RapierRigidBody } from '@react-three/rapier';
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { Box3, CanvasTexture, MathUtils, Raycaster, Vector2, Vector3 } from 'three';
+import { Box3, CanvasTexture, Raycaster, Vector2, Vector3 } from 'three';
 import type { Group, PerspectiveCamera } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import campusUrl from '../../art/exports/universe/campus.glb?url';
-import { createMotionState, stepCapsule } from '../character/movement';
+import { boomLift, runningFov, stepBoom, stepRecentre } from '../character/followCamera';
+import { damp, facingGoal, INDOOR_WEIGHT, PLAZA_WEIGHT, stepFacing, stepSpring, turnThrottle } from '../character/locomotion';
+import { createMotionState, movementInput, stepCapsule, wantsRun } from '../character/movement';
 import type { Input } from '../character/movement';
-import { AnimatedAvatar } from '../world/AnimatedAvatar';
-import type { AvatarSample } from '../world/AnimatedAvatar';
+import { AnimatedAvatar, createAvatarSample } from '../world/AnimatedAvatar';
 import { StudioAsset } from '../world/StudioAsset';
 import { StudioQuality } from '../world/StudioQuality';
 import type { Quality } from '../preferences/quality';
-import { STRIDE_LENGTH } from '../world/avatar-fit';
+import { AVATAR_FRAME } from '../world/avatar-fit';
 import { CAPSULE_CENTER, CAPSULE_HALF_SEGMENT, CAPSULE_RADIUS, STEP } from '../world/room';
 import type { Point } from '../world/room';
 import { buildingById, buildings, doorstep, lamps, nearestDoor, planting } from './buildings';
@@ -25,15 +26,24 @@ import { PlazaLife } from './PlazaLife';
 import { makeSign } from './sign';
 
 const PLAZA_SPEED = 3.2;
+const SPRINT_SPEED = 4.6;
+// Rooms are a few strides across, so the avatar strolls in them.
+const ROOM_SPEED = 1.75;
 const WORLD_EDGE = 40;
 const CAMERA_DISTANCE = 4.9;
-const CAMERA_SHOULDER = 0.5;
+const CAMERA_SHOULDER = 0.62;
 // Portrait screens stand further back and look lower, lifting the avatar above the controls.
 const PORTRAIT_DISTANCE = 6;
 const PORTRAIT_AIM_DROP = 0.6;
 const ROOM_CAMERA_DISTANCE = 3.4;
 const ROOM_AIM_DROP = 0.25;
+// Keeps the feet above the plaza map.
+const AIM_DROP = 0.18;
 const FOV = 52;
+const CAMERA_RADIUS = 0.2;
+// Lamp posts and saplings are too thin to pull the camera in for.
+const SLIM = 0.2;
+const GLANCE_RANGE = 7;
 // A wall stops the camera backing off indoors, so tall screens widen the lens instead.
 const PORTRAIT_ROOM_FOV = 70;
 const SPAWN: Point = [0, 0, 4];
@@ -311,6 +321,29 @@ function PlayerShadow() {
   );
 }
 
+function isWide(collider: { halfExtents(): { x: number; z: number } | undefined }) {
+  const half = collider.halfExtents();
+  return !half || Math.max(half.x, half.z) >= SLIM;
+}
+
+/** Puts the nearest thing worth a look in `into`: a door sign outside, a display inside. */
+function glance(into: Vector3, near: BuildingId | null, room: BuildingId | null, spot: string | null) {
+  if (room) {
+    const exhibit = interiors[room].exhibits.find(({ title }) => title === spot);
+    if (!exhibit) return false;
+    // Displays stand between the reading spot and the wall behind it.
+    const [x, , z] = exhibit.position;
+    const outward = Math.hypot(x, z);
+    if (outward < 0.5) return false;
+    into.set(x + x / outward * 1.4, arrivalPoint(interiors[room])[1] + 1.5, z + z / outward * 1.4);
+    return true;
+  }
+  if (!near) return false;
+  const [x, , z] = doorstep(buildingById[near], 0);
+  into.set(x, 3, z);
+  return true;
+}
+
 function Player({ input, link, softShadow, reducedMotion, onReady }: {
   input: Input; link: UniverseLink; softShadow: boolean; reducedMotion: () => boolean; onReady: () => void;
 }) {
@@ -319,15 +352,21 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
   const visual = useRef<Group>(null);
   const motion = useRef(createMotionState());
   const ready = useRef(false);
-  const facing = useRef(0);
+  const facing = useRef({ yaw: 0, rate: 0 });
   const near = useRef<BuildingId | null>(null);
   const room = useRef<BuildingId | null>(null);
   const spot = useRef<string | null>(null);
   const snapCamera = useRef(true);
-  const pose = useRef<AvatarSample>({ stage: 'explore', time: 0, gaitPhase: 0, walking: false, running: false, turn: 0, turnProgress: 0, reduced: false });
+  const pose = useRef(createAvatarSample('explore'));
   const { world, rapier } = useRapier();
   const controller = useRef<ReturnType<typeof world.createCharacterController> | null>(null);
-  const view = useMemo(() => ({ target: new Vector3(), goal: new Vector3(), direction: new Vector3(), sphere: new rapier.Ball(0.2) }), [rapier]);
+  const view = useMemo(() => {
+    const still = { value: 0, speed: 0 };
+    return {
+      target: new Vector3(), direction: new Vector3(), look: new Vector3(), sphere: new rapier.Ball(CAMERA_RADIUS),
+      x: still, y: still, z: still, boom: CAMERA_DISTANCE, fov: FOV, recentre: { yaw: 0, wait: 0 },
+    };
+  }, [rapier]);
 
   useEffect(() => {
     const next = world.createCharacterController(0.02);
@@ -352,9 +391,9 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
       const [x, floor, z] = inside ? arrivalPoint(interiors[id]) : doorstep(building);
       player.setNextKinematicTranslation({ x, y: floor + CAPSULE_CENTER + 0.02, z });
       motion.current = createMotionState();
-      facing.current = input.yaw = inside ? 0 : building.facing;
+      input.yaw = inside ? 0 : building.facing;
+      facing.current = { yaw: input.yaw, rate: 0 };
       snapCamera.current = true;
-      pose.current.walking = false;
       room.current = inside ? id : null;
       spot.current = null;
       link.spot(null);
@@ -364,13 +403,10 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
       return;
     }
 
-    const delta = stepCapsule(player, collider, motor, motion.current, input, PLAZA_SPEED);
-    const distance = Math.hypot(delta.x, delta.z);
-    pose.current.walking = distance > 0.15 * STEP;
-    if (pose.current.walking) {
-      facing.current = Math.atan2(-delta.x, -delta.z);
-      pose.current.gaitPhase = (pose.current.gaitPhase + distance / STRIDE_LENGTH) % 1;
-    }
+    const way = movementInput(input);
+    const pace = room.current ? ROOM_SPEED : wantsRun(input) && !reducedMotion() ? SPRINT_SPEED : PLAZA_SPEED;
+    const throttle = input.active ? turnThrottle(facing.current.yaw, way.x, way.z, 0.4) : 1;
+    stepCapsule(player, collider, motor, motion.current, input, pace * throttle, room.current ? INDOOR_WEIGHT : PLAZA_WEIGHT);
 
     const { x, z } = player.translation();
     if (room.current) {
@@ -391,21 +427,40 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
   useFrame(({ camera }, frameDelta) => {
     const player = body.current;
     const avatar = visual.current;
-    if (!player || !avatar) return;
+    if (!player || !avatar?.parent) return;
     const dt = Math.min(frameDelta, 0.05);
-    const p = player.translation();
-    view.goal.set(p.x, p.y + 0.55, p.z);
-    if (snapCamera.current || reducedMotion()) {
-      view.target.copy(view.goal);
-      snapCamera.current = false;
-    } else view.target.lerp(view.goal, 1 - Math.exp(-10 * dt));
+    const reduced = reducedMotion();
+    const { vx, vz } = motion.current;
+    const speed = Math.hypot(vx, vz);
+    // The drawn body, which glides between physics steps. The raw one jumps.
+    const p = avatar.parent.position;
+
+    const way = input.active ? movementInput(input) : { x: 0, z: 0 };
+    facing.current = stepFacing(facing.current, facingGoal(facing.current.yaw, vx, vz, way.x, way.z), speed, dt);
+    avatar.rotation.y = facing.current.yaw;
+
+    const [goalX, goalY, goalZ] = [p.x, p.y + 0.55, p.z];
+    if (snapCamera.current || reduced) {
+      [view.x, view.y, view.z] = [goalX, goalY, goalZ].map((value) => ({ value, speed: 0 })) as [typeof view.x, typeof view.y, typeof view.z];
+      view.recentre = { yaw: input.yaw, wait: 1 };
+    } else {
+      view.x = stepSpring(view.x, goalX, 0.17, dt);
+      view.y = stepSpring(view.y, goalY, 0.24, dt);
+      view.z = stepSpring(view.z, goalZ, 0.17, dt);
+    }
+    view.target.set(view.x.value, view.y.value, view.z.value);
+    view.recentre = stepRecentre(view.recentre, input.yaw, vx, vz, dt, !reduced);
+    input.yaw = view.recentre.yaw;
+
     // Sit over the right shoulder so the avatar never hides the way ahead.
     // Narrow screens have less room beside the avatar, so the offset shrinks.
     const lens = camera as PerspectiveCamera;
     const { aspect } = lens;
     const portrait = aspect < 0.8;
-    const fov = room.current && portrait ? PORTRAIT_ROOM_FOV : FOV;
-    if (lens.fov !== fov) {
+    const rush = reduced || room.current ? 0 : runningFov(speed, 2, SPRINT_SPEED);
+    view.fov = snapCamera.current ? FOV : damp(view.fov, FOV + rush, 3, dt);
+    const fov = room.current && portrait ? PORTRAIT_ROOM_FOV : view.fov;
+    if (Math.abs(lens.fov - fov) > 0.01) {
       lens.fov = fov;
       lens.updateProjectionMatrix();
     }
@@ -416,25 +471,41 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
     view.direction.set(sin * back + cos * shoulder, 0.8, cos * back - sin * shoulder);
     const reach = view.direction.length();
     view.direction.divideScalar(reach);
-    const hit = world.castShape(
-      view.target, { x: 0, y: 0, z: 0, w: 1 }, view.direction, view.sphere,
-      0, reach, true, undefined, undefined, capsule.current ?? undefined, player,
+    const clearance = (turn: number) => {
+      const { x, y, z } = view.direction;
+      const [c, s] = [Math.cos(turn), Math.sin(turn)];
+      const hit = world.castShape(
+        view.target, { x: 0, y: 0, z: 0, w: 1 }, { x: x * c + z * s, y, z: z * c - x * s }, view.sphere,
+        0, reach, true, undefined, undefined, capsule.current ?? undefined, player, isWide,
+      );
+      return hit ? Math.max(0.1, hit.time_of_impact - 0.04) : reach;
+    };
+    const clear = clearance(0);
+    view.boom = snapCamera.current || reduced ? clear
+      : stepBoom(view.boom, clear, Math.min(clearance(0.3), clearance(-0.3)), dt);
+    snapCamera.current = false;
+    const lift = boomLift(view.boom);
+    camera.position.copy(view.target).addScaledVector(view.direction, view.boom);
+    camera.position.y += lift * 0.62;
+    const aside = shoulder * view.boom / reach;
+    const drop = portrait ? PORTRAIT_AIM_DROP : room.current ? ROOM_AIM_DROP : AIM_DROP;
+    // With a wall close behind, look past the player instead of down at the crown of the head.
+    camera.lookAt(
+      view.target.x + cos * aside - sin * lift * 2,
+      view.target.y + 0.5 - drop + lift * 0.35,
+      view.target.z - sin * aside - cos * lift * 2,
     );
-    const distance = hit ? Math.max(0.25, hit.time_of_impact - 0.04) : reach;
-    camera.position.copy(view.target).addScaledVector(view.direction, distance);
-    const aside = shoulder * distance / reach;
-    camera.lookAt(view.target.x + cos * aside, view.target.y + 0.5 - (portrait ? PORTRAIT_AIM_DROP : room.current ? ROOM_AIM_DROP : 0), view.target.z - sin * aside);
 
-    const turn = MathUtils.euclideanModulo(facing.current - avatar.rotation.y + Math.PI, Math.PI * 2) - Math.PI;
-    avatar.rotation.y += turn * (1 - Math.exp(-14 * dt));
     const sample = pose.current;
-    sample.time += dt;
-    sample.reduced = reducedMotion();
+    sample.reduced = reduced;
+    sample.look = glance(view.look, near.current, room.current, spot.current)
+      && view.look.distanceTo(p) < GLANCE_RANGE ? view.look
+      : view.look.set(p.x - sin * 8 + way.x * 6, p.y + 0.6, p.z - cos * 8 + way.z * 6);
     if (!ready.current) {
       ready.current = true;
       onReady();
     }
-  });
+  }, AVATAR_FRAME.body);
 
   return (
     <RigidBody ref={body} type="kinematicPosition" colliders={false} position={[SPAWN[0], CAPSULE_CENTER + 0.02, SPAWN[2]]}>
@@ -487,7 +558,7 @@ export default function UniverseCanvas({ input, link, inside, paused, quality, a
       <CanvasStatus onFailure={onFailure} />
       <BuildingPicker link={link} />
       <Suspense fallback={null}>
-        <Physics timeStep={STEP} colliders={false}>
+        <Physics timeStep={STEP} colliders={false} updatePriority={AVATAR_FRAME.physics}>
           <GroundColliders />
           <RoomFloor />
           <group visible={!inside}>

@@ -1,0 +1,147 @@
+// Movement and gait maths. No imports and no Three.js, so Node can run it directly.
+
+/** Playback length and ground covered by one full left/right cycle. */
+export type ClipMotion = {
+  duration: number;
+  metresPerCycle: number;
+  /** Set when the authored steps are shorter than `metresPerCycle` and the leg solver lengthens them. */
+  authoredMetres?: number;
+};
+export type MotionTable = Record<string, ClipMotion>;
+
+// The 2026 studio clips are all 1.07 s long and take short steps. These are the
+// cadences they should be seen at. An avatar-motion.json beside the GLB replaces them.
+export const FALLBACK_MOTION: MotionTable = {
+  Idle: { duration: 4.2, metresPerCycle: 0 },
+  Walk: { duration: 0.85, metresPerCycle: 1.45, authoredMetres: 1.25 },
+  Run: { duration: 0.62, metresPerCycle: 1.98, authoredMetres: 1.52 },
+};
+
+const TAU = Math.PI * 2;
+export const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
+export const mix = (from: number, to: number, amount: number) => from + (to - from) * amount;
+export const damp = (from: number, to: number, rate: number, dt: number) => mix(to, from, Math.exp(-rate * dt));
+export const wrapAngle = (angle: number) => angle - TAU * Math.floor((angle + Math.PI) / TAU);
+export function smoothstep(value: number, low: number, high: number) {
+  const t = clamp((value - low) / (high - low), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
+/** Critically damped follow. Unlike `damp` it also eases in, so nothing starts with a jolt. */
+export type Spring = { value: number; speed: number };
+export function stepSpring({ value, speed }: Spring, goal: number, settle: number, dt: number): Spring {
+  const omega = 2 / settle;
+  const decay = Math.exp(-omega * dt);
+  const offset = value - goal;
+  const push = (speed + omega * offset) * dt;
+  return { value: goal + (offset + push) * decay, speed: (speed - omega * push) * decay };
+}
+
+/** `respond` and `coast` are 1/s. `grip` caps acceleration in m/s², so a reversal has to brake first. */
+export type Weight = { respond: number; coast: number; grip: number };
+export const INDOOR_WEIGHT: Weight = { respond: 13, coast: 9, grip: 24 };
+export const PLAZA_WEIGHT: Weight = { respond: 7, coast: 6.5, grip: 11 };
+
+export function stepVelocity(
+  vx: number, vz: number, goalX: number, goalZ: number, { respond, coast, grip }: Weight, dt: number,
+): [number, number] {
+  const braking = Math.hypot(goalX, goalZ) < 0.01;
+  const share = 1 - Math.exp(-(braking ? coast : respond) * dt);
+  let dx = (goalX - vx) * share;
+  let dz = (goalZ - vz) * share;
+  const limit = grip * dt / Math.max(1e-9, Math.hypot(dx, dz));
+  if (limit < 1) { dx *= limit; dz *= limit; }
+  return [vx + dx, vz + dz];
+}
+
+export type Facing = { yaw: number; rate: number };
+/** Turns with a speed limit that tightens as the body moves faster, and eases in and out. */
+export function stepFacing({ yaw, rate }: Facing, goal: number, speed: number, dt: number): Facing {
+  const limit = mix(9, 5.5, clamp(speed / 3.2, 0, 1));
+  const error = wrapAngle(goal - yaw);
+  const next = damp(rate, clamp(error * 12, -limit, limit), 28, dt);
+  const step = next * dt;
+  // Never swing past the goal on a long frame.
+  if (Math.abs(step) >= Math.abs(error) && step * error >= 0) return { yaw: goal, rate: 0 };
+  return { yaw: yaw + step, rate: next };
+}
+
+export const headingOf = (x: number, z: number) => Math.atan2(-x, -z);
+
+/**
+ * Where the body should turn. It follows the input, except when asked to double back
+ * at speed: then it keeps facing its travel until the feet have braked.
+ */
+export function facingGoal(yaw: number, vx: number, vz: number, inputX: number, inputZ: number) {
+  if (Math.hypot(inputX, inputZ) < 0.05) return yaw;
+  const wanted = headingOf(inputX, inputZ);
+  const doublingBack = Math.hypot(vx, vz) > 1.1 && Math.abs(wrapAngle(wanted - headingOf(vx, vz))) > 1.9;
+  return doublingBack ? headingOf(vx, vz) : wanted;
+}
+
+/** Slows the feet until the body has turned to face the way it is going. */
+export function turnThrottle(yaw: number, inputX: number, inputZ: number, floor: number) {
+  if (Math.hypot(inputX, inputZ) < 0.05) return 1;
+  return mix(floor, 1, Math.max(0, Math.cos(wrapAngle(headingOf(inputX, inputZ) - yaw))));
+}
+
+export type GaitWeights = Record<string, number>;
+const cruise = (motion?: ClipMotion) => (motion ? motion.metresPerCycle / motion.duration : 0);
+
+/** Clip weights, always summing to 1, for a velocity measured in the body's own frame. */
+export function gaitWeights(forward: number, right: number, motions: MotionTable): GaitWeights {
+  const speed = Math.hypot(forward, right);
+  const walk = cruise(motions.Walk) || 1.5;
+  // Short steps rather than slow full ones: step length grows a little faster than cadence.
+  const moving = speed < 0.04 ? 0 : clamp(speed / walk, 0, 1) ** 0.6;
+  const weights: GaitWeights = { Idle: 1 - moving };
+  const add = (name: string, amount: number) => { if (amount > 0) weights[name] = (weights[name] ?? 0) + amount; };
+  if (!moving) return weights;
+
+  const sideways = (right / speed) ** 2;
+  const strafe = right > 0 ? 'StrafeRight' : 'StrafeLeft';
+  const lateral = motions[strafe] ? sideways : 0;
+  add(strafe, moving * lateral);
+  const along = moving * (1 - lateral);
+  if (forward < 0 && motions.WalkBack) {
+    add('WalkBack', along);
+    return weights;
+  }
+  const run = cruise(motions.Run);
+  const toRun = run ? smoothstep(speed, walk * 1.12, Math.max(walk * 1.12 + 0.3, run * 0.92)) : 0;
+  const sprint = cruise(motions.Sprint);
+  const toSprint = sprint ? smoothstep(speed, run * 1.1, Math.max(run * 1.1 + 0.3, sprint * 0.94)) : 0;
+  add('Walk', along * (1 - toRun));
+  add('Run', along * toRun * (1 - toSprint));
+  add('Sprint', along * toRun * toSprint);
+  return weights;
+}
+
+/** Metres per cycle of the blended steps. Standing weight shortens them because those feet stay put. */
+export function blendedStride(weights: GaitWeights, motions: MotionTable, authored = false) {
+  let stride = 0;
+  for (const [name, weight] of Object.entries(weights)) {
+    const motion = motions[name];
+    if (motion) stride += weight * (authored ? motion.authoredMetres ?? motion.metresPerCycle : motion.metresPerCycle);
+  }
+  return stride;
+}
+
+/** One phase for every gait clip, moved only by ground actually covered. */
+export function advanceGait(phase: number, metres: number, stride: number) {
+  return stride < 0.03 ? phase : (phase + metres / stride + 1) % 1;
+}
+
+/** Balance lean in radians: roll into a turn, pitch into a push. */
+export function balanceLean(speed: number, turnRate: number, acceleration: number) {
+  return {
+    roll: clamp(Math.atan(speed * turnRate / 9.81) * 0.55, -0.13, 0.13),
+    pitch: clamp(Math.atan(acceleration / 9.81) * 0.22, -0.07, 0.1),
+  };
+}
+
+/** Head yaw and pitch toward a target, within a comfortable neck. It gives up on things behind. */
+export function headAim(yaw: number, pitch: number) {
+  const interest = 1 - smoothstep(Math.abs(wrapAngle(yaw)), 1.75, 2.4);
+  return { yaw: clamp(wrapAngle(yaw), -1.05, 1.05) * interest, pitch: clamp(pitch, -0.4, 0.4) * interest };
+}

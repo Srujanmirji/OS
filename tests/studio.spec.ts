@@ -26,7 +26,8 @@ test('scroll loads the studio, explicit focus enables movement, and Escape retur
   const before = await studio.locator('canvas').screenshot();
   await page.keyboard.down('w');
   try {
-    await expect.poll(async () => (await studio.locator('canvas').screenshot()).equals(before)).toBe(false);
+    // A first moving frame can take many seconds on the runner's software renderer.
+    await expect.poll(async () => (await studio.locator('canvas').screenshot()).equals(before), { timeout: 45_000 }).toBe(false);
   } finally {
     await page.keyboard.up('w');
   }

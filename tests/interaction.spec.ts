@@ -8,6 +8,9 @@ import type { Phase, Sequence } from '../src/interactions/sequence';
 import { QUALITY_STORAGE_KEY } from '../src/preferences/quality';
 
 const software = process.env.PLAYWRIGHT_HARDWARE_WEBGL !== '1';
+// The shared runner draws with software WebGL on two cores, several times slower than a laptop.
+const slowRunner = Boolean(process.env.CI) && software;
+const LONG_TEST = slowRunner ? 180_000 : 60_000;
 
 if (software) {
   test.use({ launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } });
@@ -93,7 +96,7 @@ test('seat routes offer a detour around the front of the desk', () => {
 });
 
 test('one click walks from the doorway to the plaza, and Escape on the way returns to the entry', async ({ page }) => {
-  test.setTimeout(60000);
+  test.setTimeout(LONG_TEST);
   await page.goto('/#studio');
   const studio = page.getByRole('region', { name: 'Srujan Universe', exact: true });
   const enter = studio.getByRole('button', { name: 'Enter Srujan Universe' });
@@ -167,9 +170,8 @@ test('20 reduced-motion computer cycles preserve plaza and studio focus', async 
   // The aggregate budget includes 20 plaza mounts on the software renderer.
   // Keep individual clicks and focus checks bounded so a stalled lap fails early.
   // A software mount of the plaza with its ambient life can take over 10 seconds on the shared runner.
-  const slow = Boolean(process.env.CI) && software;
-  const step = slow ? 30_000 : 15_000;
-  test.setTimeout(slow ? 420_000 : 90_000);
+  const step = slowRunner ? 30_000 : 15_000;
+  test.setTimeout(slowRunner ? 420_000 : 90_000);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const { studio, viewport } = await approachComputer(page);
   const useComputer = studio.getByRole('button', { name: 'Use computer' });
@@ -198,7 +200,7 @@ test('context loss during a handoff returns to the accessible fallback', async (
 });
 
 test('Escape cancels seating, startup, and the monitor transition in the live scene', async ({ page }) => {
-  test.setTimeout(60000);
+  test.setTimeout(LONG_TEST);
   const { studio, viewport } = await approachComputer(page);
   for (const label of ['Taking a seat', 'Starting SRUJAN OS', 'Opening Srujan Universe']) {
     await expect(studio.getByRole('button', { name: 'Use computer' })).toHaveAttribute('data-available', 'true');
@@ -220,7 +222,7 @@ test('each door anchor resolves to its own building with a walkable gap', () => 
 });
 
 test('the plaza supports walking, fast travel, four building panels, and Escape focus return', async ({ page }) => {
-  test.setTimeout(60000);
+  test.setTimeout(LONG_TEST);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const { studio, viewport } = await approachComputer(page);
   await page.keyboard.press('e');

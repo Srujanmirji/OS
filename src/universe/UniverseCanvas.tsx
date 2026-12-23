@@ -6,9 +6,9 @@ import { Box3, CanvasTexture, Raycaster, Vector2, Vector3 } from 'three';
 import type { Group, PerspectiveCamera } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import campusUrl from '../../art/exports/universe/campus.glb?url';
-import { boomLift, runningFov, stepBoom, stepRecentre, swingAside } from '../character/followCamera';
+import { boomLift, ROOMY, runningFov, stepBoom, stepRecentre, swingAside } from '../character/followCamera';
 import {
-  damp, facingGoal, INDOOR_WEIGHT, mix, PLAZA_WEIGHT, runShare, stepFacing, stepSpring, stepStriding, turnThrottle,
+  damp, facingGoal, INDOOR_WEIGHT, mix, PLAZA_WEIGHT, runShare, stepFacing, stepSpring, stepStriding, turnThrottle, isNewCommand,
 } from '../character/locomotion';
 import { createMotionState, movementInput, stepCapsule } from '../character/movement';
 import type { Input } from '../character/movement';
@@ -357,6 +357,7 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
   const visual = useRef<Group>(null);
   const motion = useRef(createMotionState());
   const striding = useRef(0);
+  const command = useRef({ x: 0, z: 0 });
   const ready = useRef(false);
   const facing = useRef({ yaw: 0, rate: 0 });
   const near = useRef<BuildingId | null>(null);
@@ -373,6 +374,13 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
       x: still, y: still, z: still, boom: CAMERA_DISTANCE, fov: FOV, swing: 0, recentre: { yaw: 0, wait: 0 },
     };
   }, [rapier]);
+
+  /** Makes the direction on screen the one the controls use, without moving the camera. */
+  function faceView() {
+    input.yaw += view.swing;
+    view.recentre = { ...view.recentre, yaw: input.yaw };
+    view.swing = 0;
+  }
 
   useEffect(() => {
     const next = world.createCharacterController(0.02);
@@ -401,6 +409,7 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
       input.yaw = inside ? 0 : building.facing;
       facing.current = { yaw: input.yaw, rate: 0 };
       snapCamera.current = true;
+      view.swing = 0;
       room.current = inside ? id : null;
       spot.current = null;
       link.spot(null);
@@ -410,6 +419,10 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
       return;
     }
 
+    // With the view swung aside, a new command means what is on screen. A held key keeps its heading.
+    const asked = movementInput({ ...input, yaw: 0 });
+    if (input.active && isNewCommand(command.current, asked)) faceView();
+    command.current = asked;
     const way = movementInput(input);
     striding.current = stepStriding(striding.current, Math.hypot(way.x, way.z) > 0.05 && input.active, STEP);
     const pace = room.current ? ROOM_SPEED : mix(PLAZA_WALK, PLAZA_SPEED, runShare(striding.current));
@@ -463,6 +476,12 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
       view.z = stepSpring(view.z, goalZ, 0.17, dt);
     }
     view.target.set(view.x.value, view.y.value, view.z.value);
+    // A drag turns the view the visitor sees, so it starts from there too.
+    if (input.yaw !== view.recentre.yaw) {
+      const dragged = input.yaw - view.recentre.yaw;
+      faceView();
+      view.recentre = { ...view.recentre, yaw: input.yaw - dragged };
+    }
     view.recentre = stepRecentre(view.recentre, input.yaw, vx, vz, dt, !reduced);
     input.yaw = view.recentre.yaw;
 
@@ -496,7 +515,10 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
     };
     // Rooms are small enough to back into a wall. Slide along it then, but keep the controls as they were.
     const swing = room.current ? swingAside(clearance, view.swing) : 0;
-    view.swing = snapCamera.current || reduced ? swing : damp(view.swing, swing, 7, dt);
+    const eased = damp(view.swing, swing, 10, dt);
+    // Something thin can cross the view faster than it turns. Step past it instead of closing in on the head.
+    const isHidden = clearance(eased) < Math.min(ROOMY, clearance(swing));
+    view.swing = snapCamera.current || reduced || isHidden ? swing : eased;
     const clear = clearance(view.swing);
     view.boom = snapCamera.current || reduced ? clear
       // Once it has moved aside there is always a wall next to it, which is no reason to creep closer.

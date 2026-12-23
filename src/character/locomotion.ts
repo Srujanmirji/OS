@@ -155,3 +155,10 @@ export function headAim(yaw: number, pitch: number) {
   const interest = 1 - smoothstep(Math.abs(wrapAngle(yaw)), 1.75, 2.4);
   return { yaw: clamp(wrapAngle(yaw), -1.05, 1.05) * interest, pitch: clamp(pitch, -0.4, 0.4) * interest };
 }
+
+/** True when movement starts or changes direction sharply. Rolling a thumb around the pad does not count. */
+export function isNewCommand(last: { x: number; z: number }, next: { x: number; z: number }) {
+  const lengths = Math.hypot(last.x, last.z) * Math.hypot(next.x, next.z);
+  if (Math.hypot(next.x, next.z) < 0.05) return false;
+  return lengths < 0.0025 || (last.x * next.x + last.z * next.z) / lengths < Math.cos(0.7);
+}

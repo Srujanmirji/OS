@@ -39,9 +39,9 @@ export function armPolish(phase: number) {
   const swing = Math.cos(phase * Math.PI * 2);
   return {
     /** From straight down. The elbow drives well behind the ribs. */
-    shoulder: (-14 + 37 * swing) * RADIANS,
+    shoulder: (-27 + 40 * swing) * RADIANS,
     /** Opens a little on the way back. */
-    elbow: (92 + 12 * swing) * RADIANS,
+    elbow: (90 + 15 * swing) * RADIANS,
   };
 }
 

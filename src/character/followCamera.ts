@@ -29,35 +29,35 @@ export function stepBoom(length: number, clear: number, beside: number, dt: numb
 }
 
 /** Shortest boom that still frames the player, and how the view searches for one. */
-const ROOMY = 2.1;
+export const ROOMY = 2.1;
 const SWING_STEP = 0.2;
 const SWING_STEPS = 14;
-const PAST_TRIM = 0.33;
+/** Open view kept on both sides, so a small step cannot hide the player and door trim stays out of shot. */
+const SWING_MARGIN = 0.2;
 
 /**
  * How far round to stand when a wall is close behind, so the player never drops out of view.
  * `clearance` measures the boom at a given turn. `current` is the present swing, whose side it keeps.
  */
 export function swingAside(clearance: (turn: number) => number, current: number) {
-  const straight = clearance(0);
+  const room = (turn: number) =>
+    Math.min(clearance(turn), clearance(turn - SWING_MARGIN), clearance(turn + SWING_MARGIN));
+  const straight = room(0);
   if (straight >= ROOMY) return 0;
-  const preferred = Math.abs(current) > 0.05 ? Math.sign(current) : clearance(1) >= clearance(-1) ? 1 : -1;
+  const preferred = Math.abs(current) > 0.05 ? Math.sign(current) : room(1) >= room(-1) ? 1 : -1;
   let best = { turn: 0, clear: straight };
   for (const side of [preferred, -preferred]) {
     for (let step = 1; step <= SWING_STEPS; step += 1) {
-      const clear = clearance(side * step * SWING_STEP);
+      const clear = room(side * step * SWING_STEP);
       if (clear > best.clear) best = { turn: side * step * SWING_STEP, clear };
       if (clear < ROOMY) continue;
       // Close in on the edge of the clear side, so the view glides instead of ticking round.
       let [blocked, open] = [step - 1, step];
       for (let half = 0; half < 5; half += 1) {
         const middle = (blocked + open) / 2;
-        if (clearance(side * middle * SWING_STEP) >= ROOMY) open = middle; else blocked = middle;
+        if (room(side * middle * SWING_STEP) >= ROOMY) open = middle; else blocked = middle;
       }
-      // A little further, past door frames and trim that have no collider.
-      const turn = open * SWING_STEP;
-      const beyond = side * (turn + PAST_TRIM * Math.min(1, turn));
-      return clearance(beyond) >= ROOMY ? beyond : side * turn;
+      return side * open * SWING_STEP;
     }
   }
   return best.turn;

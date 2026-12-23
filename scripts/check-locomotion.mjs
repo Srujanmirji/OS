@@ -12,7 +12,7 @@ import { findBones } from '../src/character/bones.ts';
 import { boomLift, stepBoom, stepRecentre, swingAside } from '../src/character/followCamera.ts';
 import {
   advanceGait, facingGoal, FALLBACK_MOTION, gaitWeights, headAim, INDOOR_WEIGHT, PLAZA_WEIGHT, runShare,
-  stepFacing, stepSpring, stepVelocity, turnThrottle, wrapAngle,
+  stepFacing, stepSpring, stepVelocity, turnThrottle, wrapAngle, isNewCommand,
 } from '../src/character/locomotion.ts';
 
 const DT = 1 / 60;
@@ -190,6 +190,10 @@ const aside = swingAside(wall, 0);
 assert.ok(Math.abs(aside) < 1.9 && wall(aside) > 1.7, 'A blocked camera must find a clear side.');
 assert.equal(Math.sign(swingAside(wall, -0.5)), -1, 'It must stay on the side it chose.');
 assert.equal(swingAside(() => 4, 0.5), 0);
+const clearOf = (edge) => (turn) => (Math.abs(turn) < edge ? 0.3 : 3);
+assert.ok(swingAside(clearOf(0.02), 0) > 0.2, 'It must keep a margin from the wall it has just cleared.');
+assert.ok(isNewCommand({ x: 0, z: 0 }, { x: 0, z: -1 }) && isNewCommand({ x: 0, z: -1 }, { x: 1, z: 0 }));
+assert.ok(!isNewCommand({ x: 0, z: -1 }, { x: 0.3, z: -0.95 }), 'A thumb rolling round the pad must not turn the controls.');
 let recentre = { yaw: 0, wait: 0 };
 for (let tick = 0; tick < 90; tick += 1) recentre = stepRecentre(recentre, recentre.yaw, 3, 0, DT, true);
 assert.ok(Math.abs(recentre.yaw) < 1e-9, 'A sidestep must not swing the view.');

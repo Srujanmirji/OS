@@ -54,11 +54,13 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
   const map = useRef<HTMLElement>(null);
   const [near, setNear] = useState<BuildingId | null>(null);
   const [arrival, setArrival] = useState<BuildingId | null>(null);
+  const [inside, setInside] = useState<BuildingId | null>(null);
+  const [spot, setSpot] = useState<string | null>(null);
   const [open, setOpen] = useState<BuildingId | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'fallback'>('loading');
   const [artFailed, setArtFailed] = useState(false);
   const noteArtFailure = useCallback(() => setArtFailed(true), []);
-  const link = useMemo<UniverseLink>(() => ({ destination: null, near: setNear, arrived: setArrival, pick: null, track: null }), []);
+  const link = useMemo<UniverseLink>(() => ({ destination: null, spot: setSpot, near: setNear, arrived: setArrival, pick: null, track: null }), []);
 
   const release = useCallback(() => {
     const controls = input.current;
@@ -111,17 +113,34 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
     setOpen(id);
   }
 
+  function move(id: BuildingId, into: boolean) {
+    release();
+    setOpen(null);
+    setNear(null);
+    setArrival(null);
+    setInside(into ? id : null);
+    link.destination = { id, inside: into };
+  }
+
+  function go(id: BuildingId, into: boolean) {
+    move(id, into);
+    viewport.current?.focus({ preventScroll: true });
+  }
+
+  /** A room that cannot draw still gives its information. */
+  function roomFailed() {
+    if (!inside) return;
+    move(inside, false);
+    setOpen(inside);
+  }
+
   function closeBuilding() {
     returnFromPanel.current = true;
     setOpen(null);
   }
 
   function travel(id: BuildingId, scrollToFocus = false) {
-    release();
-    setOpen(null);
-    setNear(null);
-    setArrival(null);
-    link.destination = id;
+    move(id, false);
     viewport.current?.focus({ preventScroll: !scrollToFocus });
   }
 
@@ -132,9 +151,11 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (open || paused || status !== 'ready' || event.altKey || event.ctrlKey || event.metaKey) return;
-    if (event.code === 'KeyE' && near && !event.repeat) {
+    if (event.code === 'KeyE' && !event.repeat && (inside ?? near)) {
       event.preventDefault();
-      showBuilding(near);
+      if (!inside) { if (near) go(near, true); }
+      else if (spot === 'exit') go(inside, false);
+      else showBuilding(inside);
     } else if (movementKeys.has(event.code)) {
       event.preventDefault();
       input.current.active = true;
@@ -176,7 +197,7 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
     drag.current = null;
     if (event.type !== 'pointerup' || event.pointerType !== 'touch' || gesture.moved || paused) return;
     if (Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY) >= TAP_SLOP) return;
-    const building = link.pick?.(event.clientX, event.clientY);
+    const building = inside ? null : link.pick?.(event.clientX, event.clientY);
     if (building) travel(building);
   }
 
@@ -194,7 +215,7 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
   }
 
   return (
-    <section className="universe" aria-label="Plaza" data-open={open ?? undefined} onKeyDown={(event) => {
+    <section className="universe" aria-label="Plaza" data-open={open ?? undefined} data-inside={inside ?? undefined} onKeyDown={(event) => {
       if (!open || event.key !== 'Escape') return;
       event.stopPropagation();
       closeBuilding();
@@ -222,13 +243,14 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
           {status !== 'fallback' && (
             <StudioAsset fallback={null} onFailure={fail}>
               <Suspense fallback={null}>
-                <UniverseCanvas input={input.current} link={link} paused={paused || Boolean(open)}
+                <UniverseCanvas input={input.current} link={link} inside={inside} paused={paused || Boolean(open)}
                   quality={quality} adaptive={adaptive} reportQuality={reportQuality}
-                  reducedMotion={reducedMotion} onReady={ready} onFailure={fail} onArtFailure={noteArtFailure} />
+                  reducedMotion={reducedMotion} onReady={ready} onFailure={fail} onArtFailure={noteArtFailure} onRoomFailure={roomFailed} />
               </Suspense>
             </StudioAsset>
           )}
         </div>
+        <div key={inside ?? 'plaza'} className="universe-fade" aria-hidden="true" />
         {status === 'loading' && <p className="universe-status" role="status">Loading the plaza…</p>}
         {status === 'ready' && artFailed && (
           <p className="universe-status" role="status">Campus art could not load. You can still explore the plaza.</p>
@@ -265,23 +287,32 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
         <p id="plaza-controls" className="world-hint">
           {status === 'ready' && (
             <>
-              <span className="studio-keyboard-hint">WASD or arrows to walk. Drag to look. Press E at a door.</span>
-              <span className="studio-touch-hint">Tap a building to travel there. Drag the movement pad to walk.</span>
+              <span className="studio-keyboard-hint">WASD or arrows to walk. Drag to look. Press E {inside ? 'to read' : 'at a door'}.</span>
+              <span className="studio-touch-hint">{inside ? 'Drag the movement pad to walk up to a display.' : 'Tap a building to travel there. Drag the movement pad to walk.'}</span>
             </>
           )}
         </p>
         <div className="universe-prompt">
           <p className="universe-arrival" aria-live="polite" aria-atomic="true">
-            {arrival && near === arrival ? `Arrived at ${buildingById[arrival].title}.` : ''}
+            {arrival && (inside ? `Inside ${buildingById[inside].title}.` : near === arrival && `Arrived at ${buildingById[arrival].title}.`)}
           </p>
-          {status === 'ready' && near && (
+          {status === 'ready' && inside && spot !== 'exit' && (
             <button type="button" className="universe-enter" disabled={Boolean(open)}
-              onClick={(event) => showBuilding(near, event.currentTarget)}>
+              onClick={(event) => showBuilding(inside, event.currentTarget)}>
+              <kbd aria-hidden="true">E</kbd>Read {spot ?? 'details'}
+            </button>
+          )}
+          {status === 'ready' && inside && (
+            <button type="button" className="studio-button" disabled={Boolean(open)} onClick={() => go(inside, false)}>Back to plaza</button>
+          )}
+          {status === 'ready' && !inside && near && (
+            <button type="button" className="universe-enter" disabled={Boolean(open)}
+              onClick={() => go(near, true)}>
               <kbd aria-hidden="true">E</kbd>Enter {buildingById[near].title}
             </button>
           )}
         </div>
-        <PlazaMap ref={map} link={link} near={near} action={status === 'fallback' ? 'Open' : 'Travel to'} onVisit={visit} />
+        <PlazaMap ref={map} link={link} near={inside ?? near} action={status === 'fallback' ? 'Open' : 'Travel to'} onVisit={visit} />
     </section>
   );
 }

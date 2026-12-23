@@ -475,6 +475,17 @@ p { max-inline-size: 65ch; margin-block: var(--space-sm) 0; overflow-wrap: anywh
   pointer-events: none;
 }
 
+.universe-prompt .studio-button { pointer-events: auto; }
+
+/* Covers the cut between the plaza and a room while the new place draws its first frames. */
+.universe-fade { position: absolute; inset: 0; background: var(--obsidian); opacity: 0; pointer-events: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .universe-fade { animation: universe-fade 500ms ease-out; }
+}
+
+@keyframes universe-fade { 0%, 30% { opacity: 1; } }
+
 .universe-arrival { margin: 0; }
 .universe-arrival:empty { padding: 0; }
 
@@ -585,7 +596,7 @@ p { max-inline-size: 65ch; margin-block: var(--space-sm) 0; overflow-wrap: anywh
 }
 
 @media (max-width: 48rem) {
-  .universe[data-open] .universe-map { visibility: hidden; }
+  .universe:is([data-open], [data-inside]) .universe-map { visibility: hidden; }
   .universe .world-hint { inset: 4rem auto auto var(--hud); max-inline-size: calc(100% - 2 * var(--hud)); }
   .universe-status { inset-block-start: 7.5rem; }
   .universe-map { inline-size: 11rem; }
@@ -618,4 +629,8 @@ p { max-inline-size: 65ch; margin-block: var(--space-sm) 0; overflow-wrap: anywh
 
 @media (max-height: 30rem) and (pointer: coarse) {
   .universe-prompt { inset: auto 13rem var(--space-sm) auto; justify-items: end; }
+}
+
+@media (max-width: 48rem) {
+  .universe[data-inside] .universe-prompt { inset-block-end: var(--space-sm); }
 }

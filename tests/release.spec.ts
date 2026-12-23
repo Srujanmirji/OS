@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { limit } from './limits';
 
 if (process.env.PLAYWRIGHT_HARDWARE_WEBGL !== '1') {
   test.use({ launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } });
@@ -29,7 +30,7 @@ test('release CSP permits the lazy studio and retains protected routes and asset
 
   await page.goto('/#studio');
   const studio = page.getByRole('region', { name: 'Srujan Universe', exact: true });
-  await expect(studio.getByRole('button', { name: 'Enter Srujan Universe' })).toBeVisible({ timeout: 15000 });
+  await expect(studio.getByRole('button', { name: 'Enter Srujan Universe' })).toBeVisible({ timeout: limit(15000) });
   await expect.poll(() => page.evaluate(() =>
     performance.getEntriesByType('resource').filter(({ name }) => name.endsWith('.glb')).length,
   )).toBe(7);

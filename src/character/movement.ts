@@ -1,5 +1,7 @@
 import type { useRapier } from '@react-three/rapier';
 import { STEP } from '../world/room';
+import { INDOOR_WEIGHT, stepVelocity } from './locomotion';
+import type { Weight } from './locomotion';
 
 type World = ReturnType<typeof useRapier>['world'];
 type Body = ReturnType<World['createRigidBody']>;
@@ -49,11 +51,12 @@ export function stepCapsule(
   state: ReturnType<typeof createMotionState>,
   input: Input,
   speed = WALK_SPEED,
+  weight: Weight = INDOOR_WEIGHT,
 ) {
   const direction = movementInput(input);
-  const acceleration = 1 - Math.exp(-14 * STEP);
-  state.vx = input.active ? state.vx + (direction.x * speed - state.vx) * acceleration : 0;
-  state.vz = input.active ? state.vz + (direction.z * speed - state.vz) * acceleration : 0;
+  [state.vx, state.vz] = input.active
+    ? stepVelocity(state.vx, state.vz, direction.x * speed, direction.z * speed, weight, STEP)
+    : [0, 0];
   state.vy = controller.computedGrounded() ? -0.7 : Math.max(-12, state.vy - 9.81 * STEP);
 
   controller.computeColliderMovement(collider, {

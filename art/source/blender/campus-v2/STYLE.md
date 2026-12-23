@@ -24,7 +24,8 @@ Orange (`#ff6a00`) belongs to the signs. Lamps are amber. Nothing else on a faca
 - Origin at the footprint centre on the ground; door on Blender -Y, which exports as glTF +Z. Take sizes from `kit.size(id)`.
 - **Sign.** The game draws a 3.2 x 1 m sign centred 3.39 m up, 0.328 m outside the footprint. `m.sign_and_door(title, depth)` builds its plate and both anchors. Nothing may stand in front of the plate, columns stay at |x| >= 2.0 m beside it, and anything above it starts at 4.15 m or higher.
 - The collider is the whole footprint box, so recesses, steps and columns belong **inside** the footprint. Outside it, parts lower than 2.4 m may project 0.12 m at most. Report anything bigger as a needed collider. Canopies outside the footprint need no collider at 4.15 m and above.
-- The plaza module owns `Spawn_Plaza` (0, -4, 0) and `Plaza_Signpost` (-2.6, 0, 0) in Blender coordinates. Keep both positions and the four 3.9 m wide paths clear. Tree trunks and lamp posts must match `planting` and `lamps` in `buildings.ts`.
+- The plaza module owns `Spawn_Plaza` (0, -4, 0) and `Plaza_Signpost` (-2.6, 0, 0) in Blender coordinates. Keep both positions and the four 3.9 m wide paths clear. Take tree and lamp positions from `kit.planting` and `kit.lamps`, already converted to Blender (x, y), because the game has colliders there.
+- **Rooms.** Interiors stay inside the footprint and never overlap; `kit.finish()` refuses both. At a glazed corner the front facade owns the corner room: the side glazes that stretch with `rooms_per_floor=0` or `interior=False` and starts its own rooms behind it. On the 8 m tower keep rooms 3.2 m deep or less.
 - Ground surfaces have a top and **no underside**: use `slab()` or `box(omit="bottom")`. The puddle mirror looks up from below. Keep stacked surfaces 8 mm or more apart.
 
 ## Budgets
@@ -37,7 +38,7 @@ Orange (`#ff6a00`) belongs to the signs. Lamps are amber. Nothing else on a faca
 
 The whole campus must stay within 180k / 60k triangles, 60 draws and a 7 MB download. The sample bay packs to 14.7 bytes per stored triangle, so a full campus should be about 3.3 MB of geometry plus the 2.5 MB texture set. That leaves about 1.2 MB: **do not add finishes or textures without removing others.**
 
-High draws `Core` + `HighOnly`; Low draws `Core` + `LowOnly`. Bevelled boxes, tubes and turned parts create both versions themselves. Put parts that Low can lose inside `with m.high():`. A plain part lands in `Core`.
+High draws `Core` + `HighOnly`; Low draws `Core` + `LowOnly`. Bevelled boxes, tubes and turned parts create both versions themselves. Put parts that Low can lose inside `with m.high():`. A plain part lands in `Core`. The sample bay draws 33% of its triangles in Low, which is just enough at full budget, so check the Low count early.
 
 ## Working
 
@@ -47,15 +48,16 @@ $B preview institute --out DIR --sky kloppenheim_07_puresky_1k.hdr --views eye,t
 $B export && node ../../../../scripts/pack-campus.mjs
 ```
 
-A module is `<name>.py` with `build(kit)` returning `kit.finish(m)`; see `sample_bay.py`. Openings are `(centre x, bottom z, width, height)` and are cut by `m.wall()` before `m.window()` or `m.door()` fills them. Judge every facade at eye level first, then check the sides and roof in the three-quarter view, then Low.
+The export picks up `institute.py`, `company.py`, `workshop.py`, `contact.py`, `plaza.py` and `skyline.py`. Each has `build(kit)` returning `kit.finish(m)`; see `sample_bay.py`. Name a building's module and sign with its title from `buildings.ts`, such as `kit.module("Institute")`. Build everything through the module, since the export ignores loose Blender objects. Openings are `(centre x, bottom z, width, height)` and are cut by `m.wall()` before `m.window()` or `m.door()` fills them. Judge every facade at eye level first, then check the sides and roof in the three-quarter view, then Low.
 
 Details that make it real: 10 to 15 mm bevels on stone, 200 mm or deeper reveals, a plinth where walls meet the ground, a coping where they meet the sky, and a pipe, vent, light or closer wherever a real building has one. Repeat windows, never rooms.
 
 ## Runtime contract
 
 - `materials.json` drives both the previews and the game. Its `note` explains colour spaces and UVs. The GLB has no images; attach `art/exports/universe/textures/*.webp` through hashed imports, matched by material name.
-- `campus-v2.glb` needs `GLTFLoader.setMeshoptDecoder`. Show `HighOnly` or `LowOnly`, never both. `scenes[0].extras.lights` lists suggested lamps.
-- One mesh per finish and tier, merged across the campus. The old `Plaza` and `Landscape` mesh prefixes are gone: use `"ground": true` in the table. `Basalt`, `Graphite`, `Foliage` and `Frosted light` no longer exist.
+- `campus-v2.glb` needs `GLTFLoader.setMeshoptDecoder`. Show `HighOnly` or `LowOnly`, never both. `scenes[0].extras.lights` lists suggested lamps. Apply each finish's `low` override when the scene has no environment map.
+- Building heights in `buildings.ts` drive the click picker and colliders, so raise them to match the finished modules.
+- One mesh per finish and tier, merged across the campus. The old `Plaza` and `Landscape` mesh prefixes are gone: use `"ground": true` in the table. `dressCampus` must stop drawing its own windows on `Distant facade`, which now has an emissive map. `Basalt`, `Graphite`, `Foliage` and `Frosted light` no longer exist.
 - `scripts/check-blender-universe.mjs` still checks the old GLB. Its 1 MB and exact-count checks need updating when the new campus replaces it.
 
 Texture sources: Poly Haven, CC0 (`granite_tile`, `brushed_concrete`, `concrete_slab_wall`, `herringbone_pavement`, `american_walnut_veneer`). Everything else is generated by `textures.py` and `rooms.py`.

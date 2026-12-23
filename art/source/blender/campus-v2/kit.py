@@ -66,6 +66,9 @@ class Kit:
         self.materials = {name: self._material(name, entry) for name, entry in self.table.items()}
         self.layout = read_layout()
         self.buildings = {item["id"]: item for item in self.layout["buildings"]}
+        # Tree and lamp positions as Blender (x, y). The game's z axis is Blender's -y.
+        self.planting = [(x, -z) for x, z in self.layout["planting"]]
+        self.lamps = [(x, -z) for x, z in self.layout["lamps"]]
         self.modules = {}
         self.sky = sky
 
@@ -78,7 +81,11 @@ class Kit:
         return self.modules[name]
 
     def finish(self, module, occlusion=True):
-        """Bake occlusion, write the meshes and return the module's collection."""
+        """Check the rooms, bake occlusion, write the meshes and return the module's collection."""
+        size = next((item["size"] for item in self.buildings.values() if item["title"] == module.name), None)
+        problems = module.check_rooms((size[0], size[2]) if size else None)
+        if problems:
+            raise ValueError(f"{module.name}: " + "; ".join(dict.fromkeys(problems)))
         if occlusion and "--fast" not in sys.argv:
             module.bake_occlusion(UNSHADED)
         group = bpy.data.collections.new(module.name)

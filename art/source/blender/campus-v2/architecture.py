@@ -33,6 +33,7 @@ class Module(Geometry):
     def __init__(self, name, tiles):
         super().__init__(name, tiles)
         self.rng = random.Random(name)
+        self.rooms = []
 
     # ---- walls and openings ----
 
@@ -68,10 +69,11 @@ class Module(Geometry):
         return result
 
     def window(self, opening, reveal=0.25, columns=2, transoms=(), finish="Blackened steel", frame=0.055,
-               mullion=0.04, sill="Limestone trim", glass="Clear glass", **room):
+               mullion=0.04, sill="Limestone trim", glass="Clear glass", interior=True, **room):
         """Recessed window: frame, glazing bars, glass, sill and a furnished room behind.
 
-        `transoms` are fractions of the height. Extra options go to room().
+        `transoms` are fractions of the height. Extra options go to room(). Pass
+        interior=False when a room built from the adjoining facade already fills the view.
         """
         x, z, width, height = opening
         y = reveal - 0.05
@@ -79,7 +81,8 @@ class Module(Geometry):
         self.panel(glass, x, z + frame, width - frame * 2, height - frame * 2, y + 0.03)
         if sill:
             self.box(sill, (x, reveal / 2 - 0.045, z - 0.035), (width + 0.16, reveal + 0.09, 0.09), 0.012, "back")
-        self.room(opening, y + 0.09, **room)
+        if interior:
+            self.room(opening, y + 0.09, **room)
 
     def frame_bars(self, finish, opening, y, frame, depth, columns=1, transoms=(), mullion=0.04):
         """Outer frame plus glazing bars. Only the faces a visitor can see are built."""
@@ -116,11 +119,13 @@ class Module(Geometry):
         kind = rng.randrange(8) if kind is None else ROOM_KINDS.index(kind) if isinstance(kind, str) else kind
         lit = rng.random() < 0.74 if lit is None else lit
         drop = (0.55 if z > 0.6 else 0.0) if drop is None else drop
-        level = rng.uniform(0.75, 1.15)
+        level = rng.uniform(0.68, 1.0)
         warm = rng.uniform(0.94, 1.0)
         tint = (level, level * warm, level * warm * rng.uniform(0.9, 1.0)) if lit else DARK_ROOM
         left, right = x - width / 2 - margin, x + width / 2 + margin
         floor, top, back = z - drop, z + height + rise, y + depth
+        ends = [self.frame @ Vector(corner) for corner in ((left, y, floor), (right, back, top))]
+        self.rooms.append(tuple(tuple(sorted((a, b))) for a, b in zip(*ends)))
         aspect = (right - left) / (top - floor)
         # Crop the picture rather than stretch it, so shelves and desks keep their proportions.
         share = min(1.0, aspect / ROOM_ASPECT)
@@ -178,13 +183,29 @@ class Module(Geometry):
                 block((x, y, z + 0.07), (0.22, 0.22, 0.12), (0.14, 0.13, 0.12))
                 self.quad("Amber light", (x - 0.09, y + 0.09, z), (x + 0.09, y + 0.09, z), (x + 0.09, y - 0.09, z), (x - 0.09, y - 0.09, z))
 
+    def check_rooms(self, footprint):
+        """Rooms must stay inside the building, and two rooms must never share space: their walls are one-sided."""
+        problems = []
+        if footprint:
+            for box in self.rooms:
+                for (low, high), limit in zip(box, footprint):
+                    if low < -limit / 2 - 0.02 or high > limit / 2 + 0.02:
+                        problems.append(f"a room reaches {max(-low, high):.2f} m from the centre; the footprint ends at {limit / 2:.2f} m")
+        for index, one in enumerate(self.rooms):
+            for other in self.rooms[index + 1:]:
+                if all(min(a[1], b[1]) - max(a[0], b[0]) > 0.05 for a, b in zip(one, other)):
+                    spot = ", ".join(f"{(max(a[0], b[0]) + min(a[1], b[1])) / 2:.1f}" for a, b in zip(one, other))
+                    problems.append(f"two rooms overlap near ({spot})")
+        return problems
+
     # ---- curtain walls, doors ----
 
     def curtain_wall(self, x0, x1, z0, floors, bays, spandrel=0.55, fin=0.16, finish="Blackened steel",
                      panel="Blue glass", rooms_per_floor=2, kinds=(0, 3, 6, 7, 0), lit=None, depth=3.2, transom=None):
         """Glazed grid: `floors` lists storey heights. Glass sits 60 mm behind the wall plane; fins project by `fin`.
 
-        `transom` adds a glazing bar at that fraction of each storey.
+        `transom` adds a glazing bar at that fraction of each storey. rooms_per_floor=0 builds
+        glass only, for a side that looks into rooms owned by the adjoining facade.
         """
         width = x1 - x0
         z = z0
@@ -198,7 +219,7 @@ class Module(Geometry):
                 self.box(finish, ((x0 + x1) / 2, 0.035, z + spandrel + clear * transom), (width, 0.07, 0.045), omit="back left right")
             self.box(finish, ((x0 + x1) / 2, 0.02, z + storey - 0.03), (width, 0.12, 0.07), omit="back left right")
             # Partitions land on mullions, never in the middle of a pane.
-            edges = [x0 + width * round(bays * i / rooms_per_floor) / bays for i in range(rooms_per_floor + 1)]
+            edges = [x0 + width * round(bays * i / rooms_per_floor) / bays for i in range(rooms_per_floor + 1)] if rooms_per_floor else []
             for a, b in zip(edges, edges[1:]):
                 self.room(((a + b) / 2, z + spandrel, b - a, clear), 0.10, depth, self.rng.choice(kinds), lit,
                           drop=min(spandrel, 0.35), margin=0, rise=0)

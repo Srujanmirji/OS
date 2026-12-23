@@ -32,10 +32,18 @@ RAW = ROOT / "art/exports/universe/campus-raw.glb"
 BUDGET = {"institute": 25000, "company": 25000, "workshop": 25000, "contact": 25000, "plaza": 50000, "skyline": 25000}
 
 
+def build(kit, name):
+    """Run a module and refuse parts the export would silently drop."""
+    group = importlib.import_module(name).build(kit)
+    stray = [item.name for item in group.all_objects if item.type == "MESH" and "tier" not in item]
+    if stray:
+        raise SystemExit(f"{name}: build parts through kit.module(); the export ignores {', '.join(stray)}")
+
+
 def preview(options):
     kit = Kit(options.sky)
     module = importlib.import_module(options.module)
-    module.build(kit)
+    build(kit, options.module)
     built = next(iter(kit.modules.values()))
     identity = BUILDINGS.get(options.module)
     if identity:
@@ -70,7 +78,7 @@ def collect(kit, names):
     merged, anchors, lights = {}, {}, []
     for name in names:
         before = set(kit.modules)
-        importlib.import_module(name).build(kit)
+        build(kit, name)
         item = kit.buildings[BUILDINGS[name]] if name in BUILDINGS else None
         for title in [title for title in kit.modules if title not in before]:
             module = kit.modules[title]

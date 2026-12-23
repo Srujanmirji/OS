@@ -16,11 +16,11 @@ def build(kit):
         with m.face("front", WIDTH, DEPTH):
             m.wall("Limestone", -half, half, 0.45, 7.0, [door, *windows, *upper], 0.34, "Limestone trim")
             for index, opening in enumerate(windows):
-                m.window(opening, 0.34, 2, (0.72,), kind=("library", "classroom")[index], lit=True, blind=0)
+                m.window(opening, 0.34, 2, (0.72,), kind=("library", "classroom")[index], lit=True, blind=0, drop=0.5)
                 surround(m, opening)
             for index, opening in enumerate(upper):
                 m.window(opening, 0.34, 2, kind=(0, 6, 3, 7)[index], lit=index != 1)
-            m.door(0, 0.45, 2.3, 2.7, 0.34, transom=0.55, room_width=4.4, depth=4.5)
+            m.door(0, 0.45, 2.3, 2.7, 0.34, transom=0.55, room_width=4.4, depth=3.0)
             m.extrude("Limestone trim", STRING_COURSE, [(-half, 0, 4.62), (half, 0, 4.62)])
             m.extrude("Granite", PLINTH, [(-half, 0, 0.45), (-1.3, 0, 0.45)])
             m.extrude("Granite", PLINTH, [(1.3, 0, 0.45), (half, 0, 0.45)])

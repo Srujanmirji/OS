@@ -10,6 +10,7 @@ import random
 import bpy
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
+from mathutils.geometry import tessellate_polygon
 
 CORE, HIGH, LOW = "Core", "HighOnly", "LowOnly"
 UP = Vector((0, 0, 1))
@@ -121,7 +122,8 @@ class Geometry:
         group.uvs += uvs or [self.project(finish, p, n, turn) for p, n in zip(placed, aimed)]
         group.tints += list(tint) if isinstance(tint, list) else [tint] * len(placed)
         hints = [[Vector((0, 0, 0)), 0] for _ in placed]
-        for face in faces:
+        # Triangulate larger polygons here, so L-shaped slabs export exactly as they preview.
+        for face in [piece for face in faces for piece in self._split(placed, face)]:
             corners = [placed[i] for i in face]
             if newell(corners).dot(sum((aimed[i] for i in face), Vector((0, 0, 0)))) < 0:
                 face = tuple(reversed(face))
@@ -131,6 +133,12 @@ class Geometry:
                 hints[i][1] += 1
             group.faces.append(tuple(start + i for i in face))
         group.hints += [total / count if count else point for (total, count), point in zip(hints, placed)]
+
+    @staticmethod
+    def _split(points, face):
+        if len(face) <= 4:
+            return [face]
+        return [tuple(face[i] for i in triangle) for triangle in tessellate_polygon([[points[i] for i in face]])]
 
     def quad(self, finish, a, b, c, d, **options):
         """Flat polygon, counter-clockwise when seen from its visible side."""

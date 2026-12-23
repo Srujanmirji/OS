@@ -15,6 +15,8 @@ from PIL import Image, ImageDraw, ImageFilter
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 WANTED, sys.argv = sys.argv[1:], sys.argv[:1]
 
+import shops  # noqa: E402
+from city import ROWS, SHOP_ROWS, TOWER_ROWS  # noqa: E402
 from textures import OUT, mix, noise, rgb, smooth  # noqa: E402
 
 
@@ -181,18 +183,18 @@ def lawn():
 
 # ---- city ------------------------------------------------------------------
 
-STYLES, BAYS, FLOORS = 4, 8, 32
-# The lowest three floors hold a two-floor shopfront and one row of plain swatches.
+STYLES, BAYS = 4, 8
 SWATCHES = (("26272d", None), ("5c6068", None), ("23292f", None), ("3a3d44", None),
             ("200808", "ff2a18"), ("30200f", "ffb469"), ("262a30", "dfe8ff"), ("4a4238", None))
 
 
 def city():
-    """Four facade systems side by side, 8 bays of 2.7 m x 29 floors each, over shopfronts and swatches."""
-    wide, tall = 4096, 2048
+    """Four facade systems side by side, 8 bays of 2.7 m x 29 floors each, over two bands of shops and a row of swatches."""
+    floor_px = 64
+    wide, tall = 4096, ROWS * floor_px
     rng = np.random.default_rng(37)
     yy, xx = np.mgrid[0:tall, 0:wide] + 0.5
-    floor_px, bay_px = tall / FLOORS, wide / STYLES / BAYS
+    bay_px = wide / STYLES / BAYS
     row, column = (yy / floor_px).astype(int), (xx / bay_px).astype(int)
     fv, fu = yy / floor_px - row, xx / bay_px - column
     style = column // BAYS
@@ -203,7 +205,7 @@ def city():
              box(half, 0.03, 0.97) * box(fv, 0.34, 0.78), (box(fu, 0.17, 0.44) + box(fu, 0.56, 0.83)) * box(fv, 0.18, 0.86))
     walls = ("545c69", "74675f", "7b7c80", "5c5d64")
     pane, wall = np.zeros((tall, wide)), np.zeros((tall, wide, 3))
-    grain = 0.88 + np.tile(noise(2048, 2.0, 1, 300, 41), 2) * 0.24
+    grain = 0.88 + np.tile(noise(2048, 2.0, 1, 300, 41), (2, 2))[:tall] * 0.24
     for index in range(STYLES):
         here = style == index
         pane[here], wall[here] = panes[index][here], rgb(walls[index])
@@ -214,15 +216,15 @@ def city():
     relief = relief - (style == 2) * 0.35 * box(fu, 0.0, 0.02, 0.005) - (style != 1) * 0.30 * box(fv, 0.97, 1.0, 0.005)
     relief = relief + (style == 3) * 0.40 * (box(fu, 0.0, 0.05, 0.01) + box(fu, 0.95, 1.0, 0.01))
     wall = wall * (1 + relief)[..., None]
-    shape = (FLOORS, STYLES * BAYS)
+    shape = (ROWS, STYLES * BAYS)
     glass = mix(rgb("07090e"), rgb("26324a"), rng.uniform(0, 1, shape)[row, column] * 0.6 + 0.4 * (1 - fv))
     color = mix(wall, glass, pane)
 
     lamps = np.array([rgb(c) for c in ("ffb163", "ffd6a2", "ff9a4c", "cfdcff", "fff0dc")])
-    lit = rng.random(shape) < np.array([0.36, 0.44, 0.24, 0.38]).repeat(BAYS)[None] * rng.uniform(0.25, 1.8, (FLOORS, 1))
+    lit = rng.random(shape) < np.array([0.36, 0.44, 0.24, 0.38]).repeat(BAYS)[None] * rng.uniform(0.25, 1.8, (ROWS, 1))
     office = np.repeat(np.array([True, False, True, True]), BAYS)
     # Offices leave whole runs of bays on; flats light one window at a time.
-    for floor in range(FLOORS):
+    for floor in range(ROWS):
         for part in range(STYLES):
             if office[part * BAYS] and rng.random() < 0.20:
                 start, run = rng.integers(0, 5), rng.integers(3, 9)
@@ -236,45 +238,27 @@ def city():
     furniture = 1 - 0.8 * box((np.abs(fu - middle) < spread) * 1.0, 0.5, 1.5, 0.01) * (fv > 0.80 - top)
     veil = 1 - 0.55 * (fv < 0.28 + 0.55 * pick(0.1, 0.8, 0.4))
     glow = light * (pane * fall * furniture * veil)[..., None]
+    # Dark panes mirror the evening sky, brightest at the head, so glass never passes for wall.
+    sky = mix(rgb("161d2b"), rgb("3f5375"), (1 - fv) * 0.7 + 0.3 * (rng.uniform(0, 1, shape)[row, column])) * rng.uniform(0.35, 1.05, shape)[row, column][..., None]
+    glow = glow + sky * (pane * ~lit[row, column])[..., None]
 
-    # Shopfronts: two floors of glazing under a narrow sign band, each pair of bays a different trade.
-    top, bottom = int(tall - 3 * floor_px), int(tall - floor_px)
-    shop = (yy >= top) & (yy < bottom)
-    sv, su, unit = (yy - top) / (bottom - top), (xx / bay_px / 2) % 1, (xx / bay_px / 2).astype(int)
-    window = box(su, 0.06, 0.94, 0.006) * box(sv, 0.34, 0.95, 0.01) * (1 - 0.85 * box((su * 4) % 1, 0.0, 0.045, 0.01)) * (1 - 0.8 * box(sv, 0.455, 0.47, 0.004))
-    # Lettering, as blocks of different widths with gaps between words. city.py stands a fascia board here.
-    letters = (rng.random(64 * STYLES * BAYS // 2) < 0.66)[(xx / bay_px / 2 * 64).astype(int)]
-    band = box(su, 0.28, 0.72, 0.004) * box(sv, 0.185, 0.235, 0.006) * letters
-    count = STYLES * BAYS // 2
-    tones = lamps[rng.choice(5, count, p=(.4, .3, .1, .1, .1))] * rng.uniform(0.35, 0.9, count)[:, None]
-    signs = np.array([rgb(c) for c in ("ff9a5a", "e9efff", "ffcf8a")])[rng.integers(0, 3, count)] * (rng.random(count) < 0.6)[:, None]
-    # Shelving, pendant lamps, counters and people inside, all as soft silhouettes.
-    shelves = 1 - 0.45 * box((sv * 9 + rng.uniform(0, 1, count)[unit]) % 1, 0.0, 0.16, 0.03) * (rng.random(count) < 0.6)[unit]
-    pendants = 1 + 1.3 * np.exp(-(((su * 6) % 1 - 0.5) ** 2 * 60 + (sv - 0.50) ** 2 * 500))
-    people = np.ones_like(sv)
-    for at in range(count):
-        for _ in range(rng.integers(1, 4)):
-            centre, girth, head = at + rng.uniform(0.12, 0.88), rng.uniform(0.018, 0.028), rng.uniform(0.66, 0.70)
-            body = np.exp(-((xx / bay_px / 2 - centre) / girth) ** 4) * smooth(head, head + 0.05, sv)
-            people *= 1 - 0.85 * body
-    room = window * shelves * pendants * people * (0.95 - 0.55 * smooth(0.55, 0.95, sv))
-    # One shop in eight has closed for the night: a ribbed shutter with a lamp above it, never a blank wall.
-    closed = (rng.random(count) < 0.12)[unit]
-    shutter = rgb("4a4d54") * (0.62 + 0.38 * box((sv * 34) % 1, 0.0, 0.6, 0.15))[..., None]
-    front = mix(np.broadcast_to(rgb("2c2d32"), color.shape) * (grain * (1 - 0.3 * box(sv, 0.29, 0.31, 0.004)))[..., None], rgb("14120f"), window)
-    color[shop] = np.where((closed * window > 0.5)[..., None], shutter, front)[shop]
-    lamp = 0.35 * np.exp(-((su - 0.5) ** 2 * 14 + (sv - 0.36) ** 2 * 18)) * window
-    room = np.where(closed, 0, room)
-    glow[shop] = (tones[unit] * room[..., None] + lamps[1] * (lamp * closed)[..., None] * 0.6 + signs[unit] * (band * 0.9)[..., None])[shop]
+    # Two bands of eight shops, each two bays wide.
+    unit, high = wide // 8, SHOP_ROWS * floor_px
+    for index in range(len(shops.SHOPS)):
+        x, y = index % 8 * unit, (TOWER_ROWS + index // 8 * SHOP_ROWS) * floor_px
+        for layer, image in zip((color, glow), shops.picture(index, np.random.default_rng(700 + index))):
+            small = Image.fromarray((image * 255).astype(np.uint8)).resize((unit, high), Image.LANCZOS)
+            layer[y:y + high, x:x + unit] = np.asarray(small, dtype=float) / 255
+    bottom = tall - floor_px
 
     for index, (paint, lamp) in enumerate(SWATCHES):
         here = (yy >= bottom) & ((xx / (wide / len(SWATCHES))).astype(int) == index)
         color[here] = rgb(paint)
         glow[here] = rgb(lamp) if lamp else 0
     # High sees the front row up close, so it gets the sharp pair. Low keeps the small one.
-    for size, name, quality in ((2048, "city", 62), (1024, "city-low", 70)):
+    for size, name, quality in (((wide // 2, tall), "city", 66), ((wide // 4, tall // 2), "city-low", 72)):
         for part, image in (("d", color), ("e", glow)):
-            small = Image.fromarray((np.clip(image, 0, 1) * 255).astype(np.uint8)).resize((size, size), Image.LANCZOS)
+            small = Image.fromarray((np.clip(image, 0, 1) * 255).astype(np.uint8)).resize(size, Image.LANCZOS)
             save(f"{name}-{part}", np.asarray(small, dtype=float) / 255, quality)
 
 

@@ -29,7 +29,7 @@ BUILDINGS = {"institute": "institute", "company": "company", "workshop": "worksh
 LANDSCAPE = ("grounds",)
 TIERS = ("Core", "HighOnly", "LowOnly")
 RAW = ROOT / "art/exports/universe/campus-raw.glb"
-BUDGET = {"institute": 25000, "company": 25000, "workshop": 25000, "contact": 25000, "grounds": 100000}
+BUDGET = {"institute": 25000, "company": 25000, "workshop": 25000, "contact": 25000, "grounds": 110000}
 
 
 def build(kit, name):

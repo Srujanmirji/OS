@@ -11,12 +11,23 @@ def shade(color, level):
 
 
 CITY = "Distant city"
-STOREY, BAY = 3.2, 2.7
+STOREY, BAY, PITCH = 3.2, 2.7, 18.5  # PITCH is the street grid
+# Rows of the atlas from the top: tower floors, two bands of eight shops, then plain swatches.
+TOWER_ROWS, SHOP_ROWS, SHOP_WIDTH = 29, 4, 5.4
+ROWS = TOWER_ROWS + 2 * SHOP_ROWS + 1
 ROOF_GREY, STEEL, HILL, WALL_GREY, RED, AMBER, COOL, MASONRY = range(8)
 
 
 def swatch(index):
-    return ((index + 0.5) / 8, 0.5 / 32)
+    return ((index + 0.5) / 8, 0.5 / ROWS)
+
+
+def shop_uvs(shop, left, right, low, high):
+    """Corners of part of one of the sixteen shop pictures, in shares of its width and its 5.2 m height."""
+    band, column = divmod(shop, 8)
+    u = [(column + share) / 8 for share in (left, right)]
+    v = [(1.04 + (1 - band) * SHOP_ROWS + share * (SHOP_ROWS - 0.08)) / ROWS for share in (low, high)]
+    return [(u[0], v[0]), (u[1], v[0]), (u[1], v[1]), (u[0], v[1])]
 
 
 def plain(m, at, size, index, omit="", tint=(1, 1, 1)):
@@ -72,27 +83,24 @@ def relief(m, rng, half, bays, z, storeys, style, tint):
     part(-half - 0.2, half + 0.2, top - 0.28, top + 0.05, 0.38)
 
 
-def shopfront(m, rng, half, bays, slot, tint):
-    """Stone piers, fascia boards and canopies over the painted shops. A shop is two bays wide."""
-    pitch = half * 2 / bays
+def shopfront(m, rng, half, shops, tint):
+    """Stone piers, fascia boards and canopies over the painted shops."""
+    pitch = half * 2 / len(shops)
 
     def part(a, b, low, high, near, far, index, tone, omit="back"):
         plain(m, ((a + b) / 2, -(near + far) / 2, (low + high) / 2), (b - a, far - near, high - low), index, omit, tone)
 
     part(-half - 0.1, half + 0.1, 4.95, 5.4, 0.0, 0.55, WALL_GREY, shade(tint, 1.0))
     part(-half - 0.05, half + 0.05, 0.0, 0.32, 0.0, 0.24, WALL_GREY, shade(tint, 0.6), "back bottom")
-    first = -(slot % 2)
-    for unit in range(first, bays + 1, 2):
-        a, b = max(-half, -half + unit * pitch), min(half, -half + (unit + 2) * pitch)
+    part(half - 0.2, half, 0.0, 4.95, 0.0, 0.36, MASONRY, shade(tint, 1.0), "back bottom top")
+    for unit, shop in enumerate(shops):
+        a, b = -half + unit * pitch, -half + (unit + 1) * pitch
         part(max(-half, a - 0.2), a + 0.2, 0.0, 4.95, 0.0, 0.36, MASONRY, shade(tint, 1.0), "back bottom top")
-        if b - a < 1.0:
-            continue
         # The painted lettering lies on a real board, over one of three kinds of canopy.
         low, high = 5.2 * (1 - 0.27), 5.2 * (1 - 0.15)
         part(a + 0.35, b - 0.35, low - 0.06, high + 0.06, 0.0, 0.30, ROOF_GREY, shade(tint, 1.0))
-        u0, u1 = (slot + (a + 0.35 + half) / pitch) / 32, (slot + (b - 0.35 + half) / pitch) / 32
-        v0, v1 = (3 - 2 * 0.27) / 32, (3 - 2 * 0.15) / 32
-        m.quad(CITY, (a + 0.39, -0.31, low), (b - 0.39, -0.31, low), (b - 0.39, -0.31, high), (a + 0.39, -0.31, high), uvs=[(u0, v0), (u1, v0), (u1, v1), (u0, v1)])
+        m.quad(CITY, (a + 0.39, -0.31, low), (b - 0.39, -0.31, low), (b - 0.39, -0.31, high), (a + 0.39, -0.31, high),
+               uvs=shop_uvs(shop, 0.39 / pitch, 1 - 0.39 / pitch, 1 - 0.27, 1 - 0.15))
         kind = rng.randrange(3)
         if kind == 0:
             part(a + 0.3, b - 0.3, 3.52, 3.62, 0.0, 1.25, STEEL, shade(tint, 0.6))
@@ -115,18 +123,21 @@ def block(m, rng, x, y, width, depth, z, storeys, style, tint, shop=False):
         if side in omit:
             continue
         bays = max(1, min(8, round(across / BAY)))
-        first, start = rng.randrange(9 - bays), rng.randrange(max(1, 29 - storeys))
+        first, start = rng.randrange(9 - bays), rng.randrange(max(1, TOWER_ROWS - storeys))
         u0, u1 = (style * 8 + first) / 32 + 0.0012, (style * 8 + first + bays) / 32 - 0.0012
-        v0, v1 = 1 - (start + storeys) / 32 + 0.0006, 1 - start / 32 - 0.0006
+        v0, v1 = 1 - (start + storeys) / ROWS + 0.0005, 1 - start / ROWS - 0.0005
         base = shade(tint, 0.80)
         with m.at((*centre, 0), turn):
             half = across / 2
             m.quad(CITY, (-half, 0, z), (half, 0, z), (half, 0, top), (-half, 0, top), uvs=[(u0, v0), (u1, v0), (u1, v1), (u0, v1)], tint=[base, base, tint, tint])
             if shop:
-                slot = rng.randrange(max(1, 33 - bays))
-                a, b = slot / 32, (slot + bays) / 32
-                m.quad(CITY, (-half - 0.05, -0.12, 0), (half + 0.05, -0.12, 0), (half + 0.05, -0.12, 5.2), (-half - 0.05, -0.12, 5.2),
-                       uvs=[(a, 1.04 / 32), (b, 1.04 / 32), (b, 2.96 / 32), (a, 2.96 / 32)], tint=(0.95,) * 3)
+                # Whole shops only, so no name is cut off at a corner. Counting by street and side keeps neighbours different.
+                lit, units = 0.88 + rng.randrange(33 - bays) * 0.004, max(1, round(across / SHOP_WIDTH))
+                first = (round(x / PITCH) + round(y / PITCH)) * 7 + ("front", "right", "back", "left").index(side) * 3
+                shops, wide = [(first + unit * 5) % 16 for unit in range(units)], (across + 0.1) / units
+                for unit, trade in enumerate(shops):
+                    a = -half - 0.05 + unit * wide
+                    m.quad(CITY, (a, -0.12, 0), (a + wide, -0.12, 0), (a + wide, -0.12, 5.2), (a, -0.12, 5.2), uvs=shop_uvs(trade, 0.004, 0.996, 0, 1), tint=(lit,) * 3)
             if front_row:
                 with m.high():
                     # Two shop floors hide the first run of windows.
@@ -134,7 +145,7 @@ def block(m, rng, x, y, width, depth, z, storeys, style, tint, shop=False):
                     if storeys > skip:
                         relief(m, carve, half, bays, z + skip * STOREY, storeys - skip, style, tint)
                     if shop:
-                        shopfront(m, carve, half, bays, slot, tint)
+                        shopfront(m, carve, half, shops, tint)
     return top
 
 
@@ -156,7 +167,7 @@ def crown(m, rng, x, y, width, depth, z, kind, tint):
             rod(m, (x + 1.1, y, z + 3), (x + 1.1, y, z + 8), 0.18)
             plain(m, (x, y, z + 12.2), (0.55, 0.55, 0.55), RED)
         elif kind == 3:
-            plain(m, (x, y, z + 1.45), (width + 0.56, depth + 0.56, 0.28), AMBER, omit, (0.55, 0.55, 0.55))
+            plain(m, (x, y, z + 1.45), (width + 0.56, depth + 0.56, 0.28), AMBER, omit, (0.30, 0.30, 0.30))
 
 
 def crane(m, x, y, height, yaw, jib=30.0):
@@ -198,10 +209,9 @@ CRANES = ((34, 78, 30, 2.5, 30.0), (-84, 22, 27, -0.7, 26.0))
 def skyline(m):
     """City blocks on a street grid, so real avenues open between them and rows overlap in depth."""
     rng = random.Random(2033)
-    pitch = 18.5
     for column in range(-6, 7):
         for row in range(-6, 7):
-            x, y = column * pitch + rng.uniform(-1.6, 1.6), row * pitch + rng.uniform(-1.6, 1.6)
+            x, y = column * PITCH + rng.uniform(-1.6, 1.6), row * PITCH + rng.uniform(-1.6, 1.6)
             away, near = math.hypot(x, y), max(abs(x), abs(y))
             if near < 55 or away > 114 or any(math.hypot(x - c[0], y - c[1]) < 12 for c in CRANES):
                 continue

@@ -38,10 +38,13 @@ BENCH_SPOTS = ((-15.5, 9.35), (15.5, 9.35))
 BIN_SPOTS = ((-24.5, 9.45), None, (24.5, 9.45), None)
 RACK = (-18.2, 8.1)
 GROVES = ((33.6, 33.2), (-33.0, 34.0), (-34.2, -33.4), (33.4, -34.2))
-# Clear of the Workshop path, and far enough out to leave the Institute's front open from the spawn.
-SIGNPOST = (-5.4, 1.2)
+# Off every line from a visitor to a door sign, and in open sky from the spawn. The check script tests the first part.
+SIGNPOST = (-6.9, 3.6)
 # Finger plates: centre heights by building order in buildings.ts, then the plate itself. All hang above the follow camera.
 BOARD_HEIGHTS, BOARD, BOARD_CENTRE = (3.93, 3.52, 3.11, 2.70), (1.20, 0.375, 0.05), 0.72
+
+# Leaves stay above this. The follow camera rides about 2.2 m up and floats over the planters.
+CANOPY = 3.05
 
 DARK, SLATE, PALE = (0.50, 0.51, 0.54), (0.72, 0.73, 0.76), (1.0, 0.98, 0.95)
 
@@ -87,7 +90,10 @@ def bins():
 
 
 def colliders(kit):
-    """Boxes the game needs besides those it has: centre, half size and yaw in game axes (metres, Y up)."""
+    """Boxes the game needs besides those it has: centre, half size and yaw in game axes (metres, Y up).
+
+    Boxes end below 1.25 m, where the camera's own test starts. They stop the visitor without jerking the camera in.
+    """
     boxes = []
 
     def box(name, x, y, half, yaw=0.0):
@@ -111,14 +117,14 @@ def colliders(kit):
             spot = turn @ Vector((side, run, 0))
             box("bollard", spot.x, spot.y, (0.07, 0.46, 0.07))
     for x, y in GROVES:
-        box("grove tree", x, y, (0.17, 0.8, 0.17))
-    for index in range(len(GROVES)):
-        for is_shrub, (x, y), size, _ in grove_plants(index):
-            if is_shrub:
-                box("shrub", x, y, (round(size * 0.75, 3), round(size * 0.6, 3), round(size * 0.75, 3)))
+        box("grove tree", x, y, (0.17, 0.6, 0.17))
+    shrubs = [(spot, size) for index in range(len(GROVES)) for is_shrub, spot, size, _ in grove_plants(index) if is_shrub]
+    shrubs += [(spot, size) for bed in wall_beds() for kind, spot, size, _ in bed["plants"] if kind == "shrub"]
+    for (x, y), size in shrubs:
+        box("shrub", x, y, (round(size * 0.75, 3), round(size * 0.6, 3), round(size * 0.75, 3)))
     # Long enough for the handlebars, and it closes the gap to the Workshop's side wall.
     box("bike rack", RACK[0], RACK[1] - 0.05, (0.95, 0.5, 2.05))
-    box("signpost", *SIGNPOST, (0.14, 1.6, 0.14))
+    box("signpost", *SIGNPOST, (0.14, 0.6, 0.14))
     return boxes
 
 
@@ -338,48 +344,80 @@ def flat_bar(m, angle, inner, outer, width, finish="Bronze", z=BRASS):
 
 
 def lawns(m):
-    a, b = PLAZA_EDGE + 0.14, LAWN_EDGE
-    m.lod(lambda: turf(m, a, b, 1.35), lambda: turf(m, a, b, 2.7))
+    m.lod(lambda: turf(m, (0, 0.9, 2.6, 4.6, 6.6, 8.4, 9.6)), lambda: turf(m, (0, 0.9, 9.6)))
     corners = [(-PLAZA_EDGE, -PLAZA_EDGE), (PLAZA_EDGE, -PLAZA_EDGE), (PLAZA_EDGE, PLAZA_EDGE), (-PLAZA_EDGE, PLAZA_EDGE)]
     m.extrude("Kerb", ((0.15, -0.02), (0.15, 0.028), (0.14, 0.034), (0.01, 0.034), (0, 0.028), (0, -0.01)), corners, closed=True)
 
 
-def turf(m, inner, outer, step):
-    """The lawn ring as a grid, so worn, damp and mown patches can tint it."""
+def turf(m, stops):
+    """The lawn ring, mown in stripes that run from the plaza to the wall, with worn and damp patches."""
+    inner, outer = PLAZA_EDGE + 0.14, LAWN_EDGE + 0.15  # The turf runs in under the wall, so the joint never shows wet ground.
     waves = ((0.21, 0.13, 0.4), (-0.16, 0.27, 2.1), (0.47, -0.38, 4.0), (0.83, 0.71, 1.3))
 
-    def tone(x, y):
+    def tone(x, y, stripe):
+        away = max(abs(x), abs(y))
         patch = sum(math.sin(x * u + y * v + p) for u, v, p in waves) / len(waves)
-        # Mown in 2.7 m stripes that run round the campus.
-        stripe = 1 if int((max(abs(x), abs(y)) - inner) / 2.7) % 2 else -1
         # Turf thins and darkens where it meets the kerb and the wall.
-        rim = min(1, (max(abs(x), abs(y)) - inner) / 0.9, (outer - max(abs(x), abs(y))) / 1.2)
-        level = (0.80 + 0.17 * patch + 0.04 * stripe) * (0.62 + 0.38 * max(0, rim))
-        return (level * (1 + 0.10 * patch), level, level * (1 - 0.06 * patch))
+        rim = min(1, (away - inner) / 0.9, (LAWN_EDGE - away) / 1.2)
+        level = (0.76 + 0.24 * patch) * (1 + 0.20 * stripe) * (0.62 + 0.38 * max(0, rim))
+        return (level * (1 + 0.20 * patch), level, level * (1 - 0.12 * patch))
 
-    def cells(low, high):
-        count = max(1, round((high - low) / step))
-        return [low + (high - low) * i / count for i in range(count + 1)]
+    depths = [inner + stop for stop in stops] + [outer]
+    for side, end in ((0, outer), (1, inner), (2, outer), (3, inner)):
+        turn = Matrix.Rotation(side * math.pi / 2, 2)
+        count = round(end * 2 / 1.7)
+        for index in range(count):
+            edges = [-end + end * 2 * (index + step) / count for step in (0, 1)]
+            spots = [turn @ Vector((x, y)) for y in depths for x in edges]
+            faces = [(row * 2, row * 2 + 1, row * 2 + 3, row * 2 + 2) for row in range(len(depths) - 1)]
+            m.add("Lawn", [(p.x, p.y, -0.012) for p in spots], faces, [(0, 0, 1)] * len(spots), tint=[tone(p.x, p.y, 1 if index % 2 else -1) for p in spots])
 
-    for x0, x1, y0, y1 in ((-outer, outer, inner, outer), (-outer, outer, -outer, -inner), (-outer, -inner, -inner, inner), (inner, outer, -inner, inner)):
-        xs, ys = cells(x0, x1), cells(y0, y1)
-        points = [(x, y, -0.012) for y in ys for x in xs]
-        wide = len(xs)
-        faces = [(j * wide + i, j * wide + i + 1, (j + 1) * wide + i + 1, (j + 1) * wide + i) for j in range(len(ys) - 1) for i in range(wide - 1)]
-        m.add("Lawn", points, faces, [(0, 0, 1)] * len(points), tint=[tone(x, y) for x, y, _ in points])
+
+def wall_beds():
+    """Planted beds along the boundary wall, three a side: their turn, middle, reach and plants in campus coordinates."""
+    beds = []
+    for index in range(12):
+        side, rng = index // 3, random.Random(4100 + index)
+        turn = Matrix.Rotation(side * math.pi / 2, 2)
+        middle, reach = (index % 3 - 1) * 23.5 + rng.uniform(-3.0, 3.0), rng.uniform(3.0, 4.4)
+        plants = []
+        for kind, count, near, far, sizes in (("tall", 9, 0.35, 0.75, (0.75, 1.10)), ("shrub", 4, 0.80, 1.15, (0.42, 0.62)), ("low", 13, 1.05, 1.70, (0.34, 0.52))):
+            for step in range(count):
+                share = (step + rng.uniform(0.2, 0.8)) / count * 2 - 1
+                # The bed tapers towards its ends.
+                deep = rng.uniform(near, far) * (1 - 0.45 * share * share)
+                plants.append((kind, tuple(turn @ Vector((middle + share * reach * 0.94, LAWN_EDGE - deep))), rng.uniform(*sizes), index * 50 + len(plants)))
+        beds.append({"turn": turn, "middle": middle, "reach": reach, "plants": plants})
+    return beds
 
 
 def meadow(m):
-    """Loose drifts of grass and fallen leaves, so the turf is not one flat sheet. High only, and all of it can be walked through."""
+    """Planted beds under the wall, a ragged edge of longer grass, and fallen leaves."""
+    for bed in wall_beds():
+        rim = [(bed["middle"] - math.cos(t * math.pi / 12) * bed["reach"], LAWN_EDGE - 0.25 - math.sin(t * math.pi / 12) ** 0.6 * 1.55) for t in range(13)]
+        outline = [bed["turn"] @ Vector(spot) for spot in [*rim, (bed["middle"] + bed["reach"], LAWN_EDGE + 0.1), (bed["middle"] - bed["reach"], LAWN_EDGE + 0.1)]]
+        m.slab("Bark", outline, -0.002, tint=(0.62, 0.53, 0.44))
+        for kind, spot, size, seed in bed["plants"]:
+            if kind == "tall":
+                grasses(m, *spot, -0.03, size, seed, 6)
+            elif kind == "shrub":
+                shrub(m, *spot, -0.02, size, size * 1.35, seed, 14, CLIPPED if seed % 3 else FINE, (0.86, 0.95, 0.80) if seed % 3 else (1.0, 0.84, 0.58))
+            else:
+                grasses(m, *spot, -0.03, size, seed, 4, (0.66, 0.80, 0.52))
     rng = random.Random(818)
     with m.high():
-        for drift in range(44):
-            side, run = drift % 4, rng.uniform(-37, 37)
-            deep = rng.choice((PLAZA_EDGE + 0.55, LAWN_EDGE - 1.2, rng.uniform(PLAZA_EDGE + 2, LAWN_EDGE - 2)))
+        for side in range(4):
             with m.at(yaw=side * math.pi / 2):
-                for index in range(rng.randint(3, 6)):
-                    grasses(m, run + rng.gauss(0, 0.75), min(LAWN_EDGE - 0.2, max(PLAZA_EDGE + 0.3, deep + rng.gauss(0, 0.3))), -0.03,
-                            rng.uniform(0.14, 0.38), drift * 9 + index, 4, (0.62, 0.74, 0.50))
+                # The mower never reaches the kerb or the wall.
+                for at, out, tall in ((PLAZA_EDGE + 0.17, 1, (0.07, 0.17)), (LAWN_EDGE - 0.02, -1, (0.12, 0.34))):
+                    run = -at
+                    while run < at:
+                        # It grows in drifts, with worn gaps between them.
+                        thick = 0.5 + 0.5 * math.sin(run * 0.83 + side * 2.1) * math.sin(run * 0.31 + at)
+                        size = (tall[0] + (tall[1] - tall[0]) * thick) * rng.uniform(0.7, 1.2)
+                        card(m, TUFT, Vector((run, at + out * rng.uniform(0, 0.10 + 0.16 * thick), -0.02)), Vector((rng.uniform(-0.25, 0.25), out * 0.25, 1)),
+                             Vector((rng.uniform(-0.9, 0.9), -1, 0)), size, rng.uniform(0.40, 0.62), Vector((0, -0.2, 1)), shade((0.36, 0.60, 0.34), rng.uniform(0.60, 1.0)), 0, 0)
+                        run += rng.uniform(0.16, 0.30) if thick > 0.45 else rng.uniform(0.5, 1.6)
         # Leaves gather under the street trees and against the kerb.
         for index in range(230):
             side, run = index % 4, rng.uniform(-38.5, 38.5)
@@ -387,7 +425,7 @@ def meadow(m):
             turn = rng.uniform(0, math.tau)
             with m.at(yaw=side * math.pi / 2):
                 size = rng.uniform(0.22, 0.42)
-                card(m, BROAD, Vector((run, max(PLAZA_EDGE + 0.2, deep), 0.004)), Vector((math.cos(turn), math.sin(turn), 0.03)), Vector((0, 0, 1)), size, size,
+                card(m, BROAD, Vector((run, max(PLAZA_EDGE + 0.2, deep), 0.006)), Vector((math.cos(turn), math.sin(turn), 0.03)), Vector((0, 0, 1)), size, size,
                      Vector((0, 0, 1)), shade(rng.choice(((1.0, 0.66, 0.34), (0.95, 0.52, 0.26), (0.90, 0.78, 0.42))), rng.uniform(0.6, 1.0)))
 
 
@@ -420,12 +458,12 @@ def covers(m):
 # ---- planting ---------------------------------------------------------------
 
 SPECIES = (
-    {"name": "lime", "height": 6.6, "fork": 2.45, "spread": (2.05, 2.25), "limbs": 7, "rise": 0.55, "cell": BROAD,
-     "tint": (0.92, 1.0, 0.84), "leaf": (0.56, 0.84), "girth": 0.155, "droop": 0.30},
-    {"name": "hornbeam", "height": 7.4, "fork": 2.2, "spread": (1.60, 2.75), "limbs": 8, "rise": 0.95, "cell": FINE,
-     "tint": (0.96, 0.98, 0.78), "leaf": (0.50, 0.74), "girth": 0.135, "droop": 0.05},
-    {"name": "birch", "height": 5.9, "fork": 2.0, "spread": (1.95, 2.05), "limbs": 6, "rise": 0.70, "cell": FINE,
-     "tint": (1.0, 0.90, 0.60), "leaf": (0.46, 0.68), "girth": 0.115, "droop": 0.50},
+    {"name": "lime", "height": 7.3, "fork": 3.0, "spread": (2.15, 2.05), "limbs": 7, "rise": 0.55, "cell": BROAD,
+     "tint": (0.92, 1.0, 0.84), "leaf": (0.56, 0.84), "girth": 0.155, "droop": 0.12},
+    {"name": "hornbeam", "height": 8.2, "fork": 3.0, "spread": (1.65, 2.45), "limbs": 8, "rise": 0.95, "cell": FINE,
+     "tint": (0.96, 0.98, 0.78), "leaf": (0.50, 0.74), "girth": 0.135, "droop": 0.0},
+    {"name": "birch", "height": 6.9, "fork": 2.8, "spread": (2.00, 1.85), "limbs": 6, "rise": 0.70, "cell": FINE,
+     "tint": (1.0, 0.90, 0.60), "leaf": (0.46, 0.68), "girth": 0.115, "droop": 0.25},
 )
 
 
@@ -482,8 +520,15 @@ def spray(m, spec, rng, tip, away, middle, radii, big, order, scale):
         root = middle + offset / depth * rng.uniform(0.86, 1.0)
         depth = 0.95
     along = (out * 0.9 + away * 0.5 + Vector((rng.uniform(-0.8, 0.8), rng.uniform(-0.8, 0.8), rng.uniform(-0.5, 0.6) - spec["droop"]))).normalized()
+    # Seen from below, a spray that hangs straight down is plainly a flat card, so low ones reach outwards instead.
+    along.z = max(along.z, -0.25)
     facing = (out + Vector((rng.uniform(-0.7, 0.7), rng.uniform(-0.7, 0.7), rng.uniform(0.0, 0.9)))).normalized()
     size = rng.uniform(*spec["leaf"]) * scale * (1.45 if big else 1.0)
+    along.normalize()
+    right = along.cross(facing).normalized()
+    # A card swings a little in the wind, so leave it some room.
+    lowest = root.z + min(0, along.z * size) - abs(right.z) * size * 0.46
+    root.z += max(0, CANOPY - lowest)
     # Sprays inside the crown sit in its shade, and the underside is darker than the top.
     level = (0.30 + 0.70 * min(1, depth) ** 1.7) * (0.82 + 0.18 * out.z) * rng.uniform(0.70, 1.12) * (0.70 if big else 1.0)
     warm = rng.uniform(-0.05, 0.05)
@@ -522,15 +567,29 @@ def grasses(m, x, y, z, height, seed, cards=6, tint=(0.95, 0.92, 0.78)):
 
 
 def hedge(m, start, end, z, height, thick, spacing, seed, size=0.55, back=True):
-    """Clipped hedge: a dark solid heart, with cards standing proud of its sides and top."""
+    """Clipped hedge: a leafy solid heart, with cards standing proud of its sides and top."""
     rng = random.Random(seed)
     start, end = Vector((*start, z)), Vector((*end, z))
     along = (end - start).normalized()
     out = Vector((along.y, -along.x, 0))
     length = (end - start).length
-    u, v = 0.5 + 0.17, 0.18
-    m.bar("Foliage", start + Vector((0, 0, height * 0.46)), end + Vector((0, 0, height * 0.46)), thick * 0.72, height * 0.88, tint=(0.24, 0.29, 0.22),
-          uvs=[(u, v), (u + 0.16, v), (u + 0.16, v + 0.12), (u, v + 0.12)] * 2)
+    # The heart wears the opaque middle of the clipped-shrub picture, so a gap between cards shows shaded leaves.
+    deep, top, green = thick * 0.36, height * 0.90, (0.80, 0.92, 0.76)
+    parts = max(1, round(length / 0.9))
+    for part in range(parts):
+        a, b = start.lerp(end, part / parts), start.lerp(end, (part + 1) / parts)
+        u0, u1 = (0.60, 0.90) if part % 2 else (0.90, 0.60)
+        for face in (out, -out) if back else (out,):
+            foot = [a + face * deep, b + face * deep] if face is out else [b + face * deep, a + face * deep]
+            m.quad("Foliage", foot[0], foot[1], foot[1] + Vector((0, 0, top)), foot[0] + Vector((0, 0, top)),
+                   uvs=[(u0, 0.11), (u1, 0.11), (u1, 0.39), (u0, 0.39)], tint=[shade(green, 0.30)] * 2 + [shade(green, 0.62)] * 2)
+        lift = Vector((0, 0, top))
+        m.quad("Foliage", a + out * deep + lift, b + out * deep + lift, b - out * deep + lift, a - out * deep + lift,
+               uvs=[(u0, 0.12), (u1, 0.12), (u1, 0.38), (u0, 0.38)], tint=shade(green, 0.70))
+    for spot, face in ((start, -along), (end, along)):
+        side = Vector((-face.y, face.x, 0)) * deep
+        m.quad("Foliage", spot - side, spot + side, spot + side + Vector((0, 0, top)), spot - side + Vector((0, 0, top)),
+               uvs=[(0.62, 0.11), (0.88, 0.11), (0.88, 0.39), (0.62, 0.39)], tint=[shade(green, 0.30)] * 2 + [shade(green, 0.62)] * 2)
     count = max(2, round(length / spacing))
     faces = [(out, 0.30), (out, 0.72), (Vector((0, 0, 1)), 1.0)] + ([(-out, 0.5)] if back else [])
     for index in range(count + 1):
@@ -538,7 +597,7 @@ def hedge(m, start, end, z, height, thick, spacing, seed, size=0.55, back=True):
             t = min(1, max(0, (index + (0.5 if row % 2 else 0) + rng.uniform(-0.2, 0.2)) / count))
             spot = start.lerp(end, t) + Vector((0, 0, height * level)) + (face * thick * 0.44 if face.z < 0.5 else out * rng.uniform(-0.25, 0.25) * thick)
             grow = Vector((0, 0, 1)) if face.z < 0.5 else (along if rng.random() < 0.5 else -along)
-            grow = (grow + along * rng.uniform(-0.6, 0.6) + face * rng.uniform(-0.15, 0.40)).normalized()
+            grow = (grow + along * rng.uniform(-0.22, 0.22) + face * rng.uniform(-0.15, 0.40)).normalized()
             tall = size * rng.uniform(0.85, 1.15)
             bright = (0.50 + 0.42 * level) * rng.uniform(0.85, 1.1)
             # Low keeps the whole face people see and thins only the rest.
@@ -652,7 +711,7 @@ def underplanting(m, cx, cy, z, trees_here, seed):
     with m.high():
         # Low grasses spill over the front edges.
         for index in range(9):
-            t = -2.1 + index * 0.53
+            t = -2.1 + index * 0.53 + rng.uniform(-0.2, 0.2)
             grasses(m, cx + t, cy - away_y * 2.42, z - 0.03, rng.uniform(0.26, 0.42), index + seed * 7, 3)
             grasses(m, cx - away_x * 2.42, cy + t, z - 0.03, rng.uniform(0.26, 0.42), index + seed * 7 + 90, 3)
 
@@ -670,15 +729,10 @@ def borders(m):
         with m.at(yaw=side * math.pi / 2):
             for part in range(4):
                 a = -middle + part * middle / 2
-                hedge(m, (a, middle), (a + middle / 2, middle), 0, rng.uniform(1.35, 1.5), 1.0, 1.0, side * 10 + part, 1.25, back=False)
+                hedge(m, (a, middle), (a + middle / 2, middle), 0, rng.uniform(1.35, 1.5), 1.0, 0.78, side * 10 + part, 1.2, back=False)
             for index in range(9):
                 x = -edge + (index + 0.5) * edge * 2 / 9 + rng.uniform(-1.2, 1.2)
                 far_tree(m, x, edge + 2.6 + rng.uniform(0, 1.4), side * 20 + index)
-    # Tussocks soften the seam between turf and wall; people can walk through them.
-    for index in range(56):
-        run, side = rng.uniform(-38, 38), index % 4
-        with m.at(yaw=side * math.pi / 2), m.high():
-            grasses(m, run, LAWN_EDGE - rng.uniform(0.2, 0.9), -0.02, rng.uniform(0.35, 0.7), index, 4)
 
 
 def grove_plants(index):
@@ -701,22 +755,33 @@ def groves(m):
 
 
 def far_tree(m, x, y, seed):
-    """Street tree beyond the wall, 40 m or more from the plaza."""
+    """Street tree beyond the wall. Its crown is five clumps on visible limbs, and its cards face the campus (local -Y)."""
     rng = random.Random(seed)
-    height, wide = rng.uniform(5.5, 8.0), rng.uniform(1.7, 2.4)
-    centre = Vector((x, y, height - wide * 0.95))
-    limb(m, [(x, y, 0), (x + rng.uniform(-0.2, 0.2), y, height * 0.7)], [0.16, 0.07], 4)
+    height, wide = rng.uniform(6.4, 8.6), rng.uniform(1.9, 2.5)
+    fork = Vector((x + rng.uniform(-0.15, 0.15), y, height * 0.40))
+    limb(m, [(x, y, 0), fork, (x + rng.uniform(-0.2, 0.2), y, height * 0.78)], [0.17, 0.12, 0.04], 5)
+    crown = Vector((x, y, height * 0.70))
     tint = rng.choice(((0.66, 0.80, 0.62), (0.74, 0.78, 0.58), (0.62, 0.78, 0.64)))
-    for index in range(44):
-        lift = 1 - 2 * (index + 0.5) / 44
-        turn, flat = index * 2.399963, math.sqrt(1 - lift * lift)
-        out = Vector((math.cos(turn) * flat, math.sin(turn) * flat, lift))
-        spot = centre + out * wide * rng.uniform(0.45, 0.80)
-        size = wide * rng.uniform(0.62, 0.90)
-        along = (out * 0.45 + Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-0.5, 0.9)))).normalized()
-        with alternate(m, index):
-            card(m, BROAD if seed % 2 else FINE, spot - along * size * 0.5, along, (out + Vector((rng.uniform(-0.6, 0.6), rng.uniform(-0.6, 0.6), 0.2))).normalized(), size, size, out,
-                 shade(tint, (0.55 + 0.35 * max(0, lift)) * rng.uniform(0.8, 1.1)), 2, index % 8)
+    for clump in range(5):
+        turn = seed + clump * 2.4
+        out = Vector((math.cos(turn) * wide * 0.58, math.sin(turn) * wide * 0.45, (clump / 4 - 0.45) * height * 0.36)) if clump < 4 else Vector((0, 0, height * 0.19))
+        centre, radius = crown + out, wide * rng.uniform(0.50, 0.64)
+        if clump < 4:
+            limb(m, [fork.lerp(crown, clump / 5), centre], [0.07, 0.025], 3)
+
+        def leaves(count, grow):
+            for index in range(count):
+                lift = 1 - 2 * (index + 0.5) / count
+                angle, flat = index * 2.399963 + clump, math.sqrt(1 - lift * lift)
+                away = Vector((math.cos(angle) * flat, math.sin(angle) * flat, lift))
+                size = radius * rng.uniform(0.95, 1.30) * grow
+                along = (away * 0.6 + Vector((rng.uniform(-0.7, 0.7), rng.uniform(-0.3, 0.3), rng.uniform(-0.2, 0.9)))).normalized()
+                facing = Vector((rng.uniform(-0.55, 0.55), -1, rng.uniform(-0.35, 0.45)))
+                bright = (0.52 + 0.40 * (away.z * 0.5 + 0.5)) * rng.uniform(0.74, 1.12) * (0.82 + 0.18 * clump / 4)
+                card(m, BROAD if seed % 2 else FINE, centre + away * radius * rng.uniform(0.35, 0.72) - along * size * 0.5, along, facing, size, size,
+                     (away + out.normalized() * 0.6).normalized(), shade(tint, bright), 2, index % 8)
+
+        m.lod(lambda: leaves(13, 1.0), lambda: leaves(7, 1.35))
 
 
 # ---- street furniture -------------------------------------------------------

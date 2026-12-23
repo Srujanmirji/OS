@@ -16,10 +16,12 @@ export function makeSign(title: string, label: string) {
     context.fontStretch = 'expanded';
     context.font = '800 54px Archivo, system-ui, sans-serif';
     context.fillText(title, 28, 70);
-    context.fillStyle = '#cdbfa9';
+    // The second line must survive the walk across the plaza, where the whole sign is about 100 pixels wide.
+    context.fillStyle = '#e2d5bf';
     context.fontStretch = 'normal';
-    context.font = '500 36px Archivo, system-ui, sans-serif';
-    context.fillText(label, 30, 123);
+    context.letterSpacing = '0.8px';
+    context.font = '600 42px Archivo, system-ui, sans-serif';
+    context.fillText(label, 29, 126);
   }
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;

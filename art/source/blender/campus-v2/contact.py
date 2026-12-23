@@ -89,7 +89,8 @@ def plinth(m, width, depth):
     """A slab that hovers over a recessed, lit base."""
     front = -depth / 2
     m.box("Concrete", (0, 0, 0.03), (width - 0.16, depth - 0.16, 0.06), omit="top bottom", tint=(0.3,) * 3)
-    m.box("Concrete", (0, 0, 0.09), (width, depth, 0.07), 0.008, "bottom")
+    # It starts at the concrete blade, whose foot would otherwise share its outer faces and flicker.
+    m.box("Concrete", (BLADE / 2, 0, 0.09), (width - BLADE, depth, 0.07), 0.008, "bottom")
     # Porch flags, laid with open joints.
     edges = (-3.12, -1.75, -0.6, 0.6, BAY)
     for a, b in zip(edges, edges[1:]):

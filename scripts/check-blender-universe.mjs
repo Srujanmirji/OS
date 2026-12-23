@@ -87,7 +87,8 @@ function checkAnchor(name, expected) {
 }
 
 checkAnchor('Spawn_Plaza', [0, 0, 4]);
-checkAnchor('Plaza_Signpost', [-5.4, 0, -1.2]);
+const SIGNPOST = [-6.9, 0, -3.6];
+checkAnchor('Plaza_Signpost', SIGNPOST);
 for (const building of buildings) {
   const door = doorstep(building, 0);
   const [x, , z] = doorstep(building, 0.324);
@@ -107,6 +108,59 @@ for (const { name, position, half, yaw } of [...obstacles, ...lamps.map(([x, z])
     const across = Math.abs(dx * Math.cos(yaw) - dz * Math.sin(yaw));
     const along = Math.abs(dx * Math.sin(yaw) + dz * Math.cos(yaw));
     assert.ok(across > half[0] + REACH || along > half[2] + REACH, `The ${name} at ${position} blocks ${x.toFixed(1)}, ${z.toFixed(1)}.`);
+  }
+}
+
+// The follow camera rides about 2.2 m up and floats over the planters, so leaves must hang clear of it.
+for (const tier of Object.keys(TIERS)) {
+  inTier(tier, (node) => {
+    if (node.material.name !== 'Foliage') return;
+    const { position } = node.geometry.attributes;
+    for (let index = 0; index < position.count; index += 1) {
+      spot.fromBufferAttribute(position, index).applyMatrix4(node.matrixWorld);
+      const isBeyondWall = Math.max(Math.abs(spot.x), Math.abs(spot.z)) > 39.7;
+      assert.ok(isBeyondWall || spot.y < 1.5 || spot.y > 2.95,
+        `Leaves hang at ${spot.toArray().map((value) => value.toFixed(2))}, in the way of the follow camera (${tier}).`);
+    }
+  });
+}
+
+/** Share of a door sign that the signpost hides from an eye point. Plates and lettering match Signpost in the game. */
+const PLATE_HEIGHTS = [3.93, 3.52, 3.11, 2.7];
+function hiddenShare(building, [eyeX, eyeY, eyeZ]) {
+  const [signX, , signZ] = doorstep(building, 0.328);
+  const [alongX, alongZ] = [Math.cos(building.facing), -Math.sin(building.facing)];
+  let hidden = 0;
+  for (let column = 0; column < 17; column += 1) {
+    for (let row = 0; row < 5; row += 1) {
+      const offset = -1.6 + column * 0.2;
+      const [x, y, z] = [signX + alongX * offset - eyeX, 2.89 + row * 0.25 - eyeY, signZ + alongZ * offset - eyeZ];
+      hidden += buildings.some(({ position }, index) => {
+        const length = Math.hypot(position[0], position[2]);
+        const [plateX, plateZ] = [position[0] / length, position[2] / length];
+        const [gapX, gapZ] = [SIGNPOST[0] - eyeX, SIGNPOST[2] - eyeZ];
+        const cross = x * plateZ - z * plateX;
+        const reach = (gapX * plateZ - gapZ * plateX) / cross;
+        const along = (reach * x - gapX) * plateX + (reach * z - gapZ) * plateZ;
+        return reach > 0 && reach < 1 && along > -0.1 && along < 1.36 && Math.abs(eyeY + reach * y - PLATE_HEIGHTS[index]) < 0.22;
+      });
+    }
+  }
+  return hidden / 85;
+}
+
+// No plate may cover a door sign for a visitor who crosses the plaza to that door, in either screen shape.
+for (const building of buildings) {
+  const [x, , z] = building.position;
+  const [aheadX, aheadZ] = [x / Math.hypot(x, z), z / Math.hypot(x, z)];
+  for (const [back, shoulder] of [[4.9, 0.5], [7.1, 0]]) {
+    for (let run = -15; run <= 13; run += 0.5) {
+      for (const side of [-1.5, -0.75, 0, 0.75, 1.5]) {
+        const [ahead, right] = [run - back, side + shoulder];
+        const share = hiddenShare(building, [aheadX * ahead - aheadZ * right, 2.2, aheadZ * ahead + aheadX * right]);
+        assert.ok(share === 0, `The signpost hides ${Math.round(share * 100)}% of the ${building.title} sign, ${run} m along its path.`);
+      }
+    }
   }
 }
 

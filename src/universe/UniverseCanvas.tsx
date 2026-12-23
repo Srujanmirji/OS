@@ -39,7 +39,9 @@ const FOV = 52;
 // A wall stops the camera backing off indoors, so tall screens widen the lens instead.
 const PORTRAIT_ROOM_FOV = 70;
 const SPAWN: Point = [0, 0, 4];
-const SIGNPOST: Point = [-5.4, 0, -1.2];
+const SIGNPOST: Point = [-6.9, 0, -3.6];
+// The camera's sphere cast starts 1.45 m up. Boxes that end below it stop the visitor but never jerk the view in.
+const SLIM_HALF_HEIGHT = 0.6;
 /** Planters, benches, bollards, bins, trees, shrubs, the signpost and the bike rack, written by the campus build. */
 const obstacles = colliderBoxes as unknown as { position: Point; half: Point; yaw: number }[];
 // Finger plates on the post, in the order of the buildings. The lowest hangs above the follow camera.
@@ -234,10 +236,10 @@ function GroundColliders() {
         <CuboidCollider key={`${x},${z}`} args={[x ? 0.2 : WORLD_EDGE, 3, z ? 0.2 : WORLD_EDGE]} position={[x, 3, z]} />
       ))}
       {planting.map(([x, z]) => (
-        <CuboidCollider key={`${x},${z}`} args={[0.17, 0.8, 0.17]} position={[x, 0.8, z]} />
+        <CuboidCollider key={`${x},${z}`} args={[0.17, SLIM_HALF_HEIGHT, 0.17]} position={[x, SLIM_HALF_HEIGHT, z]} />
       ))}
       {lamps.map(([x, z]) => (
-        <CuboidCollider key={`lamp ${x},${z}`} args={[0.09, 1.7, 0.09]} position={[x, 1.7, z]} />
+        <CuboidCollider key={`lamp ${x},${z}`} args={[0.09, SLIM_HALF_HEIGHT, 0.09]} position={[x, SLIM_HALF_HEIGHT, z]} />
       ))}
       {obstacles.map(({ position, half, yaw }, index) => (
         <CuboidCollider key={`obstacle ${index}`} args={half} position={position} rotation={[0, yaw, 0]} />

@@ -348,3 +348,11 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - PASS — Keyboard and reflow checks passed at 320, 375, and 1280 px. Nine axe scans reported zero violations. [Screenshots and accessibility results](docs/reviews/srujan-universe/u4/README.md).
 - PASS — All 37 production Playwright tests passed in hardware-accelerated Chrome, including tap-to-travel, scroll, the animated PC handoff, 20 reduced-motion round trips, and suspended-frame recovery. TypeScript, lint, build, kit, and campus validation passed.
 - DEFERRED — Physical iPhone touch and performance were skipped at the owner's request after the Mac reported the phone as unavailable. Spoken VoiceOver behavior was not measured.
+
+### Srujan Universe release candidate
+
+- PASS — Pushed U4 `4fbd7ab` to `codex/srujan-universe-u4` and staged that revision in a protected Vercel preview.
+- PASS — Six hosted routes, eight byte-matched GLBs, asset MIME and cache rules, missing-asset handling, and signed-out preview protection passed. The public production revision was verified separately. [Release candidate and rollback evidence](docs/reviews/srujan-universe/u4/release-candidate.md).
+- RESOLVED — [Initial Linux verification](https://github.com/Srujanmirji/OS/actions/runs/49797192437) had 15 failures. Fixed slow cinematic timing, PC approach and click coverage, sound assertions, and software-renderer test budgets.
+- PASS — [Linux verification](https://github.com/Srujanmirji/OS/actions/runs/51359712650) passed at `eb887cc` with 37 tests passed and the hardware-only orbit skipped. Local hardware Chrome passed all 38. Local headless Chromium passed 37 with the same skip. The deliberately slow frame probe reached the plaza and returned control to the studio. Pushed the verified commit to `codex/srujan-universe-u4` and confirmed the remote SHA.
+- OPEN — Public release approval and owner-supplied content remain pending. Physical iPhone checks are skipped as directed.

@@ -4,7 +4,9 @@ import { PortfolioContent, ProfileEntries } from '../apps/PortfolioContent';
 import type { Input } from '../character/movement';
 import { portfolio } from '../content/portfolio';
 import { StudioAsset } from '../world/StudioAsset';
-import { buildingById, buildings } from './buildings';
+import type { Quality } from '../preferences/quality';
+import { buildingById } from './buildings';
+import { PlazaMap } from './PlazaMap';
 import type { BuildingId, UniverseLink } from './buildings';
 
 const UniverseCanvas = lazy(() => import('./UniverseCanvas'));
@@ -33,9 +35,11 @@ function BuildingContent({ id }: { id: BuildingId }) {
   }
 }
 
-export function SrujanUniverse({ exit, paused, reducedMotion }: {
-  exit: () => void;
+export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reducedMotion }: {
   paused: boolean;
+  quality: Quality;
+  adaptive: boolean;
+  reportQuality: (p90: number) => void;
   reducedMotion: () => boolean;
 }) {
   const input = useRef<Input>({ active: false, keys: new Set(), stickX: 0, stickY: 0, yaw: 0 });
@@ -47,14 +51,14 @@ export function SrujanUniverse({ exit, paused, reducedMotion }: {
   const panel = useRef<HTMLElement>(null);
   const panelTrigger = useRef<HTMLButtonElement>(null);
   const returnFromPanel = useRef(false);
-  const fallbackMap = useRef<HTMLElement>(null);
+  const map = useRef<HTMLElement>(null);
   const [near, setNear] = useState<BuildingId | null>(null);
   const [arrival, setArrival] = useState<BuildingId | null>(null);
   const [open, setOpen] = useState<BuildingId | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'fallback'>('loading');
   const [artFailed, setArtFailed] = useState(false);
   const noteArtFailure = useCallback(() => setArtFailed(true), []);
-  const link = useMemo<UniverseLink>(() => ({ destination: null, near: setNear, arrived: setArrival, pick: null }), []);
+  const link = useMemo<UniverseLink>(() => ({ destination: null, near: setNear, arrived: setArrival, pick: null, track: null }), []);
 
   const release = useCallback(() => {
     const controls = input.current;
@@ -97,7 +101,7 @@ export function SrujanUniverse({ exit, paused, reducedMotion }: {
       returnFromPanel.current = false;
       (panelTrigger.current ?? viewport.current)?.focus();
       panelTrigger.current = null;
-    } else if (status === 'fallback') fallbackMap.current?.querySelector('button')?.focus({ preventScroll: true });
+    } else if (status === 'fallback') map.current?.querySelector('button')?.focus({ preventScroll: true });
   }, [open, status]);
 
   function showBuilding(id: BuildingId, trigger: HTMLButtonElement | null = null) {
@@ -190,16 +194,11 @@ export function SrujanUniverse({ exit, paused, reducedMotion }: {
   }
 
   return (
-    <section className="universe" aria-labelledby="plaza-title" onKeyDown={(event) => {
+    <section className="universe" aria-label="Plaza" data-open={open ?? undefined} onKeyDown={(event) => {
       if (!open || event.key !== 'Escape') return;
       event.stopPropagation();
       closeBuilding();
     }}>
-      <header className="universe-header">
-        <h3 id="plaza-title">Plaza</h3>
-        <button type="button" className="studio-button" onClick={exit}>Back to studio</button>
-      </header>
-      <div className="universe-scene">
         <div
           ref={viewport}
           className="universe-viewport"
@@ -224,6 +223,7 @@ export function SrujanUniverse({ exit, paused, reducedMotion }: {
             <StudioAsset fallback={null} onFailure={fail}>
               <Suspense fallback={null}>
                 <UniverseCanvas input={input.current} link={link} paused={paused || Boolean(open)}
+                  quality={quality} adaptive={adaptive} reportQuality={reportQuality}
                   reducedMotion={reducedMotion} onReady={ready} onFailure={fail} onArtFailure={noteArtFailure} />
               </Suspense>
             </StudioAsset>
@@ -262,9 +262,7 @@ export function SrujanUniverse({ exit, paused, reducedMotion }: {
             <BuildingContent id={open} />
           </section>
         )}
-      </div>
-      <div className="universe-footer">
-        <p id="plaza-controls">
+        <p id="plaza-controls" className="world-hint">
           {status === 'ready' && (
             <>
               <span className="studio-keyboard-hint">WASD or arrows to walk. Drag to look. Press E at a door.</span>
@@ -272,24 +270,18 @@ export function SrujanUniverse({ exit, paused, reducedMotion }: {
             </>
           )}
         </p>
-        <p className="universe-arrival" aria-live="polite" aria-atomic="true">
-          {arrival && near === arrival ? `Arrived at ${buildingById[arrival].title}.` : ''}
-        </p>
-        {status === 'ready' && near && (
-          <button type="button" className="studio-button" disabled={Boolean(open)}
-            onClick={(event) => showBuilding(near, event.currentTarget)}>
-            Enter {buildingById[near].title}
-          </button>
-        )}
-        <nav ref={fallbackMap} className="universe-map" aria-label="Plaza map">
-          {buildings.map(({ id, title }) => (
-            <button key={id} type="button" className="studio-button" aria-current={near === id ? 'location' : undefined}
-              onClick={(event) => visit(id, event.currentTarget, event.detail === 0)}>
-              {status === 'fallback' ? 'Open' : 'Travel to'} {title}
+        <div className="universe-prompt">
+          <p className="universe-arrival" aria-live="polite" aria-atomic="true">
+            {arrival && near === arrival ? `Arrived at ${buildingById[arrival].title}.` : ''}
+          </p>
+          {status === 'ready' && near && (
+            <button type="button" className="universe-enter" disabled={Boolean(open)}
+              onClick={(event) => showBuilding(near, event.currentTarget)}>
+              <kbd aria-hidden="true">E</kbd>Enter {buildingById[near].title}
             </button>
-          ))}
-        </nav>
-      </div>
+          )}
+        </div>
+        <PlazaMap ref={map} link={link} near={near} action={status === 'fallback' ? 'Open' : 'Travel to'} onVisit={visit} />
     </section>
   );
 }

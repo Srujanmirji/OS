@@ -1,9 +1,9 @@
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
 import { CapsuleCollider, CuboidCollider, Physics, RigidBody, useBeforePhysicsStep, useRapier } from '@react-three/rapier';
 import type { RapierCollider, RapierRigidBody } from '@react-three/rapier';
-import { Suspense, useEffect, useMemo, useRef } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { Box3, CanvasTexture, MathUtils, Raycaster, Vector2, Vector3 } from 'three';
-import type { Group } from 'three';
+import type { Group, PerspectiveCamera } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import campusUrl from '../../art/exports/universe/campus.glb?url';
 import { createMotionState, stepCapsule } from '../character/movement';
@@ -11,19 +11,27 @@ import type { Input } from '../character/movement';
 import { AnimatedAvatar } from '../world/AnimatedAvatar';
 import type { AvatarSample } from '../world/AnimatedAvatar';
 import { StudioAsset } from '../world/StudioAsset';
+import { StudioQuality } from '../world/StudioQuality';
+import type { Quality } from '../preferences/quality';
 import { STRIDE_LENGTH } from '../world/avatar-fit';
 import { CAPSULE_CENTER, CAPSULE_HALF_SEGMENT, CAPSULE_RADIUS, STEP } from '../world/room';
 import type { Point } from '../world/room';
-import { buildingById, buildings, doorstep, nearestDoor, planting } from './buildings';
+import { buildingById, buildings, doorstep, lamps, nearestDoor, planting } from './buildings';
 import type { Building, BuildingId, UniverseLink } from './buildings';
+import { dressCampus } from './campusMaterials';
+import { Dusk, WetStoneMirror } from './Dusk';
 import { makeSign } from './sign';
 
 const PLAZA_SPEED = 3.2;
 const WORLD_EDGE = 40;
-const CAMERA_DISTANCE = 5.2;
+const CAMERA_DISTANCE = 4.9;
+const CAMERA_SHOULDER = 0.5;
+// Portrait screens stand further back and look lower, lifting the avatar above the controls.
+const PORTRAIT_DISTANCE = 6;
+const PORTRAIT_AIM_DROP = 0.6;
 const SPAWN: Point = [0, 0, 4];
 const SIGNPOST: Point = [-2.6, 0, 0];
-const palette = { sky: '#354364', ground: '#323f35', plaza: '#4a4740', path: '#3f3c38', door: '#ff6a00', glass: '#ffd29a' };
+const palette = { ground: '#323f35', plaza: '#4a4740', path: '#3f3c38', door: '#ff6a00', glass: '#ffd29a' };
 
 function Roof({ building }: { building: Building }) {
   const [width, height, depth] = building.size;
@@ -135,6 +143,7 @@ function GreyboxBuilding({ building }: { building: Building }) {
 
 function CampusArt() {
   const { scene } = useLoader(GLTFLoader, campusUrl);
+  useLayoutEffect(() => dressCampus(scene), [scene]);
   return <primitive object={scene} />;
 }
 
@@ -195,6 +204,9 @@ function GroundColliders() {
       ))}
       {planting.map(([x, z]) => (
         <CuboidCollider key={`${x},${z}`} args={[0.17, 0.8, 0.17]} position={[x, 0.8, z]} />
+      ))}
+      {lamps.map(([x, z]) => (
+        <CuboidCollider key={`lamp ${x},${z}`} args={[0.09, 1.7, 0.09]} position={[x, 1.7, z]} />
       ))}
     </RigidBody>
   );
@@ -292,8 +304,8 @@ function PlayerShadow() {
   );
 }
 
-function Player({ input, link, reducedMotion, onReady }: {
-  input: Input; link: UniverseLink; reducedMotion: () => boolean; onReady: () => void;
+function Player({ input, link, softShadow, reducedMotion, onReady }: {
+  input: Input; link: UniverseLink; softShadow: boolean; reducedMotion: () => boolean; onReady: () => void;
 }) {
   const body = useRef<RapierRigidBody>(null);
   const capsule = useRef<RapierCollider>(null);
@@ -367,14 +379,26 @@ function Player({ input, link, reducedMotion, onReady }: {
       view.target.copy(view.goal);
       snapCamera.current = false;
     } else view.target.lerp(view.goal, 1 - Math.exp(-10 * dt));
-    view.direction.set(Math.sin(input.yaw), 0.42, Math.cos(input.yaw)).normalize();
+    // Sit over the right shoulder so the avatar never hides the way ahead.
+    // Narrow screens have less room beside the avatar, so the offset shrinks.
+    const { aspect } = camera as PerspectiveCamera;
+    const portrait = aspect < 0.8;
+    const shoulder = CAMERA_SHOULDER * Math.min(1, aspect);
+    const back = portrait ? PORTRAIT_DISTANCE : CAMERA_DISTANCE;
+    const sin = Math.sin(input.yaw);
+    const cos = Math.cos(input.yaw);
+    view.direction.set(sin * back + cos * shoulder, 0.8, cos * back - sin * shoulder);
+    const reach = view.direction.length();
+    view.direction.divideScalar(reach);
     const hit = world.castShape(
       view.target, { x: 0, y: 0, z: 0, w: 1 }, view.direction, view.sphere,
-      0, CAMERA_DISTANCE, true, undefined, undefined, capsule.current ?? undefined, player,
+      0, reach, true, undefined, undefined, capsule.current ?? undefined, player,
     );
-    const distance = hit ? Math.max(0.25, hit.time_of_impact - 0.04) : CAMERA_DISTANCE;
+    const distance = hit ? Math.max(0.25, hit.time_of_impact - 0.04) : reach;
     camera.position.copy(view.target).addScaledVector(view.direction, distance);
-    camera.lookAt(view.target.x, view.target.y + 0.5, view.target.z);
+    const aside = shoulder * distance / reach;
+    camera.lookAt(view.target.x + cos * aside, view.target.y + (portrait ? 0.5 - PORTRAIT_AIM_DROP : 0.5), view.target.z - sin * aside);
+    link.track?.(p.x, p.z, facing.current);
 
     const turn = MathUtils.euclideanModulo(facing.current - avatar.rotation.y + Math.PI, Math.PI * 2) - Math.PI;
     avatar.rotation.y += turn * (1 - Math.exp(-14 * dt));
@@ -391,7 +415,7 @@ function Player({ input, link, reducedMotion, onReady }: {
     <RigidBody ref={body} type="kinematicPosition" colliders={false} position={[SPAWN[0], CAPSULE_CENTER + 0.02, SPAWN[2]]}>
       <CapsuleCollider ref={capsule} args={[CAPSULE_HALF_SEGMENT, CAPSULE_RADIUS]} />
       <group ref={visual} position={[0, -CAPSULE_CENTER, 0]}>
-        <PlayerShadow />
+        {softShadow && <PlayerShadow />}
         <StudioAsset
           fallback={<mesh position={[0, 0.9, 0]}><capsuleGeometry args={[0.25, 1.2, 4, 12]} /><meshStandardMaterial color="#697d7d" /></mesh>}
           onFailure={() => undefined}
@@ -412,21 +436,27 @@ function CanvasStatus({ onFailure }: { onFailure: () => void }) {
   return null;
 }
 
-export default function UniverseCanvas({ input, link, paused, reducedMotion, onReady, onFailure, onArtFailure }: {
+export default function UniverseCanvas({ input, link, paused, quality, adaptive, reportQuality, reducedMotion, onReady, onFailure, onArtFailure }: {
   input: Input;
   link: UniverseLink;
   paused: boolean;
+  quality: Quality;
+  adaptive: boolean;
+  reportQuality: (p90: number) => void;
   reducedMotion: () => boolean;
   onReady: () => void;
   onFailure: () => void;
   onArtFailure: () => void;
 }) {
+  const high = quality === 'high';
   return (
-    <Canvas frameloop={paused ? 'never' : 'always'} dpr={[1, 1.5]} camera={{ near: 0.1, far: 140, fov: 55, position: [0, 3, 10] }}>
-      <color attach="background" args={[palette.sky]} />
-      <fog attach="fog" args={[palette.sky, 32, 82]} />
-      <hemisphereLight args={['#d4def0', '#5a4a3c', 2.2]} />
-      <directionalLight position={[-18, 22, 12]} color="#ffd2a1" intensity={1.6} />
+    <Canvas
+      frameloop={paused ? 'never' : 'always'} dpr={high ? [1, 1.5] : 1} shadows={high ? 'percentage' : false}
+      camera={{ near: 0.1, far: 300, fov: 52, position: [0, 3, 10] }} gl={{ toneMappingExposure: 1.25 }}
+    >
+      <Dusk high={high} />
+      {/* Only step down here. The studio, with its lighter scene, can step back up. */}
+      <StudioQuality active={adaptive && high && !paused} report={reportQuality} />
       <CanvasStatus onFailure={onFailure} />
       <BuildingPicker link={link} />
       <Suspense fallback={null}>
@@ -438,7 +468,8 @@ export default function UniverseCanvas({ input, link, paused, reducedMotion, onR
           <StudioAsset fallback={<GreyboxCampus />} onFailure={onArtFailure}>
             <CampusArt />
           </StudioAsset>
-          <Player input={input} link={link} reducedMotion={reducedMotion} onReady={onReady} />
+          <Player input={input} link={link} softShadow={!high} reducedMotion={reducedMotion} onReady={onReady} />
+          {high && <WetStoneMirror />}
         </Physics>
       </Suspense>
     </Canvas>

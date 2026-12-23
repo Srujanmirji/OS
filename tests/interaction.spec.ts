@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { routeLength, seatRoutes } from '../src/interactions/seat';
 import { buildings, doorstep, nearestDoor } from '../src/universe/buildings';
 import { canReachPC, cinematicDelta, timing, transition } from '../src/interactions/sequence';
 import type { Phase, Sequence } from '../src/interactions/sequence';
@@ -17,7 +18,7 @@ if (software) {
 async function approachComputer(page: Page) {
   await page.goto('/#studio');
   const studio = page.getByRole('region', { name: 'Srujan Universe', exact: true });
-  const enable = studio.getByRole('button', { name: 'Enter Srujan Universe' });
+  const enable = studio.getByRole('button', { name: 'Walk there myself' });
   await expect(enable).toBeVisible({ timeout: 15000 });
   await enable.click();
   const viewport = studio.getByRole('group', { name: 'Studio movement area' });
@@ -81,10 +82,41 @@ test('cancelling each cinematic phase invalidates callbacks and permits a new st
   }
 });
 
+test('seat routes offer a detour around the front of the desk', () => {
+  const [direct, detour] = seatRoutes([1.2, 0.87, -2]);
+  expect(direct?.[0]?.[2]).toBe(0.12);
+  // The detour comes straight forward before crossing, clear of the desk corner.
+  expect(detour?.[0]).toEqual([1.2, 0.87, 0.12]);
+  expect(detour?.slice(1)).toEqual(direct);
+  expect(routeLength([0, 0, 0], [[3, 0, 4], [3, 0, 5]])).toBe(6);
+});
+
+test('one click walks from the doorway to the plaza, and Escape on the way returns to the entry', async ({ page }) => {
+  test.setTimeout(60000);
+  await page.goto('/#studio');
+  const studio = page.getByRole('region', { name: 'Srujan Universe', exact: true });
+  const enter = studio.getByRole('button', { name: 'Enter Srujan Universe' });
+  await expect(enter).toBeVisible({ timeout: 15000 });
+  await enter.press('Enter');
+  await expect(studio.getByRole('status')).toContainText('Moving to the chair');
+  await page.keyboard.press('Escape');
+  await expect(enter).toBeFocused();
+  await expect(studio.getByRole('button', { name: 'Release movement' })).toHaveCount(0);
+
+  await enter.click();
+  await expect(studio.getByRole('group', { name: 'Plaza movement area' })).toBeFocused({ timeout: 20000 });
+  await studio.getByRole('button', { name: 'Leave' }).click();
+  await expect(studio.getByRole('button', { name: 'Release movement' })).toBeVisible();
+  // Tabbing off the movement area removes the walking buttons, so focus moves to the entry.
+  await page.keyboard.press('Tab');
+  await expect(enter).toBeFocused();
+});
+
 test('far use gives guidance and E runs the animated loop after a safe approach', async ({ page }) => {
   await page.goto('/#studio');
   const studio = page.getByRole('region', { name: 'Srujan Universe', exact: true });
-  await studio.getByRole('button', { name: 'Use computer' }).click({ timeout: 15000 });
+  await studio.getByRole('button', { name: 'Walk there myself' }).click({ timeout: 15000 });
+  await studio.getByRole('button', { name: 'Use computer' }).click();
   await expect(studio.getByRole('status')).toContainText('Move closer');
 
   const { viewport } = await approachComputer(page);
@@ -98,7 +130,7 @@ test('far use gives guidance and E runs the animated loop after a safe approach'
   await expect(studio.getByRole('status')).toContainText('Starting SRUJAN OS');
   await expect(studio.getByRole('status')).toContainText('Opening Srujan Universe');
   await page.setViewportSize({ width: 375, height: 820 });
-  const exit = studio.getByRole('button', { name: 'Back to studio' });
+  const exit = studio.getByRole('button', { name: 'Leave' });
   await expect(exit).toBeVisible();
   await expect(studio.getByRole('group', { name: 'Plaza movement area' })).toBeFocused();
   await expect(studio.getByRole('navigation', { name: 'Plaza map' }).getByRole('button', { name: 'Travel to Workshop' })).toBeVisible();
@@ -115,7 +147,7 @@ test('20 reduced-motion computer cycles preserve plaza and studio focus', async 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const { studio, viewport } = await approachComputer(page);
   const useComputer = studio.getByRole('button', { name: 'Use computer' });
-  const exit = studio.getByRole('button', { name: 'Back to studio' });
+  const exit = studio.getByRole('button', { name: 'Leave' });
   for (let cycle = 0; cycle < 20; cycle += 1) {
     await useComputer.click({ timeout: 15_000 });
     await expect(studio.getByRole('group', { name: 'Plaza movement area' }), `entry ${cycle + 1}`).toBeFocused();
@@ -148,7 +180,7 @@ test('Escape cancels seating, startup, and the monitor transition in the live sc
     await expect(studio.getByRole('status')).toContainText(label);
     await page.keyboard.press('Escape');
     await expect(viewport).toBeFocused();
-    await expect(studio.getByRole('button', { name: 'Back to studio' })).toHaveCount(0);
+    await expect(studio.getByRole('button', { name: 'Leave' })).toHaveCount(0);
   }
 });
 
@@ -199,7 +231,7 @@ test('the plaza supports walking, fast travel, four building panels, and Escape 
     await expect(door).toBeFocused();
   }
 
-  await studio.getByRole('button', { name: 'Back to studio' }).click();
+  await studio.getByRole('button', { name: 'Leave' }).click();
   await expect(viewport).toBeFocused();
   await expect(studio.getByRole('button', { name: 'Release movement' })).toBeVisible();
 });
@@ -221,7 +253,7 @@ test('a compact plaza keeps its map, Contact, and return path available when its
   await expect(panel.getByRole('link', { name: 'Open Resume' })).toHaveAttribute('href', '/resume');
   await page.keyboard.press('Escape');
   await expect(contact).toBeFocused();
-  await studio.getByRole('button', { name: 'Back to studio' }).click();
+  await studio.getByRole('button', { name: 'Leave' }).click();
   await expect(viewport).toBeFocused();
 });
 
@@ -241,7 +273,7 @@ test.describe('plaza touch travel', () => {
     const bounds = await canvas.boundingBox();
     if (!bounds) throw new Error('The plaza does not have a canvas.');
     const x = Math.round(bounds.x + bounds.width / 2);
-    const y = Math.round(bounds.y + bounds.height * 0.27);
+    const y = Math.round(bounds.y + bounds.height * 0.4);
     const touch = await context.newCDPSession(page);
     async function swipe(endX: number, endY: number) {
       await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
@@ -266,7 +298,7 @@ test.describe('plaza touch travel', () => {
     } finally {
       await touch.detach();
     }
-    await plaza.getByRole('button', { name: 'Back to studio' }).tap();
+    await studio.getByRole('button', { name: 'Leave' }).tap();
     await expect(viewport).toBeFocused();
     await studio.getByRole('button', { name: 'Use computer' }).tap();
     await expect(plaza.getByText('Tap a building to travel there.', { exact: false })).toBeVisible({ timeout: 15000 });
@@ -275,7 +307,7 @@ test.describe('plaza touch travel', () => {
     if (!initialView) throw new Error('The reopened plaza does not have a canvas.');
     await page.touchscreen.tap(
       Math.round(initialView.x + initialView.width / 2),
-      Math.round(initialView.y + initialView.height * 0.27),
+      Math.round(initialView.y + initialView.height * 0.4),
     );
     const door = plaza.getByRole('button', { name: 'Enter Institute' });
     await expect(door).toBeVisible();
@@ -288,7 +320,7 @@ test.describe('plaza touch travel', () => {
     await expect(door).toBeFocused();
     await plaza.getByRole('button', { name: 'Travel to Contact' }).tap();
     await expect(plaza.getByText('Arrived at Contact.', { exact: true })).toBeVisible();
-    await plaza.getByRole('button', { name: 'Back to studio' }).tap();
+    await studio.getByRole('button', { name: 'Leave' }).tap();
     await expect(viewport).toBeFocused();
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
   });
@@ -310,7 +342,7 @@ test('campus art loads after the handoff and a failed GLB leaves the plaza playa
   await plaza.getByRole('button', { name: 'Travel to Workshop' }).click();
   await plaza.getByRole('button', { name: 'Enter Workshop' }).click();
   await expect(plaza.getByRole('region', { name: 'Workshop' })).toBeFocused();
-  await plaza.getByRole('button', { name: 'Back to studio' }).click();
+  await studio.getByRole('button', { name: 'Leave' }).click();
   await expect(viewport).toBeFocused();
 });
 
@@ -369,14 +401,14 @@ test('opting in to sound plays the startup cue and stays muted after reload', as
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   await settings.press('Enter');
-  await studio.getByRole('button', { name: 'Enter Srujan Universe' }).click();
+  await studio.getByRole('button', { name: 'Walk there myself' }).click();
   await expect(viewport).toBeFocused();
   await page.keyboard.press('e');
   // Distinguish a missed interaction or cue from a slow monitor transition.
   await expect(studio.getByRole('button', { name: 'Use computer' })).toBeHidden();
   const audio = page.locator('html');
   await expect(audio).toHaveAttribute('data-oscillators', '2', { timeout: 20_000 });
-  await expect(studio.getByRole('button', { name: 'Back to studio' })).toBeVisible({ timeout: 15_000 });
+  await expect(studio.getByRole('button', { name: 'Leave' })).toBeVisible({ timeout: 15_000 });
   await expect(audio).toHaveAttribute('data-oscillators', '2');
   await page.reload();
   await settings.press('Enter', { timeout: 15000 });
@@ -404,4 +436,42 @@ test('return from the plaza restores controls while animation frames are suspend
   await expect(studio.getByRole('button', { name: 'Release movement' })).toBeVisible();
   await expect(viewport).toBeFocused();
   await expect(studio.getByRole('status').getByRole('link', { name: 'Skip to info' })).toHaveCount(0);
+});
+
+test('the high quality plaza compiles its shaders and reflects again on a second visit', async ({ page }) => {
+  test.skip(software, 'The high tier needs hardware WebGL.');
+  const errors: string[] = [];
+  page.on('console', (message) => { if (/shader|WebGL|THREE\.\w*Error/i.test(message.text()) && message.type() === 'error') errors.push(message.text()); });
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.addInitScript((key) => localStorage.setItem(key, 'high'), QUALITY_STORAGE_KEY);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/#studio');
+  const studio = page.getByRole('region', { name: 'Srujan Universe', exact: true });
+  const enter = studio.getByRole('button', { name: 'Enter Srujan Universe' });
+  const plaza = studio.getByRole('region', { name: 'Plaza', exact: true });
+
+  // The stone ahead of the avatar mirrors lit windows, so it holds bright warm pixels.
+  const brightStone = async () => {
+    const png = await plaza.locator('canvas').screenshot({ scale: 'css' });
+    return page.evaluate(async (base64) => {
+      const bytes = Uint8Array.from(atob(base64), (value) => value.charCodeAt(0));
+      const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+      const context = new OffscreenCanvas(image.width, image.height).getContext('2d');
+      if (!context) throw new Error('Unable to sample the plaza.');
+      context.drawImage(image, 0, 0);
+      const { data } = context.getImageData(image.width * 0.42, image.height * 0.54, image.width * 0.2, image.height * 0.12);
+      let bright = 0;
+      for (let i = 0; i < data.length; i += 4) if ((data[i] ?? 0) > 200) bright++;
+      return bright / (data.length / 4);
+    }, png.toString('base64'));
+  };
+
+  for (const visit of [1, 2]) {
+    await enter.click({ timeout: 15000 });
+    await expect(plaza.getByText('WASD or arrows to walk. Drag to look. Press E at a door.')).toBeVisible({ timeout: 15000 });
+    await expect.poll(brightStone, { message: `reflections on visit ${visit}`, timeout: 10000 }).toBeGreaterThan(0.02);
+    await studio.getByRole('button', { name: 'Leave' }).click();
+    await studio.getByRole('button', { name: 'Release movement' }).click();
+  }
+  expect(errors).toEqual([]);
 });

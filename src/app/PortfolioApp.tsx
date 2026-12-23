@@ -86,29 +86,31 @@ function pageTitle(route: Route): string {
 export function PortfolioApp({ route = resolveRoute(window.location.pathname) }: { route?: Route }) {
   const landing = route.page === 'landing';
   return (
-    <div className="site-frame">
-      {route.page !== 'landing' && <title>{`${pageTitle(route)} | SRUJAN OS`}</title>}
-      <a className="skip-link" href="#main-content">Skip to content</a>
-      <header className={landing ? 'site-header landing-header' : 'site-header'}>
-        {landing ? <a className="header-link" href="#quick-access">Skip to info</a> : (
-          <>
-            <a className="wordmark" href="/" aria-label="SRUJAN OS home">SRUJAN OS</a>
-            <a className="header-link" href="/resume" aria-current={route.page === 'resume' ? 'page' : undefined}>Resume</a>
-          </>
-        )}
-      </header>
-      <div className="portfolio-grid" data-page={route.page}>
-        <main id="main-content" tabIndex={-1}>
-          <Page route={route} />
-        </main>
-        {!landing && <QuickAccess route={route} />}
+    <>
+      <div className="site-frame">
+        {route.page !== 'landing' && <title>{`${pageTitle(route)} | SRUJAN OS`}</title>}
+        <a className="skip-link" href="#main-content">Skip to content</a>
+        <header className={landing ? 'site-header landing-header' : 'site-header'}>
+          {landing ? <a className="header-link" href="#quick-access">Skip to info</a> : (
+            <>
+              <a className="wordmark" href="/" aria-label="SRUJAN OS home">SRUJAN OS</a>
+              <a className="header-link" href="/resume" aria-current={route.page === 'resume' ? 'page' : undefined}>Resume</a>
+            </>
+          )}
+        </header>
+        <div className="portfolio-grid" data-page={route.page}>
+          <main id="main-content" tabIndex={-1}>
+            <Page route={route} />
+          </main>
+          {!landing && <QuickAccess route={route} />}
+        </div>
       </div>
       {landing && (
         <>
           <StudioEntry />
-          <QuickAccess route={route} />
+          <div className="site-frame"><QuickAccess route={route} /></div>
         </>
       )}
-    </div>
+    </>
   );
 }

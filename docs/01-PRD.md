@@ -3,7 +3,7 @@
 Build a memorable, usable portfolio that demonstrates real-time graphics and software engineering. Audience: recruiters, clients, peers. Primary action: explore projects or download resume; secondary action: explore studio.
 ## Journey
 1. Landing: owner-approved portrait or initials placeholder, name, role, short intro, “Scroll to know more about me,” and Skip to info. Assets load progressively.
-2. Scroll into Srujan Universe, a full-viewport play section. Enter Srujan Universe activates controls and focuses the movement area. Camera moves behind the avatar. Ordinary page scrolling remains available outside the active controls.
+2. Scroll into Srujan Universe, a full-viewport play section. Enter Srujan Universe walks the avatar to the chair and continues into the plaza. Walk there myself activates controls and focuses the movement area instead. Camera stays behind the avatar. Ordinary page scrolling remains available outside the active controls.
 3. Explore one room with WASD/arrows or touch joystick; mouse drag rotates camera. Furniture and walls collide. PC highlights only within range; E or click starts interaction.
 4. Disable movement, approach the seat, align with the anchor, and animate sitting and power-on. The camera transitions into the monitor and hands off to the Srujan Universe plaza.
 5. Explore the plaza on foot, fast-travel with the map, or tap a visible building on a touch device to travel to its doorstep. Enter Institute, Company, Workshop, and Contact at their doors to read their accessible portfolio panels. Return to the studio through the existing stand-up sequence.

@@ -8,6 +8,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { drawsInSoftware } from './gpu';
+import { developing } from './grade';
 
 const VERTEX = /* glsl */ `
   varying vec2 vUv;
@@ -16,7 +17,7 @@ const VERTEX = /* glsl */ `
 type Look = { radius: number; occlusion: number; bloom: number; threshold: number; reach: number };
 
 /** `reach` is the depth in metres past which occlusion has faded into the air. */
-export const PLAZA_LOOK: Look = { radius: 0.9, occlusion: 1, bloom: 0.13, threshold: 1, reach: 38 };
+export const PLAZA_LOOK: Look = { radius: 0.9, occlusion: 1, bloom: 0.11, threshold: 1, reach: 38 };
 export const STUDIO_LOOK: Look = { radius: 0.42, occlusion: 0.9, bloom: 0.11, threshold: 0.95, reach: 30 };
 /** Exhibit boards are lit past white, so only the fittings themselves may bloom. */
 export const ROOM_LOOK: Look = { ...STUDIO_LOOK, bloom: 0.07, threshold: 2.8 };
@@ -120,9 +121,12 @@ function Chain({ look }: { look: Look }) {
   const { gl, scene, camera } = useThree();
   const chain = useMemo(() => makeChain(gl, scene, camera), [gl, scene, camera]);
   useEffect(() => () => chain.dispose(), [chain]);
+  // Bracket every draw of the frame, the plaza's mirror included, then leave other canvases alone.
+  useFrame(() => { developing.value = gl.toneMappingExposure; }, -1);
   useFrame(() => {
     const { near, far } = camera as unknown as { near: number; far: number };
     chain.render(look, near, far);
+    developing.value = 0;
   }, 1);
   return null;
 }

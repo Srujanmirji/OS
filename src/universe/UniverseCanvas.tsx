@@ -13,7 +13,7 @@ import type { AvatarSample } from '../world/AnimatedAvatar';
 import { StudioAsset } from '../world/StudioAsset';
 import { Effects, PLAZA_LOOK, ROOM_LOOK } from '../world/Effects';
 import { drawsInSoftware } from '../world/gpu';
-import { Grade } from '../world/grade';
+import { Grade, printExact } from '../world/grade';
 import { StudioQuality } from '../world/StudioQuality';
 import type { Quality } from '../preferences/quality';
 import { STRIDE_LENGTH } from '../world/avatar-fit';
@@ -127,7 +127,7 @@ function BuildingSign({ building }: { building: Building }) {
     <group position={building.position} rotation={[0, building.facing, 0]}>
       <mesh position={[0, 3.39, building.size[2] / 2 + 0.37]}>
         <planeGeometry args={[3.2, 1]} />
-        <meshBasicMaterial map={sign} toneMapped={false} fog={false} />
+        <meshBasicMaterial map={sign} toneMapped={false} fog={false} onBeforeCompile={printExact} />
       </mesh>
     </group>
   );
@@ -196,7 +196,7 @@ function Signpost() {
             {[0, Math.PI].map((turn) => (
               <mesh key={turn} position={[0.6, 0, turn ? -0.021 : 0.021]} rotation={[0, turn, 0]}>
                 <planeGeometry args={[1.26, 0.27]} />
-                <meshBasicMaterial map={texture} toneMapped={false} fog={false} />
+                <meshBasicMaterial map={texture} toneMapped={false} fog={false} onBeforeCompile={printExact} />
               </mesh>
             ))}
           </group>

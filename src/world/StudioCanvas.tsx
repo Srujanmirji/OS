@@ -20,7 +20,7 @@ import { makeMonitor } from './monitor';
 import { StudioProps } from './StudioProps';
 import { StudioAsset } from './StudioAsset';
 import { Effects, STUDIO_LOOK } from './Effects';
-import { Grade } from './grade';
+import { Grade, printExact } from './grade';
 import { StudioQuality } from './StudioQuality';
 import type { Quality } from '../preferences/quality';
 import { BlenderRoom } from './BlenderRoom';
@@ -115,7 +115,7 @@ function Room({ interaction, onPropFailure }: { interaction: Interaction; onProp
       {Object.entries(anchors).map(([name, position]) => name === 'Monitor_Surface' ? (
         <mesh key={name} name={name} position={position} {...pcEvents}>
           <planeGeometry args={[MONITOR_SIZE.width, MONITOR_SIZE.height]} />
-          <meshBasicMaterial map={monitor.texture} toneMapped={false} />
+          <meshBasicMaterial map={monitor.texture} toneMapped={false} onBeforeCompile={printExact} />
         </mesh>
       ) : <group key={name} name={name} position={position} />)}
     </>

@@ -145,7 +145,7 @@ function makeLampGlow() {
   return { geometry, material };
 }
 
-function Lamps({ lit }: { lit: boolean }) {
+function Lamps({ lit, plain }: { lit: boolean; plain: boolean }) {
   const { posts, globes, glow } = useMemo(() => ({ ...makeLampPosts(), glow: makeLampGlow() }), []);
   useEffect(() => () => [posts, globes, glow.geometry, glow.material].forEach((part) => part.dispose()), [posts, globes, glow]);
   return (
@@ -156,7 +156,7 @@ function Lamps({ lit }: { lit: boolean }) {
       <mesh geometry={globes}>
         <meshBasicMaterial color={lit ? [5, 2.9, 1.35] : [2.6, 1.7, 0.95]} fog={false} />
       </mesh>
-      <mesh {...glow} frustumCulled={false} renderOrder={2} />
+      {!plain && <mesh {...glow} frustumCulled={false} renderOrder={2} />}
       {lit && lamps.map(([x, z]) => (
         <pointLight key={`${x},${z}`} position={[x, 3.3, z]} color="#ffa75e" intensity={64} distance={18} />
       ))}
@@ -165,9 +165,10 @@ function Lamps({ lit }: { lit: boolean }) {
 }
 
 export function Dusk({ high, reducedMotion }: { high: boolean; reducedMotion: () => boolean }) {
+  const plain = useThree(({ gl }) => drawsInSoftware(gl));
   return (
     <>
-      <fogExp2 attach="fog" args={['#cfd3ea', 0.0095]} />
+      {plain ? <fog attach="fog" args={['#3a3040', 24, 170]} /> : <fogExp2 attach="fog" args={['#cfd3ea', 0.0095]} />}
       <Sky probe={high} reducedMotion={reducedMotion} />
       <hemisphereLight args={high ? ['#7d92cc', '#3b2a26', 0.35] : ['#8296d0', '#4c3a38', 1.7]} />
       <directionalLight
@@ -175,9 +176,9 @@ export function Dusk({ high, reducedMotion }: { high: boolean; reducedMotion: ()
         castShadow={high} shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.05} shadow-radius={4}
         shadow-camera-left={-28} shadow-camera-right={28} shadow-camera-top={28} shadow-camera-bottom={-28} shadow-camera-far={80}
       />
-      <directionalLight position={[AFTERGLOW.x * 30, 7, AFTERGLOW.z * 30]} color="#ff8f58" intensity={0.7} />
-      <Lamps lit={high} />
-      <Trees high={high} />
+      {!plain && <directionalLight position={[AFTERGLOW.x * 30, 7, AFTERGLOW.z * 30]} color="#ff8f58" intensity={0.7} />}
+      <Lamps lit={high} plain={plain} />
+      {!plain && <Trees high={high} />}
       {high && buildings.map((building) => {
         const [x, , z] = doorstep(building, 1.5);
         return <pointLight key={building.id} position={[x, 3.1, z]} color="#ffb574" intensity={22} distance={11} />;

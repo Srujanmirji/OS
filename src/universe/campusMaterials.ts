@@ -330,14 +330,14 @@ export function dressCampus(scene: Object3D, high: boolean, plain: boolean) {
     mesh.receiveShadow = true;
     mesh.castShadow = !/Asphalt|aving|Distant|soil/i.test(name);
     // Trees.tsx grows these beds instead.
-    if (/^Landscape.*(Foliage|Leaves|Brick)/.test(mesh.name)) mesh.visible = false;
+    if (!plain && /^Landscape.*(Foliage|Leaves|Brick)/.test(mesh.name)) mesh.visible = false;
     const wet = /^(Asphalt|Paving|Light paving)$/.test(name);
     // Meshes on the mirror plane would block the mirrored view, and wet ones
     // would sample the target while it is being drawn.
     if (wet || (/^(Plaza|Landscape)/.test(mesh.name) && /Asphalt|aving|Basalt|Graphite|Bronze|Amber|soil/i.test(name))) ground.push(mesh);
     if (name === 'Amber light') {
       material.emissive = new Color('#ffa24a');
-      material.emissiveIntensity = high ? 2.6 : 1.5;
+      material.emissiveIntensity = high ? 2.1 : 1.5;
     }
     if (name === 'Bronze') {
       material.color.set('#8a5a37');

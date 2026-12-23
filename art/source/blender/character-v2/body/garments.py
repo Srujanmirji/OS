@@ -8,6 +8,7 @@ import numpy as np
 from mathutils import Vector
 
 from bake import set_attribute
+from collar import MIDDLE
 from meshkit import (activate, bvh, copy_weights, delete_faces, join, loft, make_object, noise3, normals, points,
                      rigid, set_points, smoothstep, uv_islands)
 
@@ -168,9 +169,59 @@ def open_edges(obj):
     return {v for key, n in uses.items() if n == 1 for v in key}
 
 
+CUFFS = {}
+
+
+def seat_wrists(body):
+    """Keep the wrist inside the cuff opening, so the skin never cuts through the band."""
+    co = points(body)
+    for side, sign in (('l', 1), ('r', -1)):
+        cuff = CUFFS[side]
+        rel = co - cuff['origin']
+        along, p, q = (rel @ axis for axis in cuff['axes'])
+        size = np.hypot(p, q)
+        limit = np.interp(np.arctan2(q, p), cuff['turn'], cuff['edge'], period=2 * np.pi) - .0065
+        inside = (co[:, 0] * sign > .15) * smoothstep(cuff['end'] + .022, cuff['end'] + .004, along)
+        scale = 1 + (np.minimum(1, limit / np.maximum(size, 1e-6)) - 1) * inside
+        co = co + rel_flat(rel, cuff['axes'][0]) * (scale - 1)[:, None]
+    set_points(body, co)
+
+
+def clear_shoes(shoes, *cloth):
+    """Open each hem to one smooth outline that falls outside the heel and sides of the sneaker."""
+    shoe, bins = points(shoes), 48
+    grid = (np.arange(bins) + .5) / bins * 2 * np.pi - np.pi
+    low = min(points(obj)[:, 2].min() for obj in cloth)
+    for sign in (1, -1):
+        hub = np.array([sign * .139, .014])
+        near = shoe[(shoe[:, 0] * sign > 0) & (shoe[:, 2] > low - .004)][:, :2] - hub
+        spin, size = np.arctan2(near[:, 1], near[:, 0]), np.hypot(*near.T)
+        gap = np.abs((spin[:, None] - grid + np.pi) % (2 * np.pi) - np.pi)
+        need = np.where(gap < .16, size[:, None], 0).max(0) + .0035
+        kernel = np.exp(-(np.arange(-6, 7) / 2.5) ** 2)
+        for obj in cloth:
+            co = points(obj)
+            rel = co[:, :2] - hub
+            size, spin = np.hypot(*rel.T), np.arctan2(rel[:, 1], rel[:, 0])
+            low_leg = (co[:, 0] * sign > 0) & (co[:, 2] < .20)
+            hem = low_leg & (co[:, 2] < low + .03)
+            order = np.argsort(spin[hem])
+            have = np.interp(grid, spin[hem][order], size[hem][order], period=2 * np.pi)
+            push = np.clip(need - have, 0, .012) * smoothstep(-.03, .01, hub[1] + have * np.sin(grid))
+            push = np.convolve(np.r_[push[-6:], push, push[:6]], kernel / kernel.sum(), 'valid')
+            grow = np.interp(spin, grid, push, period=2 * np.pi) * smoothstep(.19, low + .02, co[:, 2]) * low_leg
+            co[:, :2] += rel * (grow / np.maximum(size, 1e-6))[:, None]
+            set_points(obj, co)
+
+
+def rel_flat(rel, axis):
+    """The part of each vector across the axis."""
+    return rel - (rel @ axis)[:, None] * axis
+
+
 def cuffs(shirt, rig):
     """Barrel cuffs: a stiff band, a step where the sleeve gathers into it, and a turned edge."""
-    distance = np.full(len(shirt.data.vertices), 1.)
+    distance, bands = np.full(len(shirt.data.vertices), 1.), []
     for side in 'lr':
         bone = rig.data.bones[f'lowerarm_{side}']
         axis = (bone.tail_local - bone.head_local).normalized()
@@ -181,7 +232,6 @@ def cuffs(shirt, rig):
         along = (co - wrist) @ np.array(axis)
         end = along[on_side].max()
         near = on_side & (along > end - .085)
-        distance = np.r_[distance, np.zeros(len(along) - len(distance))]
         distance[on_side] = (end - along)[on_side]
         rel = co - wrist - along[:, None] * np.array(axis)
         middle = rel[near & (along > end - .05)].mean(0)
@@ -193,42 +243,43 @@ def cuffs(shirt, rig):
         gather = near & ~band
         new = np.where(gather, radius + .0028 * smoothstep(end - .085, end - .062, along) * (along < end - .058), new)
         co = np.where(near[:, None], wrist + along[:, None] * np.array(axis) + middle + rel * (new / np.maximum(radius, 1e-6))[:, None], co)
-        # Level the wavy pack hem: slide the band along the arm so the cuff ends in one plane.
-        rim = [v for v in np.nonzero(near)[0] if v in open_edges(shirt)]
+        set_points(shirt, co)
+        # The pack hem is ragged: cut it off and sew on a clean modelled band.
         a = np.array(axis)
         u = np.cross(a, [0, 1, 0])
         u /= np.linalg.norm(u)
         w = np.cross(a, u)
-        spin = np.arctan2((co - wrist) @ w - middle @ w, (co - wrist) @ u - middle @ u)
-        order = np.argsort(spin[rim])
-        offset = np.interp(spin, spin[rim][order], (along[rim].mean() - along[rim])[order], period=2 * np.pi)
-        co = co + a * (offset * near * smoothstep(end - .062, along[rim].min(), along))[:, None]
+        rel = co - wrist - middle
+        spin, size = np.arctan2(rel @ w, rel @ u), np.hypot(rel @ w, rel @ u)
+        turn = np.linspace(-np.pi, np.pi, 22, endpoint=False)
+        edge = np.array([size[band][np.abs((spin[band] - t + np.pi) % (2 * np.pi) - np.pi) < .45].mean() for t in turn])
+        for _ in range(3):
+            edge = .5 * edge + .25 * (np.roll(edge, 1) + np.roll(edge, -1))
+        # The sleeve end slips inside the band.
+        inside = on_side & (along > end - .0615)
+        limit = np.interp(spin, turn, edge, period=2 * np.pi) - .0045
+        squeeze = np.minimum(1, limit / np.maximum(size, 1e-6))
+        co = np.where(inside[:, None], co + rel_flat(rel, a) * (squeeze - 1)[:, None], co)
         set_points(shirt, co)
-        bm = bmesh.new()
-        bm.from_mesh(shirt.data)
-        edge = min((r for r in rim_loops(bm)), key=lambda r: (sum((v.co for e in r for v in e.verts), Vector()) / (2 * len(r)) - Vector(wrist)).length)
-        hub = sum((v.co for e in edge for v in e.verts), Vector()) / (2 * len(edge))
-        bm.verts.index_update()
-        for inset, back in ((.90, .001), (.84, .022)):
-            out = bmesh.ops.extrude_edge_only(bm, edges=edge)['geom']
-            for v in (g for g in out if isinstance(g, bmesh.types.BMVert)):
-                v.co = hub + (v.co - hub) * inset - axis * back
-            edge = [g for g in out if isinstance(g, bmesh.types.BMEdge)]
-        bm.verts.ensure_lookup_table()
-        bm.faces.ensure_lookup_table()
-        count = len(along)
-
-        def zone(face):
-            if any(v.index >= count for v in face.verts):
-                return 2
-            return int(all(on_side[v.index] for v in face.verts) and np.mean([along[v.index] for v in face.verts]) > end - .058)
-        for e in bm.edges:
-            if len(e.link_faces) == 2 and zone(e.link_faces[0]) != zone(e.link_faces[1]):
-                e.seam = True
-        bm.normal_update()
-        bm.to_mesh(shirt.data)
-        bm.free()
-    set_attribute(shirt, 'cuff', np.r_[distance, np.zeros(len(shirt.data.vertices) - len(distance))])
+        CUFFS[side] = dict(origin=wrist + middle, axes=(a, u, w), turn=turn, edge=edge, end=end)
+        ring = lambda grow, back: wrist + middle + (end - back) * a + (edge + grow)[:, None] * (np.cos(turn)[:, None] * u + np.sin(turn)[:, None] * w)
+        rows = ((-.0050, .064), (.0012, .0600), (.0026, .0580), (.0022, .0300), (.0020, .0022), (.0010, 0), (-.0010, .0004), (-.0030, .022))
+        v, f = loft([ring(*r) for r in rows])
+        sewn = make_object('Shirt', v, f, [(0, 0)] * (4 * len(f)))
+        activate(sewn)
+        bpy.ops.object.mode_set(mode='EDIT')
+        bpy.ops.mesh.select_all(action='SELECT')
+        bpy.ops.mesh.normals_make_consistent(inside=False)
+        bpy.ops.object.mode_set(mode='OBJECT')
+        for key in sewn.data.edges:  # one seam under the arm lets the tube unroll flat
+            key.use_seam = key.vertices[0] % len(turn) == key.vertices[1] % len(turn) == 0
+        set_attribute(sewn, 'cuff', np.repeat([r[1] for r in rows], len(turn)))
+        set_attribute(sewn, 'side', [1 if side == 'l' else 2] * len(f), 'FACE')
+        copy_weights(sewn, shirt, rig)
+        bands.append(sewn)
+    set_attribute(shirt, 'cuff', distance)
+    delete_faces(shirt, lambda face: max(distance[v.index] for v in face.verts) > .040)
+    join(shirt, *bands)
 
 
 def ring_radius(co, z, centre, thickness=.012, bins=48):
@@ -259,24 +310,23 @@ def leg_frame(co, rig):
     return out
 
 
-def drape(co, normal, rig):
-    """Pressed crease, knee and hem folds as offsets along the normal (metres)."""
+def drape(co, rig):
+    """Pressed crease and the few folds tailored wool really makes, as offsets along the normal (metres)."""
     lateral, depth = leg_frame(co, rig).T
     z = authored(co[:, 2])
     leg = smoothstep(.93, .80, z)
-    crease = np.exp(-(lateral / .006) ** 2) * leg * (.0036 - .0012 * (depth > 0))
-    side = np.exp(-(lateral / .03) ** 2) * leg * .002
-    warp = co + .02 * np.c_[noise3(co, 9, 1), noise3(co, 9, 2), noise3(co, 9, 3)]
-    stretched = warp * [1, 1, 2.1]
-    broad = noise3(stretched, 13, 4)
-    fine = noise3(stretched + [0, 0, .7], 27, 5)
-    ridge = 1 - 2 * np.abs(noise3(warp * [.8, .8, 2.6], 15, 6))
-    hem = smoothstep(.27, .10, z)
-    knee = np.exp(-((z - .50) / .10) ** 2)
-    crotch = np.exp(-((z - .83) / .08) ** 2) * smoothstep(.13, .02, np.abs(co[:, 0]))
-    folds = (.0016 + .0050 * hem + .0030 * knee + .0030 * crotch) * (.6 * broad + .5 * ridge) + .0009 * fine
-    folds *= smoothstep(1.0, .93, z)
-    return crease + side + folds
+    crease = np.exp(-(lateral / .005) ** 2) * leg * (.0040 - .0014 * (depth > 0))
+    side = np.exp(-(lateral / .026) ** 2) * leg * .0024
+    warp = co + .012 * np.c_[noise3(co, 9, 1), noise3(co, 9, 2), noise3(co, 9, 3)]
+    height, back, front = authored(warp[:, 2]), smoothstep(.0, .05, depth), smoothstep(.01, -.04, depth)
+    ridge = lambda at, width: np.exp(-((height - at) / width) ** 2)
+    # Two folds behind the knee, one break over the shoe, soft diagonal pulls at the crotch.
+    knee = back * smoothstep(.075, .02, np.abs(lateral)) * (.0022 * ridge(.520 + .35 * lateral, .010) - .0022 * ridge(.499 + .35 * lateral, .010) + .0018 * ridge(.472 - .30 * lateral, .011))
+    brk = front * (.0030 * ridge(.158 + .35 * np.abs(lateral), .018) - .0034 * ridge(.122 + .35 * np.abs(lateral), .014))
+    x = np.abs(warp[:, 0])
+    pull = np.sin((height + .75 * x) * 2 * np.pi / .034) * np.exp(-((height - .845) / .045) ** 2) * smoothstep(.0, .03, x) * smoothstep(.12, .05, x)
+    calm = noise3(warp * [1, 1, .55], 8, 4) * .0016 * smoothstep(1.0, .90, z)
+    return crease + side + knee + brk + .0007 * pull + calm
 
 
 def shape_trousers(trousers, jeans_co, rig):
@@ -292,9 +342,9 @@ def shape_trousers(trousers, jeans_co, rig):
     ratio = np.interp(angle, grid, want / have, period=2 * np.pi)
     gain = 1 + (np.clip(ratio, .95, 1.25) - 1) * smoothstep(.84, .95, z) * top
     co[:, :2] = centre[:2] + rel[:, :2] * gain[:, None]
-    # Tailored taper: ease the calf in and widen the hem to rest on the sneaker.
+    # Tailored taper: slim from the thigh to a narrower hem, with a slight nip under the knee.
     offset = leg_frame(co, rig)
-    ease = 1 - .09 * np.exp(-((z - .42) / .12) ** 2) - .08 * np.exp(-((z - .20) / .12) ** 2)
+    ease = 1 - .05 * smoothstep(.72, .50, z) - .07 * np.exp(-((z - .42) / .08) ** 2) - .05 * smoothstep(.42, .20, z) + .03 * smoothstep(.14, .07, z)
     legs = z < .78
     co[legs, :2] += (offset * (ease - 1)[:, None])[legs]
     co[:, 2] -= .010 * smoothstep(.2, .06, z)
@@ -326,11 +376,17 @@ def shape_trousers(trousers, jeans_co, rig):
     bpy.ops.object.modifier_apply(modifier='Density')
     for obj in (sculpt, trousers):
         co = points(obj)
-        set_points(obj, co + normals(obj) * drape(co, None, rig)[:, None])
+        set_points(obj, co + normals(obj) * drape(co, rig)[:, None])
     activate(trousers)
     trousers.modifiers.new('Budget', 'DECIMATE').ratio = .62
     bpy.ops.object.modifier_move_to_index(modifier='Budget', index=0)
     bpy.ops.object.modifier_apply(modifier='Budget')
+    # Slivers left by the reduction tear first when he sits.
+    bm = bmesh.new()
+    bm.from_mesh(trousers.data)
+    bmesh.ops.remove_doubles(bm, verts=[v for v in bm.verts if abs(v.co.x) < .06 and v.co.z < FIT['belt'] - .06], dist=.005)
+    bm.to_mesh(trousers.data)
+    bm.free()
     return sculpt
 
 
@@ -338,15 +394,23 @@ def make_belt(trousers, rig):
     """Leather strap, metal frame buckle with prong, and six cloth loops."""
     co = points(trousers)
     centre = np.array([0, -.02, 0])
-    grid, radius = ring_radius(co, FIT['belt'], centre, .02, 64)
-    grid = grid - np.pi / 2
-    radius = np.interp(grid, *ring_radius(co, FIT['belt'], centre, .02, 64), period=2 * np.pi)
+    grid = np.linspace(-np.pi, np.pi, 64, endpoint=False) - np.pi / 2
+    tree = bvh(trousers)
+
+    def reach(angle):
+        """Outermost trouser cloth under the strap, seen from the waist outwards."""
+        d = Vector((math.cos(angle), math.sin(angle), 0))
+        hits = [tree.ray_cast(Vector((*centre[:2], FIT['belt'] + h)) + d * .4, -d)[0] for h in (-.015, -.010, -.005, 0, .004)]
+        return max((Vector((h.x, h.y, 0)) - Vector((*centre[:2], 0))).length for h in hits if h)
+    radius = np.array([reach(a) for a in grid])
+    for _ in range(3):  # leather bridges hollows but never cuts in
+        radius = np.maximum(radius, .5 * radius + .25 * (np.roll(radius, 1) + np.roll(radius, -1)))
     direction = np.c_[np.cos(grid), np.sin(grid), np.zeros_like(grid)]
 
     def ring(extra, height):
         return centre + direction * (radius + extra)[:, None] + [0, 0, FIT['belt'] + height]
     h = BELT_HALF
-    strap = [ring(.001, -h), ring(.0050, -h), ring(.0062, -h + .002), ring(.0062, h - .002), ring(.0050, h), ring(.001, h)]
+    strap = [ring(-.004, -h), ring(.0030, -h), ring(.0044, -h + .002), ring(.0044, h - .002), ring(.0030, h), ring(-.004, h)]
     verts, faces = loft(strap)
     n = len(grid)
     uvs = [(((i % n) + (corner in (1, 2))) / n, (r + (corner > 1)) / 5) for r in range(5) for i in range(n) for corner in range(4)]
@@ -354,7 +418,7 @@ def make_belt(trousers, rig):
     front = centre[1] - np.interp(-np.pi / 2, grid, radius, period=2 * np.pi)
 
     pieces = []
-    y = front - .0085
+    y = front - .0068
 
     def tube(loop, r, sides=6, name='Buckle'):
         rings = []
@@ -383,7 +447,7 @@ def make_belt(trousers, rig):
         d = np.array([math.cos(a), math.sin(a), 0])
         side = np.array([-d[1], d[0], 0]) * .005
         r = np.interp(a, grid, radius, period=2 * np.pi)
-        profile = [(-.012, -h - .007), (.0052, -h - .005), (.0078, -h + .003), (.0078, h - .003), (.0052, h + .004), (-.012, h + .006)]
+        profile = [(-.012, -h - .008), (.0014, -h - .006), (.0060, -h + .002), (.0060, h - .003), (.0036, h + .003), (-.012, h + .005)]
         rings = [np.array([centre + d * (r + e) + s * side + [0, 0, FIT['belt'] + z] for e, z in profile]) for s in (-1, 1)]
         v, f = loft(rings, closed=False)
         loops.append(make_object('Loops', v, [t[::-1] for t in f], [(.5, .5)] * (4 * len(f))))
@@ -397,8 +461,8 @@ def make_buttons(shirt, rig):
     """Four-hole shirt buttons on the placket and one per cuff."""
     tree = bvh(shirt)
     discs = []
-    for z in np.array((1.262, 1.185, 1.108, 1.033)) * FIT['belt'] / .990:
-        hit, normal, *_ = tree.ray_cast(Vector((.004, -.6, z)), Vector((0, 1, 0)))
+    for z in (1.350, 1.264, 1.178, 1.092, 1.006):
+        hit, normal, *_ = tree.ray_cast(Vector((MIDDLE, -.6, z)), Vector((0, 1, 0)))
         discs.append((hit, normal))
     out = []
     for centre, normal in discs:
@@ -412,86 +476,161 @@ def make_buttons(shirt, rig):
     return buttons
 
 
-def shape_shoes(shoes):
-    """Drop most of the pack sock and swell the lowest band into a cupsole."""
+def shoe_middle(y):
+    """x of the lacing line on his left shoe."""
+    return np.interp(y, (-.17, -.09, -.03), (.134, .127, .119))
+
+
+def shape_shoes(shoes, rig):
+    """Pack sneaker upper on a modelled cupsole, with lace bars. Returns the sole and the laces."""
+    delete_faces(shoes, lambda f: f.calc_center_median().z < .122)
+    tree = bvh(shoes)
     co = points(shoes)
-    delete_faces(shoes, lambda f: f.calc_center_median().z < .150)
-    co = points(shoes)
-    n = normals(shoes)
-    floor = co[:, 2].min()
-    flat = n * [1, 1, 0]
-    flat /= np.maximum(np.linalg.norm(flat, axis=1, keepdims=True), 1e-6)
-    band = smoothstep(.040, .030, co[:, 2] - floor) * smoothstep(-.9, -.3, n[:, 2])
-    co = co + flat * (band * .0045)[:, None]
-    set_points(shoes, co)
-    return shoes
+    left = co[(co[:, 0] > 0) & (co[:, 2] < .045)]
+    centre = np.array([.141, -.054])
+    turn = np.linspace(0, 2 * np.pi, 36, endpoint=False)
+    rel = (left[:, :2] - centre) * [1, .43]
+    angle, radius = np.arctan2(rel[:, 1], rel[:, 0]), np.hypot(rel[:, 0], rel[:, 1])
+    edge = np.array([radius[np.abs((angle - a + np.pi) % (2 * np.pi) - np.pi) < .16].max() for a in turn])
+    edge = .5 * edge + .25 * (np.roll(edge, 1) + np.roll(edge, -1))
+    plan = np.c_[np.cos(turn) * edge, np.sin(turn) * edge / .43]
+    spring = .007 * smoothstep(-.150, -.200, centre[1] + plan[:, 1]) + .003 * smoothstep(.065, .090, centre[1] + plan[:, 1])
+    unit = plan / np.linalg.norm(plan, axis=1, keepdims=True)
+    rings = [np.c_[centre + plan + unit * out, lift + spring * fade]
+             for out, lift, fade in ((-.0035, 0, 1), (.0012, .0030, 1), (.0022, .0150, .8), (.0014, .0265, .6), (-.0004, .0285, .6), (-.0060, .0270, .6))]
+    v, f = loft(rings)
+    f.append(tuple(range(len(turn)))[::-1])
+    soles = [make_object('Soles', v, f, [(0, 0)] * sum(map(len, f)))]
+    bars = []
+    for i, y in enumerate(np.linspace(-.118, -.050, 6)):
+        spine = []
+        for s in np.linspace(-1, 1, 6):
+            x = shoe_middle(y) + s * .0185
+            hit, normal, *_ = tree.ray_cast(Vector((x, y + .003 * s * (-1) ** i, .3)), Vector((0, 0, -1)))
+            spine.append((np.array(hit), np.array(normal), s))
+        rings = []
+        for hit, normal, s in spine:
+            lift = .0022 * (1 - s ** 6) - .0014 * s ** 6
+            along = np.cross([1, 0, 0], normal)
+            rings.append(np.array([hit - normal * .0012 - along * .0030, hit + normal * lift - along * .0016,
+                                   hit + normal * lift + along * .0016, hit - normal * .0012 + along * .0030]))
+        v, f = loft(rings, closed=False)
+        bars.append(make_object('Laces', v, [q[::-1] for q in f], [(0, 0)] * (4 * len(f))))
+    out = []
+    for group in (soles, bars):
+        obj = join(*group)
+        v = points(obj) * [-1, 1, 1]
+        faces = [tuple(p.vertices)[::-1] for p in obj.data.polygons]
+        obj = join(obj, make_object(obj.name, v, faces, [(0, 0)] * sum(map(len, faces))))
+        activate(obj)
+        bpy.ops.object.mode_set(mode='EDIT')
+        bpy.ops.mesh.select_all(action='SELECT')
+        bpy.ops.mesh.normals_make_consistent(inside=False)
+        bpy.ops.object.mode_set(mode='OBJECT')
+        out.append(obj)
+    # The upper below the top of the sole is hidden inside it.
+    delete_faces(shoes, lambda f: max(v.co.z for v in f.verts) > .0245)
+    for obj in out:
+        copy_weights(obj, shoes, rig)
+    return out
+
+
+EAR = {}
+
+
+def find_ear(body):
+    """Where his left ear meets the head, for the temple of the glasses."""
+    index = body.vertex_groups['ears'].index
+    co = np.array([v.co[:] for v in body.data.vertices if v.co.x > 0 and any(g.group == index and g.weight > .3 for g in v.groups)])
+    EAR.update(front=co[:, 1].min(), back=co[:, 1].max(), top=co[:, 2].max(), root=co[:, 0].min())
 
 
 def optical(lens):
     """Analytic normals of the curved lens, so reflections sweep cleanly across the coarse mesh."""
-    lens.data.normals_split_custom_set_from_vertices([Vector((9 * v.co.x, -1, .5 * (v.co.z - lens.data.vertices[0].co.z) - .04)).normalized() for v in lens.data.vertices])
+    co = points(lens)
+    middle = (co.min(0) + co.max(0)) / 2
+    lens.data.normals_split_custom_set_from_vertices(
+        [Vector((5 * x + 9 * (x - middle[0]), -1, 7 * (z - middle[2]) - .03)).normalized() for x, _, z in co])
 
 
 def make_glasses(eye, tree, rig):
-    """Rectangular black sunglasses around the eye centre (his left eye, x > 0)."""
-    count = 24
-    half_w, half_h = .0258, .0180
-    cx, cz = .0338, eye[2] - .0010
-    front = eye[1] - .0222
-    t = np.linspace(0, 2 * np.pi, count, endpoint=False)
+    """One-piece black sunglasses: straight brow bar, flush keyhole bridge, lenses narrower at the bottom."""
+    count = 28
+    half_w, half_h = .0266, .0194
+    cx, cz = .0347, eye[2] - .0045
+    front = eye[1] - .0218
+    t = np.linspace(0, 2 * np.pi, count, endpoint=False) + np.pi / count
 
-    def outline(grow):
+    def outline(grow=0., top=0.):
+        """Lens edge pushed out by grow; the rim is heavier along the brow by top."""
         c, s = np.cos(t), np.sin(t)
-        x = np.sign(c) * np.abs(c) ** .42 * (half_w + grow)
-        z = np.sign(s) * np.abs(s) ** .46 * (half_h + grow)
-        x = x * (1 + .055 * z / half_h) + .0012 * z / half_h
-        return x, z
+        bend = np.where(s > 0, .34, .58)  # square shoulders, softer lower corners
+        x = np.sign(c) * np.abs(c) ** bend * half_w
+        z = np.sign(s) * np.abs(s) ** bend * half_h
+        fall = (1 - z / half_h) / 2  # 0 at the brow, 1 at the bottom
+        x = x - fall * np.where(x > 0, .0040, -.0050) * np.abs(x) / half_w
+        z = z + .0010 * (x / half_w) * (1 - fall)
+        size = np.hypot(x / half_w, z / half_h)
+        return x + grow * x / half_w / size, z + (grow + top * (1 - fall) ** 2) * z / half_h / size
 
     def place(x, z, y):
         gx = cx + x
-        return np.c_[gx, front + y + 3.0 * gx ** 2 + .10 * (z + .02) * .6, cz + z]
-    rings = [place(*outline(0), .0032), place(*outline(0), -.0004), place(*outline(.0006), -.0012),
-             place(*outline(.0024), -.0012), place(*outline(.0031), -.0002), place(*outline(.0031), .0036), place(*outline(0), .0036)]
+        return np.c_[gx, front + y + 2.6 * gx ** 2 + .06 * (z + .02), cz + z]
+    rings = [place(*outline(), .0030), place(*outline(), -.0002), place(*outline(.0004), -.0010),
+             place(*outline(.0021, .0014), -.0010), place(*outline(.0026, .0017), -.0004), place(*outline(.0026, .0017), .0034)]
     v, f = loft(rings)
     parts = [make_object('Frame', v, [q[::-1] for q in f], [(0, 0)] * (4 * len(f)))]
-    x, z = outline(.0004)
-    lens = [place(x * k, z * k, .0010 - .0012 * (1 - k * k)) for k in (1, .66, .33)]
+    x, z = outline(.0003)
+    lens = [place(x * k, z * k, .0012 - .0014 * (1 - k * k)) for k in (1, .62)]
     v, f = loft(lens)
-    f.append(tuple(range(2 * count, 3 * count)))
+    f.append(tuple(range(count, 2 * count)))
     lenses = [make_object('Lens', v, f, [(0, 0)] * sum(map(len, f)))]
     optical(lenses[0])
-    # Temple: a tapered bar from the hinge to the top of the ear, then a short hook.
-    def ground(y, z, guess):
+    # Temple: starts flush in the outer top corner, tapers, and hugs the head behind the ear.
+
+    def ground(y, z):
         hit = tree.ray_cast(Vector((.2, y, z)), Vector((-1, 0, 0)))[0]
-        return max(guess, hit.x + .0045) if hit else guess
-    hinge = place(np.array([half_w + .003]), np.array([half_h * .62]), .002)[0]
-    spine = [hinge + [-.001, .001, 0], hinge + [.0035, .004, 0], hinge + [.0045, .016, 0]]
-    for y in (-.105, -.085, -.068):
-        spine.append(np.array([ground(y, hinge[2], hinge[0]), y, hinge[2] + .0006]))
-    spine += [np.array([.0775, -.050, hinge[2] + .001]), np.array([.0800, -.034, hinge[2] - .004]), np.array([.0800, -.022, hinge[2] - .018])]
-    heights = [.0062, .0060, .0052, .0044, .0040, .0036, .0032, .0030, .0026]
+        return hit.x if hit else .07
+    ear = EAR
+    hinge = place(np.array([half_w + .0015]), np.array([half_h * .66]), .0008)[0]
+    over = np.array([ear['root'] + .0030, ear['front'] + .012, ear['top'] + .0035])
+    spine = [hinge, hinge + [.0030, .0022, 0], hinge + [.0040, .0080, 0]]
+    for k in (.35, .7):
+        p = spine[2] * (1 - k) + over * k
+        spine.append(np.array([max(p[0], ground(p[1], p[2]) + .0030), p[1], p[2]]))
+    spine.append(over)
+    for back, drop in ((.009, .0018), (.016, .0075), (.020, .0155), (.022, .0230)):
+        y, z = over[1] + back, over[2] - drop
+        spine.append(np.array([min(ground(y, z), ear['root'] + .004) + .0022, y, z]))
+    heights = [.0044, .0043, .0040, .0033, .0028, .0025, .0023, .0021, .0019, .0011]
+    widths = [.0014, .0015, .0016, .0015, .0014, .0014, .0013, .0013, .0012, .0008]
     rings = []
-    for p, h in zip(spine, heights):
-        w = .0018
-        rings.append(np.array([p + [w, 0, h], p + [w * 1.2, 0, 0], p + [w, 0, -h], p + [-w, 0, -h], p + [-w, 0, h]]))
+    for i, (p, h, w) in enumerate(zip(spine, heights, widths)):
+        ahead = spine[min(i + 1, len(spine) - 1)] - spine[max(i - 1, 0)]
+        up = np.cross([1., 0, 0], ahead)
+        up = up / np.linalg.norm(up) if i > 2 else np.array([0, 0, 1.])
+        side = np.array([1., 0, 0]) if i else np.array([0, -1., 0])
+        rings.append(np.array([p + a * w * side + b * h * up for a, b in ((.6, 1), (1, .5), (1, -.5), (.6, -1), (-.8, -1), (-.8, 1))]))
     v, f = loft(rings)
-    f += [(0, 1, 2, 3, 4), tuple(len(v) - k for k in (1, 2, 3, 4, 5))]
+    f += [tuple(range(6)), tuple(len(v) - k for k in range(1, 7))]
     parts.append(make_object('Frame', v, f, [(0, 0)] * sum(map(len, f))))
-    for obj in parts + lenses:
-        bpy.context.view_layer.update()
+    bpy.context.view_layer.update()
     mirrored = []
     for obj in parts + lenses:
         v = points(obj) * [-1, 1, 1]
         faces = [tuple(p.vertices)[::-1] for p in obj.data.polygons]
         mirrored.append(make_object(obj.name.split('.')[0], v, faces, [(0, 0)] * sum(map(len, faces))))
     optical(mirrored[2])
-    inner = cx - half_w
+    # Bridge: a solid block between the rims, level with the brow bar, arched underneath.
+    inner = cx - half_w + .0022
+    roof = cz + half_h + .0024
     arch = []
     for s in np.linspace(-1, 1, 9):
-        x = s * (inner + .001)
-        zc = cz + half_h * .50 + .0030 * (1 - s * s)
-        y = front + 3.0 * x * x - .0004
-        arch.append(np.array([[x, y - .0012, zc + .0036], [x, y - .0016, zc], [x, y - .0012, zc - .0036], [x, y + .0032, zc - .0032], [x, y + .0032, zc + .0032]]))
+        x = s * inner
+        low = cz + half_h * .30 + .0066 * (1 - s * s) ** .7
+        top = roof - .0010 * (1 - s * s) - .0010 * abs(s)
+        y = front + 2.6 * x * x + .06 * (half_h + .02) - .0004
+        arch.append(np.array([[x, y - .0002, top], [x, y - .0008, top - .0010], [x, y - .0014, low + .0010], [x, y - .0008, low], [x, y + .0034, low], [x, y + .0034, top]]))
     v, f = loft(arch)
     bridge = make_object('Frame', v, [q[::-1] for q in f], [(0, 0)] * (4 * len(f)))
     frame = join(parts[0], parts[1], mirrored[0], mirrored[1], bridge)

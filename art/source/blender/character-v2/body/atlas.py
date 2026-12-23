@@ -79,7 +79,7 @@ def save(array, path, data=False):
     image.pixels.foreach_set(rgba.ravel())
     image.filepath_raw = str(path)
     image.file_format = 'WEBP'
-    image.save(quality=84)
+    image.save(quality=84 if path.stem.endswith('base') else 70)
     bpy.data.images.remove(image)
     out = bpy.data.images.load(str(path))
     out.colorspace_settings.name = 'Non-Color' if data else 'sRGB'
@@ -130,13 +130,13 @@ def strand_atlas(size=1024):
     height = np.maximum(depth, 0).reshape(H, size, ss).mean(2)
     solid = cover > .05
     tone = np.where(solid, tone, .45)
-    dark, light = linear(hexa('#090707')), linear(hexa('#2a211c'))
+    dark, light = linear(hexa('#08080a')), linear(hexa('#1c1c20'))
     root = (.55 + .45 * np.clip(v / .25, 0, 1))[:, None]
     base = srgb(dark + (light - dark) * (np.clip(tone, 0, 1) * root)[..., None] ** 1.5)
     rgba = np.dstack([base, np.clip(cover * 1.25, 0, 1)])
     normal = to_normal(blur(height * cover, .6), 1.6)
     ao = (.62 + .38 * np.clip(v / .35, 0, 1))[:, None] * (.72 + .28 * height)
-    orm = np.dstack([ao, .72 - .10 * tone, np.zeros_like(ao)])
+    orm = np.dstack([ao, .74 - .08 * tone, np.zeros_like(ao)])
     return rgba, normal, orm
 
 

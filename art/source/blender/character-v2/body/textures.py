@@ -11,7 +11,7 @@ import paint
 from meshkit import activate, join, points
 
 ROLES = {'Skin': ('Body', 'Eyes'), 'Shirt': ('Shirt', 'Buttons'), 'Trousers': ('Trousers', 'Loops'),
-         'Gear': ('Belt', 'Buckle', 'Shoes', 'Frame', 'Lens'), 'Hair': ('Cards', 'Shell', 'Brows')}
+         'Gear': ('Belt', 'Buckle', 'Shoes', 'Frame', 'Lens', 'Laces', 'Soles'), 'Hair': ('Cards', 'Shell', 'Brows')}
 DRAFT = int(os.environ.get('CHAR_DRAFT', 1))  # 2 bakes at half size for quick looks
 SIZES = {'Skin': 2048 // DRAFT, 'Shirt': 2048 // DRAFT, 'Trousers': 2048 // DRAFT, 'Gear': 1024, 'Hair': 1024}
 
@@ -31,7 +31,7 @@ def smart_uv(obj):
 
 def assemble(parts):
     """One object per material, each vertex tagged with its part number."""
-    for name in ('Buttons', 'Loops', 'Belt', 'Buckle', 'Frame', 'Lens'):
+    for name in ('Buttons', 'Loops', 'Belt', 'Buckle', 'Frame', 'Lens', 'Laces', 'Soles'):
         smart_uv(parts[name])
     joined = {}
     for role, names in ROLES.items():
@@ -44,9 +44,6 @@ def assemble(parts):
     skin = joined['Skin']
     for attribute, group in (('lips', 'lips'), ('nail', 'fingernails'), ('ears', 'ears')):
         bake.set_attribute(skin, attribute, group_weight(skin, group))
-    gear = joined['Gear']
-    height = points(gear)[:, 2]
-    bake.set_attribute(gear, 'sole', height)
     return joined
 
 
@@ -91,7 +88,7 @@ def layout(joined, rig):
             bake.island_transform(obj, islands, scale_for=lambda k, i: 1 if heavy[k] > 1.3 else .72)
         elif role == 'Gear':
             kind = [part[obj.data.polygons[i[0]].vertices[0]] for i in islands]
-            bake.island_transform(obj, islands, scale_for=lambda k, i: {0: .8, 1: 1.3, 2: 1, 3: 1.2, 4: 1}[int(round(kind[k]))])
+            bake.island_transform(obj, islands, scale_for=lambda k, i: {0: .8, 1: 1.2, 2: 1.1, 3: 1.0, 4: .7, 5: 1.1, 6: .8}[int(round(kind[k]))])
         bake.pack(obj, rotate=role in ('Gear', 'Skin'))
 
 
@@ -115,21 +112,23 @@ def trouser_seams(obj, rig):
     bm.free()
 
 
-def stripe_phase(shirt):
-    """Per-corner phase that centres a gap between stripes on the placket and on every other panel."""
-    mesh = shirt.data
-    layer = mesh.uv_layers['Atlas'].data
-    mesh.uv_layers.active = mesh.uv_layers['Atlas']
-    scale = density(shirt)
-    co = points(shirt)
-    phase = np.zeros(len(mesh.loops), np.float32)
-    for island in bake.uv_islands(mesh):
-        loops = [l for f in island for l in mesh.polygons[f].loop_indices]
-        x = np.array([co[mesh.loops[l].vertex_index][0] for l in loops])
-        u = np.array([layer[l].uv.x for l in loops])
-        centre = u[np.abs(x) < .008].mean() if (np.abs(x) < .008).any() else u.mean()
-        phase[loops] = .0205 * 20.5 - centre / scale
-    bake.set_attribute(shirt, 'stripe', phase, 'CORNER')
+def finger_joints(rig):
+    """(place, finger direction, back-of-hand direction, reach, is the tip) for every finger joint."""
+    out, bones = [], rig.data.bones
+    for side in 'lr':
+        index, pinky = (np.array(bones[f'{f}_01_{side}'].head_local) for f in ('index', 'pinky'))
+        for finger in ('thumb', 'index', 'middle', 'ring', 'pinky'):
+            for number in (1, 2, 3):
+                bone = bones[f'{finger}_0{number}_{side}']
+                head, tail = np.array(bone.head_local), np.array(bone.tail_local)
+                along = (tail - head) / np.linalg.norm(tail - head)
+                up = np.cross(pinky - index, along) * (-1 if side == 'l' else 1)
+                up /= np.linalg.norm(up)
+                if finger != 'thumb' or number > 1:
+                    out.append((head, along, up, .011 if number == 1 else .009, False))
+                if number == 3:
+                    out.append((tail, along, up, .010, True))
+    return out
 
 
 def material(name, folder, base, normal, orm, cutout=False):
@@ -139,7 +138,7 @@ def material(name, folder, base, normal, orm, cutout=False):
     tree = mat.node_tree
     shader = tree.nodes['Principled BSDF']
     if cutout:
-        shader.inputs['Specular IOR Level'].default_value = .22
+        shader.inputs['Specular IOR Level'].default_value = .20
 
     def image(key):
         node = tree.nodes.new('ShaderNodeTexImage')
@@ -171,26 +170,11 @@ def material(name, folder, base, normal, orm, cutout=False):
     return mat
 
 
-def clean_shoe(sources, folder):
-    """Remove the toe logo from the pack's sneaker photo by cloning the mesh fabric below it."""
-    photo = atlas.load(sources['shoe'])
-    size = photo.shape[0]
-    y0, y1, x0, x1 = size - 850, size - 808, 466, 540
-    patch = photo[y0 - 46:y1 - 46, x0:x1].copy()
-    edge = np.minimum.outer(np.minimum(np.arange(y1 - y0), np.arange(y1 - y0)[::-1]), np.full(x1 - x0, 99)).clip(0, 6) / 6
-    edge = edge * (np.minimum(np.arange(x1 - x0), np.arange(x1 - x0)[::-1]).clip(0, 6) / 6)
-    photo[y0:y1, x0:x1] = photo[y0:y1, x0:x1] * (1 - edge[..., None]) + patch * edge[..., None]
-    path = Path(bpy.app.tempdir) / 'shoe-source.webp'  # bake input only
-    atlas.save(photo[..., :3], path)
-    return path
-
-
 def texture_all(joined, rig, sculpt, info, sources, folder, only=None):
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
-    sources = dict(sources, shoe=clean_shoe(sources, folder), lens_z=info['eye'][2])
+    sources = dict(sources, lens_z=info['eye'][2])
     layout(joined, rig)
-    stripe_phase(joined['Shirt'])
     for obj in bpy.data.objects:
         obj.hide_render = obj.name == 'Trousers sculpt'
     maps = {}
@@ -203,7 +187,7 @@ def texture_all(joined, rig, sculpt, info, sources, folder, only=None):
         sculpt.hide_render = True
         baker = bake.Baker(obj, size)
         if role == 'Skin':
-            maps[role] = paint.paint_skin(baker, sources, info['face'], info['scalp'], info['skin_tree'], None)
+            maps[role] = paint.paint_skin(baker, sources, info['face'], info['scalp'], info['skin_tree'], finger_joints(rig))
         elif role == 'Shirt':
             maps[role] = paint.paint_shirt(baker, sources | info['shirt'], texel)
         elif role == 'Trousers':
@@ -220,7 +204,7 @@ def texture_all(joined, rig, sculpt, info, sources, folder, only=None):
         if 'Atlas' in layers:
             layers.remove(layers['Source'])
             layers['Atlas'].name = 'UVMap'
-        for attribute in ('part', 'lips', 'nail', 'ears', 'sole', 'stripe', 'cuff', 'inner'):
+        for attribute in ('part', 'lips', 'nail', 'ears', 'cuff', 'inner', 'panel', 'made', 'along', 'leaf', 'side'):
             if attribute in obj.data.attributes:
                 obj.data.attributes.remove(obj.data.attributes[attribute])
         obj.hide_render = False

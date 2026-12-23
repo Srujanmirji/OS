@@ -1,4 +1,4 @@
-"""Scripted card hair: short sides, fuller top brushed up and back, brows and a thin moustache.
+"""Scripted card hair: close sides, a parted top that sweeps up and out in broad waves, and brows.
 
 A height field over the scalp defines the silhouette. A dark under-shell fills the volume and strand cards
 flow over it, so the alpha-tested cards never show scalp through the top.
@@ -8,13 +8,15 @@ import math
 import numpy as np
 from mathutils import Vector
 
-from meshkit import make_object, noise3, rigid, smoothstep
+from meshkit import make_object, noise3, smoothstep
 
 CENTRE = np.array([0, -.045, 1.605])
-STRIPS = 8  # columns in the strand atlas: 0-3 dense, 4-5 medium, 6 wisps, 7 short facial hair
+STRIPS = 8  # columns in the strand atlas: 0-3 dense, 4-5 medium, 6 wisps, 7 short separate hairs
 # Hairline elevation (degrees) by azimuth from the front: forehead, temple, sideburn, ear, nape.
-HAIRLINE = np.array([(0, 28), (14, 28.5), (28, 30), (40, 29), (50, 23), (57, 12), (61, -4), (64, -17), (72, -19), (75, -7),
-                     (80, 1), (96, 4), (107, 0), (115, -13), (124, -29), (136, -40), (155, -46), (180, -47)], float)
+HAIRLINE = np.array([(0, 27), (12, 28.5), (26, 29), (40, 26), (50, 19), (57, 9), (61, -5), (64, -16), (73, -18), (77, -9),
+                     (82, -4), (96, -3), (107, -8), (115, -21), (124, -34), (136, -42), (155, -45), (180, -45)], float)
+PART, FAN = .12, .74  # the part sits over his left eye; FAN is how fast the locks spread towards the back
+CLUMPS = 3.1  # waves per unit of the fan coordinate, about six across the top
 
 
 def directions(azimuth, elevation):
@@ -28,7 +30,18 @@ def angles(d):
 
 
 def hairline(azimuth):
-    return np.interp(np.abs(azimuth), HAIRLINE[:, 0], HAIRLINE[:, 1])
+    """Slightly irregular line, so the front never reads as cut with a ruler."""
+    a = np.asarray(azimuth, float)
+    ragged = 1.1 * np.sin(a * .21 + .7) + .8 * np.sin(a * .47 + 2.1) + .5 * np.sin(a * .93)
+    return np.interp(np.abs(a), HAIRLINE[:, 0], HAIRLINE[:, 1]) + ragged
+
+
+def fan(d):
+    """(across, along, spread): the lock coordinate that stays constant along each swept strand."""
+    along = d[:, 1] + 1
+    spread = .34 + FAN * along
+    across = (d[:, 0] - PART) / spread
+    return across - .13 * np.sin(3.4 * along + 1.1 + across), along, spread
 
 
 class Scalp:
@@ -72,21 +85,24 @@ class Scalp:
 
     def height(self, d):
         a, e = angles(d)
+        d = d / np.linalg.norm(d, axis=1, keepdims=True)
         inside = self.inside(d)
-        front = smoothstep(75, 35, np.abs(a))
+        front = smoothstep(78, 40, np.abs(a))
+        # Clipped sides: 6 to 9 mm below the temple line, then growing into the swept top.
+        side = .0060 + .0030 * smoothstep(-5, 18, e) + .0185 * smoothstep(14, 44, e)
+        rear = .0055 + .0035 * smoothstep(-30, 0, e) + .0120 * smoothstep(8, 50, e)
         back = smoothstep(110, 165, np.abs(a))
-        side = .0055 + .0125 * smoothstep(2, 36, e)
-        rear = .0050 + .0150 * smoothstep(-30, 40, e)
         base = side * (1 - back) + rear * back
-        top = smoothstep(34, 62, e)
-        crown = .024 + .009 * smoothstep(-.3, .55, -d[:, 1] / np.linalg.norm(d, axis=1))
-        h = base * (1 - top) + crown * top
-        quiff = front * smoothstep(1, 17, inside)
-        h = np.maximum(h, quiff * (.0245 + .008 * smoothstep(10, 30, inside)))
-        # Slightly fuller on his left, where the sweep falls.
-        h *= 1 + .10 * smoothstep(-.4, .7, d[:, 0]) * top
-        locks = noise3(d * [1, .45, 1] + [0, 0, 0], 7.5, 3) * .14 + noise3(d, 15, 5) * .05
-        return h * (1 + locks) * smoothstep(-1, 9, inside)
+        top = smoothstep(34, 60, e)
+        h = base * (1 - top) + (.0225 + .0060 * smoothstep(-.3, .55, -d[:, 1])) * top
+        h = np.maximum(h, front * smoothstep(0, 15, inside) * (.0200 + .0110 * smoothstep(8, 28, inside)))
+        # Broad waves along the sweep, a shallow part, and a little irregularity.
+        q, along, _ = fan(d)
+        crest = np.maximum(top, front * smoothstep(1, 12, inside))
+        wave = np.cos(2 * np.pi * (q * CLUMPS + .22 * np.sin(5 * q + 1)))
+        h *= 1 + crest * (.10 * wave - .26 * np.exp(-(q / .07) ** 2) * smoothstep(1.2, .5, along))
+        h *= 1 + .07 * noise3(d * [1, .45, 1], 6.5, 3) * crest + .04 * noise3(d, 15, 5)
+        return h * smoothstep(-1, 7, inside)
 
     def surface(self, d, level):
         d = d / np.linalg.norm(d, axis=1, keepdims=True)
@@ -99,35 +115,36 @@ class Scalp:
         u[bad] = [1, 0, 0]
         u /= np.linalg.norm(u, axis=1, keepdims=True)
         v = np.cross(d, u)
-        s = .10
+        s = .065
         pu = self.surface(d + u * s, level) - self.surface(d - u * s, level)
         pv = self.surface(d + v * s, level) - self.surface(d - v * s, level)
         n = np.cross(pu, pv)
         n *= np.sign(np.sum(n * d, 1))[:, None]
         n = n / np.linalg.norm(n, axis=1, keepdims=True)
-        n = n * .75 + d * .25
+        n = n * .85 + d * .15
         return n / np.linalg.norm(n, axis=1, keepdims=True)
 
 
 def flow(d):
-    """Combing direction: up and back over the top, back and down at the sides and nape."""
+    """Combing direction: up and out from the part over the top, back and down at the sides, down at the nape."""
     a, e = angles(d)
     inside = e - hairline(a)
-    top = np.maximum(smoothstep(26, 50, e), smoothstep(62, 48, np.abs(a)) * smoothstep(-6, 0, inside))[:, None]
-    front = (smoothstep(60, 25, np.abs(a)) * smoothstep(75, 30, e))[:, None]
-    swirl = noise3(d, 3.2, 8)[:, None]
-    x = d[:, :1]
-    over = np.c_[1.15 * x + .20 + .45 * swirl, np.ones_like(x), np.full_like(x, .1)]
-    over = over + front * np.array([0, 0, .55])
-    side = np.c_[np.zeros_like(x), np.full_like(x, .85), np.full_like(x, -.62)]
-    back = np.c_[.35 * swirl, np.full_like(x, .1), np.full_like(x, -1.)]
+    top = np.maximum(smoothstep(24, 46, e), smoothstep(62, 48, np.abs(a)) * smoothstep(-6, 0, inside))[:, None]
+    q, along, spread = fan(d)
+    ones = np.ones(len(d))
+    rise = smoothstep(75, 30, e) * smoothstep(80, 30, np.abs(a))
+    # Follow the fan: strands leave the front line upwards, curve outwards, then lie back.
+    over = np.c_[q * FAN + .13 * 3.4 * np.cos(3.4 * along + 1.1 + q) * spread, ones, 0.1 + .85 * rise]
+    swirl = noise3(d, 3.2, 8)
+    side = np.c_[0 * ones, .9 * ones, -.55 * ones]
+    back = np.c_[.35 * swirl, .1 * ones, -ones]
     rear = smoothstep(105, 150, np.abs(a))[:, None]
-    sideburn = (smoothstep(76, 66, np.abs(a)) * smoothstep(8, -6, e))[:, None]
+    burn = (smoothstep(80, 70, np.abs(a)) * smoothstep(8, -4, e))[:, None]
     low = side * (1 - rear) + back * rear
-    low = low * (1 - sideburn) + np.array([0, .25, -1.]) * sideburn
+    low = low * (1 - burn) + np.array([0, .22, -1.]) * burn
     # Behind the crown the combed top falls into the back.
     crown = smoothstep(.15, .75, d[:, 1])[:, None]
-    over = over * (1 - crown) + np.c_[.4 * swirl, np.full_like(x, .5), np.full_like(x, -1.)] * crown
+    over = over * (1 - crown) + np.c_[.4 * swirl + .5 * d[:, 0], .5 * ones, -ones] * crown
     f = over * top + low * (1 - top)
     f = f - d * np.sum(f * d, 1)[:, None]
     return f / np.linalg.norm(f, axis=1, keepdims=True)
@@ -168,16 +185,14 @@ class Cards:
         return obj
 
 
-def walk(scalp, start, length, steps, levels, wobble, wave=0, phase=0):
+def walk(scalp, start, length, steps, levels, wobble):
     """Walk over the hair surface from unit direction start; returns spine points and directions."""
     d = start[None] / np.linalg.norm(start)
     dirs = [d[0]]
     step = length / steps
     for i in range(steps):
         f = flow(d)
-        turn = wobble * (.4 + i / steps) + wave * math.sin(phase + 4.2 * i / steps)
-        side = np.cross(d, f)
-        f = f + side * turn
+        f = f + np.cross(d, f) * wobble * (.4 + i / steps)
         radius = scalp.radius(d) + scalp.height(d) * .8
         d = d + f * (step / radius)[:, None]
         d /= np.linalg.norm(d, axis=1, keepdims=True)
@@ -201,7 +216,7 @@ def make_hair(tree, rig):
     verts, faces, uvs, norms = [], [], [], []
     for face in bm.faces:
         ids = [v.index for v in face.verts]
-        if min(inside[ids]) < 1.5:
+        if min(inside[ids]) < 5:
             continue
         for i in ids:
             if i not in index:
@@ -210,7 +225,7 @@ def make_hair(tree, rig):
         faces.append([index[i] for i in ids])
     bm.free()
     kept = dirs[verts]
-    shell = scalp.surface(kept, .72) + kept * .0004
+    shell = scalp.surface(kept, .66) + kept * .0004
     norms = scalp.normal(kept)
     a, e = angles(kept)
     along = np.where((e > 50)[:, None], np.c_[kept[:, 0] * 3, kept[:, 1] * 1.2], np.c_[np.radians(a) * 2.2, np.radians(e) * -1.0])
@@ -221,69 +236,56 @@ def make_hair(tree, rig):
     shell_obj = make_object('Hair', shell, faces, uvs)
     shell_obj.data.normals_split_custom_set_from_vertices([Vector(n) for n in norms])
 
-    # Cards, inner layer first.
-    for layer, (count, k0, k1) in enumerate(((620, .35, .85), (680, .45, 1.06), (260, .7, 1.14))):
-        seeds = fibonacci(count * 2)
-        seeds = seeds @ rotation(rng.uniform(0, 6, 3))
-        seeds = seeds[seeds[:, 2] > -.8]
-        t = scalp.inside(seeds)
-        azimuth, elevation = angles(seeds)
-        for d, inside_deg, az, el in zip(seeds, t, azimuth, elevation):
-            if inside_deg < .6:
-                continue
-            up = float(smoothstep(24, 46, el))
-            near_front = abs(az) < 58 and inside_deg < 22
-            rear = float(smoothstep(110, 150, abs(az)))
-            length = (1 - up) * (.021 + .016 * float(smoothstep(-20, 30, el)) - .006 * rear * (el < 0)) + up * .054
-            if near_front:
-                length = max(length, .062)
-                up = max(up, .9)
-            if el < -8:
-                length *= .62
-            length *= rng.uniform(.8, 1.15)
-            if up < .5 and layer == 2 and rng.random() < .6:
-                continue
-            steps = 5 if up > .5 else 3
-            ramp = np.linspace(0, 1, steps + 1)
-            if near_front and inside_deg < 9:
-                soft = rng.random() < .30  # short baby hairs loosen the front line
-                length = rng.uniform(.018, .032) if soft else length
-                levels = np.r_[0, np.linspace(.45 if soft else .75, k1 * (.75 if soft else 1), steps)]
-            else:
-                levels = k0 + (k1 - k0) * ramp ** .7
-                if inside_deg < 8:
-                    levels = np.minimum(levels, .1 + ramp * 1.0)
-            levels = levels + rng.uniform(-.05, .07)
-            tip = rng.uniform(.0, .07) * (1 if up > .5 else .8)
-            levels = levels + tip * ramp ** 3
-            if 55 < abs(az) < 80 and el < 6:
-                levels = levels * .5  # sideburns lie flat under the temple bar
-            # Neighbouring cards share the same drift so they read as locks, not fur.
-            clump = noise3(d[None], 5.5, 11)[0]
-            front_line = near_front and inside_deg < 9
-            spine, path = walk(scalp, d, length, steps, levels, (.18 if front_line else .55) * clump + rng.normal(0, .05 if front_line else .10), .42 * up, 3 * noise3(d[None], 3.1, 17)[0])
-            if up < .5:
-                edge = scalp.inside(path) > -2.5
-                edge |= np.abs(angles(path)[0]) > 118
-                if not edge.all():
-                    continue
-            tangent = np.gradient(spine, axis=0)
-            tangent /= np.linalg.norm(tangent, axis=1, keepdims=True)
-            normal = scalp.normal(path)
-            across = np.cross(tangent, normal)
-            across /= np.linalg.norm(across, axis=1, keepdims=True)
-            roll = rng.normal(0, .08 if front_line else .22)
-            across = across * math.cos(roll) + normal * math.sin(roll)
-            width = (.0165 if up > .5 else .0120) * rng.uniform(.8, 1.2)
-            strip = rng.choice([0, 1, 2, 3], p=[.25] * 4) if layer == 0 else rng.choice([0, 1, 2, 3, 4, 5], p=[.12, .12, .12, .12, .26, .26])
-            if layer == 2:
-                strip = rng.choice([4, 5, 6])
-            if near_front and inside_deg < 5:
-                strip, width = rng.choice([4, 5, 6]), width * .6
-            shade = normal * .85 + across * rng.normal(0, .22)
-            cards.add(spine, across, width, shade, strip, taper=.8 if up > .5 else .65)
-    card_obj = cards.build('Hair')
-    return scalp, shell_obj, card_obj
+    for zone in ZONES:
+        lay_zone(cards, scalp, rng, **zone)
+    return scalp, shell_obj, cards.build('Hair')
+
+
+# Inner layers first. window: degrees inside the hairline. up: True for the swept top, False for the clipped sides.
+ZONES = [
+    dict(count=130, up=True, window=(7, 99), length=.072, width=.0240, level=(.35, .84), strips=(0, 1, 2, 3), steps=5),
+    dict(count=210, up=True, window=(4, 99), length=.084, width=.0190, level=(.45, 1.02), strips=(0, 1, 2, 3, 4), steps=6),
+    dict(count=70, up=True, window=(6, 99), length=.074, width=.0125, level=(.75, 1.06), strips=(4, 5, 5), steps=6),
+    dict(count=70, up=True, window=(1.5, 8), length=.060, width=.0110, level=(.0, 1.0), strips=(4, 5), steps=5),
+    dict(count=80, up=True, window=(-.6, 5), length=.036, width=.0065, level=(.0, .8), strips=(5, 6, 6), steps=4),
+    dict(count=460, up=False, window=(7, 99), length=.021, width=.0135, level=(.30, .98), strips=(0, 1, 2, 3), steps=2),
+    dict(count=360, up=False, window=(5, 99), length=.023, width=.0110, level=(.55, 1.08), strips=(3, 4, 5), steps=2),
+    dict(count=300, up=False, window=(1.0, 8), length=.0155, width=.0100, level=(.10, .80), strips=(5, 6), steps=1),
+]
+
+
+def lay_zone(cards, scalp, rng, count, up, window, length, width, level, strips, steps):
+    """Scatter one layer of cards evenly over the part of the scalp inside the window."""
+    cover = fibonacci(6000) @ rotation(rng.uniform(0, 6, 3))
+    azimuth, elevation = angles(cover)
+    inside = scalp.inside(cover)
+    front = (np.abs(azimuth) < 56) & (inside < 26)
+    good = (inside > window[0]) & (inside < window[1]) & (cover[:, 2] > -.8) & (((elevation > 34) | front) == up)
+    seeds = cover[good]
+    # Farthest-first keeps the cards evenly spread, so no bald gaps and no clots.
+    picked, gap = [int(rng.integers(len(seeds)))], np.full(len(seeds), 9.)
+    while len(picked) < min(count, len(seeds)):
+        gap = np.minimum(gap, np.linalg.norm(seeds - seeds[picked[-1]], axis=1))
+        picked.append(int(np.argmax(gap * rng.uniform(.8, 1, len(gap)))))
+    ramp = np.linspace(0, 1, steps + 1)
+    for d in seeds[picked]:
+        az, el = (float(q[0]) for q in angles(d[None]))
+        near = float(scalp.inside(d[None])[0])
+        lift = np.interp(near, (0, 9, 26), (0, .10, level[0])) if up else level[0]
+        levels = lift + (level[1] - lift) * ramp ** (.55 if up else .8) + rng.uniform(-.05, .05)
+        if up:
+            levels[-1] -= rng.uniform(.04, .16)  # tips tuck into the lock
+        reach = length * rng.uniform(.75, 1.15) * (.62 if not up and el < -8 else 1)
+        spine, path = walk(scalp, d, reach, steps, levels, rng.normal(0, .05 if up else .10))
+        tangent = np.gradient(spine, axis=0)
+        tangent /= np.linalg.norm(tangent, axis=1, keepdims=True)
+        normal = scalp.normal(path)
+        across = np.cross(tangent, normal)
+        across /= np.linalg.norm(across, axis=1, keepdims=True)
+        roll = rng.normal(0, .10 if up else .16)
+        across = across * math.cos(roll) + normal * math.sin(roll)
+        shade = normal + across * rng.normal(0, .10)
+        cards.add(spine, across, width * rng.uniform(.8, 1.2), shade, int(rng.choice(strips)), taper=.55 if up else .7)
 
 
 def rotation(v):
@@ -316,7 +318,7 @@ def facial_cards(tree, eye):
         # Brow: from above the inner eye corner to past the outer corner.
         for s in np.linspace(0, 1, 26):
             x = side * (.0125 + .0400 * s)
-            z = eye[2] + .0162 + .0048 * math.sin(math.pi * min(1, s * .78 + .05)) - .0045 * s ** 3
+            z = eye[2] + .0132 + .0042 * math.sin(math.pi * min(1, s * .78 + .05)) - .0045 * s ** 3
             for row in (0,):
-                lay(x, z + row * .0017 * (1 - .5 * s) + rng.normal(0, .0004), (side, .55 - .95 * s + row * -.15), .0085, .0062, .0007)
+                lay(x, z + row * .0017 * (1 - .5 * s) + rng.normal(0, .0004), (side, .55 - .95 * s + row * -.15), .0075, .0048, .0006)
     return cards

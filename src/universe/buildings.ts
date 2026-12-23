@@ -65,6 +65,4 @@ export type UniverseLink = {
   near: (id: BuildingId | null) => void;
   arrived: (id: BuildingId) => void;
   pick: ((x: number, y: number) => BuildingId | null) | null;
-  /** Moves the map marker each frame without going through React. */
-  track: ((x: number, z: number, heading: number) => void) | null;
 };

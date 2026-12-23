@@ -231,7 +231,7 @@ function paintRole({ title, period, detail }: Role) {
   ].filter(({ text }) => text);
   return paint(SHEET.width, SHEET.height, (context) => {
     const layOut = (scale: number) => blocks.map((item) => {
-      context.font = `${item.weight} ${item.size * scale}px system-ui, sans-serif`;
+      context.font = `${item.weight} ${item.size * scale}px Archivo, system-ui, sans-serif`;
       const lines = wrap(context, item.text, room);
       const widest = Math.max(...lines.map((line) => context.measureText(line).width));
       return { ...item, font: context.font, lines, widest, step: item.size * scale * SHEET.leading };
@@ -271,7 +271,7 @@ const paintWireframe = () => paint(512, 320, (context) => {
 const paintWayOut = () => paint(512, 128, (context) => {
   context.fillStyle = INK;
   context.fillRect(0, 0, 512, 128);
-  Object.assign(context, { fillStyle: GLOW, font: '600 72px system-ui, sans-serif', textAlign: 'center', textBaseline: 'middle' });
+  Object.assign(context, { fillStyle: GLOW, font: '600 72px Archivo, system-ui, sans-serif', textAlign: 'center', textBaseline: 'middle' });
   context.fillText('Way out', 256, 68);
 });
 

@@ -4,6 +4,9 @@ import { StudioEntry } from '../experience/StudioEntry';
 import { portfolio } from '../content/portfolio';
 import { resolveRoute } from './routes';
 import type { Route } from './routes';
+import { Arrow } from './Arrow';
+import plazaTall from './hero/plaza-tall.webp';
+import plazaWide from './hero/plaza-wide.webp';
 
 const destinations = [
   { href: '/about', label: 'About', page: 'about' },
@@ -22,7 +25,7 @@ function QuickAccess({ route }: { route: Route }) {
           <li key={href}>
             <a href={href} aria-current={section === page ? (route.page === 'project' ? 'location' : 'page') : undefined}>
               {label}
-              <span className="link-mark" aria-hidden="true" />
+              <Arrow />
             </a>
           </li>
         ))}
@@ -45,20 +48,12 @@ function Page({ route }: { route: Route }) {
   switch (route.page) {
     case 'landing':
       return (
-        <div className="landing-intro">
-          <div className="landing-portrait" aria-hidden="true">
-            {portfolio.photo
-              ? <img src={portfolio.photo} alt="" fetchPriority="high" />
-              : portfolio.name.split(/\s+/).slice(0, 2).map((part) => part[0]).join('')}
-          </div>
-          <div className="landing-description">
-            <h1>{portfolio.name}</h1>
-            {portfolio.role && <p className="nameplate">{portfolio.role}</p>}
-            {portfolio.bio && <p className="muted">{portfolio.bio}</p>}
-          </div>
-          <a className="text-action landing-scroll" href="#studio">
-            Scroll to know more about me <span aria-hidden="true">↓</span>
-          </a>
+        <div className="landing-description">
+          {portfolio.photo && <img className="landing-portrait" src={portfolio.photo} alt="" />}
+          <h1>{portfolio.name.split(/\s+/).map((part) => <span key={part}>{part} </span>)}</h1>
+          {portfolio.role && <p className="nameplate">{portfolio.role}</p>}
+          {portfolio.bio && <p>{portfolio.bio}</p>}
+          <a className="landing-scroll" href="#studio">Scroll to know more about me <Arrow down /></a>
         </div>
       );
     case 'about':
@@ -87,7 +82,13 @@ export function PortfolioApp({ route = resolveRoute(window.location.pathname) }:
   const landing = route.page === 'landing';
   return (
     <>
-      <div className="site-frame">
+      <div className={landing ? 'site-frame landing-frame' : 'site-frame'}>
+        {landing && (
+          <picture className="landing-scene">
+            <source media="(min-width: 48rem)" srcSet={plazaWide} />
+            <img src={plazaTall} alt="" fetchPriority="high" />
+          </picture>
+        )}
         {route.page !== 'landing' && <title>{`${pageTitle(route)} | SRUJAN OS`}</title>}
         <a className="skip-link" href="#main-content">Skip to content</a>
         <header className={landing ? 'site-header landing-header' : 'site-header'}>

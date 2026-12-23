@@ -464,10 +464,10 @@ export default function StudioCanvas({
   return (
     <Canvas
       frameloop={paused ? 'never' : 'always'} dpr={high ? [1, 2] : 1} shadows={high ? 'percentage' : false}
-      camera={{ near: 0.025, far: 30, fov: 53, position: [0, 2.5, 4.7] }}
+      camera={{ near: 0.025, far: 30, fov: 53, position: [0, 2.5, 4.7] }} gl={{ toneMappingExposure: 1.4 }}
     >
-      <color attach="background" args={['#161719']} />
-      <hemisphereLight args={['#cee0f4', '#a79181', 1.29]} />
+      <color attach="background" args={['#1b1d26']} />
+      <hemisphereLight args={['#cee0f4', '#a79181', 1.9]} />
       <pointLight position={[-0.53, 1.27, -1.64]} color="#ffc17d" intensity={2.15} distance={3.15} />
       {[-0.84, 0.84].map((x) => (
         <pointLight key={x} position={[x, 2.59, -1.97]} color="#ffc08b" intensity={0.91} distance={3.4} />

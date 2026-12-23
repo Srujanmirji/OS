@@ -380,8 +380,8 @@ class Module(Geometry):
                 self.wash(x, z + sign * 0.10, reach * 0.9, reach, up=sign > 0)
 
     def strip(self, start, end, size=0.03):
-        """Thin linear light, for coves, stair edges and shadow gaps."""
-        self.bar("Amber light", start, end, size, size)
+        """Thin linear light, for coves, stair edges and shadow gaps. The puddle mirror skips it, because it would break into speckle."""
+        self.bar("Strip light", start, end, size, size)
 
     def downlight(self, x, y, z, radius=0.055, finish="Blackened steel"):
         """Recessed soffit light, seen from below."""

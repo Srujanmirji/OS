@@ -390,8 +390,9 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - [x] Load a High and a Low version from one file, and start the download during the walk to the computer.
 - [x] Match colliders to benches, planters, lamps, bollards and the signpost.
 - PASS — `scripts/check-blender-universe.mjs` checks geometry, bounds, anchors, building heights, clear paths, textures and budgets. It now also runs on GitHub. It was confirmed to fail on a file with wrong bounds.
-- PASS — High 145,087 triangles in 45 draws, Low 48,884 in 43. Total art 5.67 MB; High transfers 5.7 MB and Low 4.7 MB, including two studio images.
-- PASS — Frame time with vsync off, hardware Chrome on the development Mac at 1280 x 720: High 3.5 to 4.5 ms median (previous campus 2.6 to 4.1), Low 1.7 to 2.3 ms (previous 1.2 to 1.8).
+- PASS — High 169,113 triangles in 46 draws, Low 50,254 in 44. Total art 6.13 MB.
+- PASS — Frame time with vsync off, hardware Chrome on the development Mac at 1280 x 720: High 3.4 to 4.2 ms median (previous campus 2.6 to 4.1), Low 1.3 to 2.6 ms (previous 1.2 to 1.8).
+- PASS — Review fixes: matt leaves, sharper signs centred on phones, a signpost clear of the Workshop path and the camera, colliders that follow the planters, shrubs and bikes, relief on the nearest city block, a varied lawn, and no thin light strips in the puddle mirror.
 - PASS — All four doors reached with real key presses. A missing campus file or texture falls back to the plain plaza with a message.
 - OPEN — The first-screen stills in `src/app/hero/` still show the old plaza. Recapture them once the lighting and character branches are merged.
 - OPEN — Playwright suite not run on this branch. Owner review, physical phone, Safari and Firefox are pending.

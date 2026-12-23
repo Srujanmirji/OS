@@ -39,11 +39,11 @@ const FOV = 52;
 // A wall stops the camera backing off indoors, so tall screens widen the lens instead.
 const PORTRAIT_ROOM_FOV = 70;
 const SPAWN: Point = [0, 0, 4];
-const SIGNPOST: Point = [-2.6, 0, 0];
-/** Planters, benches, bollards, bins, trees and the bike rack, written by the campus build. */
+const SIGNPOST: Point = [-5.4, 0, -1.2];
+/** Planters, benches, bollards, bins, trees, shrubs, the signpost and the bike rack, written by the campus build. */
 const obstacles = colliderBoxes as unknown as { position: Point; half: Point; yaw: number }[];
-// Finger plates on the post, in the order of the buildings.
-const BOARD_HEIGHTS = [3.32, 2.91, 2.5, 2.09];
+// Finger plates on the post, in the order of the buildings. The lowest hangs above the follow camera.
+const BOARD_HEIGHTS = [3.93, 3.52, 3.11, 2.7];
 const palette = { ground: '#323f35', plaza: '#4a4740', path: '#3f3c38', door: '#ff6a00', glass: '#ffd29a' };
 
 function Roof({ building }: { building: Building }) {
@@ -209,9 +209,6 @@ function Signpost() {
   useEffect(() => () => boards.forEach(({ texture }) => texture.dispose()), [boards]);
   return (
     <group name="Plaza_Signpost" position={SIGNPOST}>
-      <RigidBody type="fixed" colliders={false}>
-        <CuboidCollider args={[0.14, 1.6, 0.14]} position={[0, 1.6, 0]} />
-      </RigidBody>
       {boards.map(({ building, texture }, index) => {
         const [x, , z] = building.position;
         return (
@@ -430,7 +427,7 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
       snapCamera.current = false;
     } else view.target.lerp(view.goal, 1 - Math.exp(-10 * dt));
     // Sit over the right shoulder so the avatar never hides the way ahead.
-    // Narrow screens have no room beside the avatar, so they centre it and the door signs.
+    // Narrow screens centre the avatar and the door signs outdoors, and keep a smaller offset in the rooms.
     const lens = camera as PerspectiveCamera;
     const { aspect } = lens;
     const portrait = aspect < 0.8;
@@ -439,7 +436,7 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
       lens.fov = fov;
       lens.updateProjectionMatrix();
     }
-    const shoulder = portrait ? 0 : CAMERA_SHOULDER * Math.min(1, aspect);
+    const shoulder = portrait && !room.current ? 0 : CAMERA_SHOULDER * Math.min(1, aspect);
     const back = room.current ? ROOM_CAMERA_DISTANCE : portrait ? PORTRAIT_DISTANCE : CAMERA_DISTANCE;
     const sin = Math.sin(input.yaw);
     const cos = Math.cos(input.yaw);

@@ -392,7 +392,8 @@ def roof(m):
     inner = ((x0, -3.5), (3.5, -3.5), (3.5, 3.5), (x0, 3.5))
     outer = ((x0, y0), (x1, y0), (x1, y1), (x0, y1))
     level = lambda points, z: [(x, y, z) for x, y in points]
-    m.quad("Walnut", *reversed(level(inner, SOFFIT)))
+    # Held back a little: the game's door light hangs close below it.
+    m.quad("Walnut", *reversed(level(inner, SOFFIT)), tint=(0.62, 0.62, 0.66))
     low, high = level(inner, SOFFIT), level(outer, EDGE)
     for index in range(3):  # front, right and rear; the blade closes the left side
         m.quad("Walnut", low[index], low[index + 1], high[index + 1], high[index])
@@ -427,7 +428,7 @@ def roof(m):
     beam(m, (corner_x(a), a, back(a)), (x0, a, back(a)), (x0, b, back(b)), (corner_x(b), b, back(b)))
     # Spill over the porch ceiling.
     with shaded(m, "Light wash", WALNUT_GLOW):
-        glow(m, [(x0, PORCH - 0.05, SOFFIT - 0.014), (1.9, PORCH - 0.05, SOFFIT - 0.014), (1.9, -3.49, SOFFIT - 0.014), (x0, -3.49, SOFFIT - 0.014)], 0.45)
+        glow(m, [(x0, PORCH - 0.05, SOFFIT - 0.014), (1.9, PORCH - 0.05, SOFFIT - 0.014), (1.9, -3.49, SOFFIT - 0.014), (x0, -3.49, SOFFIT - 0.014)], 0.28)
     # Rooflight over the lobby and an extract cowl, for anyone looking down.
     deck = EDGE + RIM + 0.02
     m.box("Blackened steel", (-0.1, -0.7, deck + 0.13), (1.5, 1.5, 0.26), 0.012, "top bottom")

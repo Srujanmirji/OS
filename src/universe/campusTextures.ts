@@ -17,8 +17,8 @@ type Finish = {
   emissive?: string;
   emissiveMap?: string;
   emissiveIntensity?: number;
-  /** Replaces the values above where the scene has no environment map to reflect. */
-  low?: { metalness: number };
+  /** Replaces the values above on Low, which has no reflections, no shadows and a smaller download. */
+  low?: Partial<Omit<Finish, 'low'>>;
   ground?: boolean;
   unlit?: boolean;
   additive?: boolean;
@@ -31,7 +31,8 @@ type Finish = {
 type Shader = WebGLProgramParametersWithUniforms;
 export type CampusMaps = Readonly<Record<string, Texture>>;
 
-const finishes = Object.entries(table.materials as Record<string, Finish>);
+const finishesFor = (high: boolean) => Object.entries(table.materials as Record<string, Finish>)
+  .map(([name, finish]) => [name, high ? finish : { ...finish, ...finish.low }] as const);
 // The site allows no data: images, so even the smallest map must stay a file.
 const files = import.meta.glob<string>('../../art/exports/universe/textures/*.webp', { eager: true, query: '?url&no-inline', import: 'default' });
 
@@ -42,7 +43,7 @@ function mapNames(finish: Finish, high: boolean) {
 }
 
 function namesFor(high: boolean) {
-  return [...new Set(finishes.flatMap(([, finish]) => mapNames(finish, high)))];
+  return [...new Set(finishesFor(high).flatMap(([, finish]) => mapNames(finish, high)))];
 }
 
 export function campusMapUrls(high: boolean) {
@@ -86,7 +87,7 @@ function glassShader({ opacity = 1, fresnelOpacity = 1 }: Finish) {
   };
 }
 
-function makeMaterial(name: string, finish: Finish, maps: CampusMaps, high: boolean): Material {
+function makeMaterial(name: string, finish: Finish, maps: CampusMaps): Material {
   const pick = (map?: string) => (map && maps[map]) || null;
   const shared = {
     name, color: finish.color, map: pick(finish.map), vertexColors: true, alphaTest: finish.alphaTest ?? 0,
@@ -103,7 +104,7 @@ function makeMaterial(name: string, finish: Finish, maps: CampusMaps, high: bool
   const material = new MeshStandardMaterial({
     ...shared,
     normalMap: pick(finish.normalMap), roughnessMap: arm, aoMap: arm,
-    roughness: finish.roughness, metalness: (!high && finish.low?.metalness) || finish.metalness,
+    roughness: finish.roughness, metalness: finish.metalness,
     ...(finish.emissive && { emissive: finish.emissive, emissiveMap: pick(finish.emissiveMap), emissiveIntensity: finish.emissiveIntensity ?? 1 }),
     ...(finish.opacity && { transparent: true, opacity: finish.opacity, depthWrite: false }),
   });
@@ -122,6 +123,7 @@ const castsNoShadow = (name: string, finish: Finish) => finish.ground || finish.
  * The scene and images stay cached, so the next visit uploads them again without a download.
  */
 export function applyFinishes(scene: Object3D, loaded: readonly Texture[], high: boolean, anisotropy: number) {
+  const finishes = finishesFor(high);
   const colors = new Set(finishes.flatMap(([, { map, emissiveMap }]) => [map, emissiveMap]));
   const maps: CampusMaps = Object.fromEntries(namesFor(high).map((name, index) => [name, loaded[index]!]));
   for (const [name, texture] of Object.entries(maps)) {
@@ -130,7 +132,7 @@ export function applyFinishes(scene: Object3D, loaded: readonly Texture[], high:
     if (colors.has(name)) texture.colorSpace = SRGBColorSpace;
     texture.needsUpdate = true;
   }
-  const materials = new Map(finishes.map(([name, finish]) => [name, { finish, material: makeMaterial(name, finish, maps, high) }]));
+  const materials = new Map(finishes.map(([name, finish]) => [name, { finish, material: makeMaterial(name, finish, maps) }]));
   const meshes: Mesh[] = [];
   const ground: Mesh[] = [];
   scene.traverse((object) => {

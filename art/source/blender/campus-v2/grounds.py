@@ -38,9 +38,10 @@ BENCH_SPOTS = ((-15.5, 9.35), (15.5, 9.35))
 BIN_SPOTS = ((-24.5, 9.45), None, (24.5, 9.45), None)
 RACK = (-18.2, 8.1)
 GROVES = ((33.6, 33.2), (-33.0, 34.0), (-34.2, -33.4), (33.4, -34.2))
-SIGNPOST = (-2.6, 0.0)
-# Finger plates: centre heights by building order in buildings.ts, then the plate itself.
-BOARD_HEIGHTS, BOARD, BOARD_CENTRE = (3.32, 2.91, 2.50, 2.09), (1.20, 0.375, 0.05), 0.72
+# Clear of the Workshop path, and far enough out to leave the Institute's front open from the spawn.
+SIGNPOST = (-5.4, 1.2)
+# Finger plates: centre heights by building order in buildings.ts, then the plate itself. All hang above the follow camera.
+BOARD_HEIGHTS, BOARD, BOARD_CENTRE = (3.93, 3.52, 3.11, 2.70), (1.20, 0.375, 0.05), 0.72
 
 DARK, SLATE, PALE = (0.50, 0.51, 0.54), (0.72, 0.73, 0.76), (1.0, 0.98, 0.95)
 
@@ -94,7 +95,12 @@ def colliders(kit):
 
     for x in (-PLANTER, PLANTER):
         for y in (-PLANTER, PLANTER):
-            box("planter", x, y, (PLANTER_HALF + 0.05, 0.25, PLANTER_HALF + 0.05))
+            # Two crossed boxes and two diagonal ones follow the rounded corners of the wall.
+            long, short = PLANTER_HALF + 0.05, PLANTER_HALF - 0.80
+            box("planter", x, y, (long, 0.25, short))
+            box("planter", x, y, (short, 0.25, long))
+            for turn in (math.pi / 4, -math.pi / 4):
+                box("planter", x, y, (3.9, 0.25, 0.35), turn)
     for x, y, yaw in benches():
         box("bench", x, y, (1.0, 0.24, 0.24), yaw)
     for x, y in bins():
@@ -106,7 +112,13 @@ def colliders(kit):
             box("bollard", spot.x, spot.y, (0.07, 0.46, 0.07))
     for x, y in GROVES:
         box("grove tree", x, y, (0.17, 0.8, 0.17))
-    box("bike rack", *RACK, (0.95, 0.5, 1.6))
+    for index in range(len(GROVES)):
+        for is_shrub, (x, y), size, _ in grove_plants(index):
+            if is_shrub:
+                box("shrub", x, y, (round(size * 0.75, 3), round(size * 0.6, 3), round(size * 0.75, 3)))
+    # Long enough for the handlebars, and it closes the gap to the Workshop's side wall.
+    box("bike rack", RACK[0], RACK[1] - 0.05, (0.95, 0.5, 2.05))
+    box("signpost", *SIGNPOST, (0.14, 1.6, 0.14))
     return boxes
 
 
@@ -282,7 +294,9 @@ def path(m, end):
             run += 1.55
     run = start + 2.45
     while run < end - 1.4:
-        m.slab("Paving", [(-1.32, run - 0.15), (1.32, run - 0.15), (1.32, run + 0.15), (-1.32, run + 0.15)], CIRCLE, tint=DARK)
+        # A pale stone inlay between two bronze lines.
+        for low, high, finish, z in ((-0.075, 0.075, "Paving", CIRCLE), (-0.095, -0.075, "Bronze", MEDAL), (0.075, 0.095, "Bronze", MEDAL)):
+            m.slab(finish, [(-1.32, run + low), (1.32, run + low), (1.32, run + high), (-1.32, run + high)], z)
         run += 3.1
 
 
@@ -325,16 +339,76 @@ def flat_bar(m, angle, inner, outer, width, finish="Bronze", z=BRASS):
 
 def lawns(m):
     a, b = PLAZA_EDGE + 0.14, LAWN_EDGE
-    for x0, x1, y0, y1 in ((-b, b, a, b), (-b, b, -b, -a), (-b, -a, -a, a), (a, b, -a, a)):
-        m.slab("Lawn", [(x0, y0), (x1, y0), (x1, y1), (x0, y1)], -0.012)
+    m.lod(lambda: turf(m, a, b, 1.35), lambda: turf(m, a, b, 2.7))
     corners = [(-PLAZA_EDGE, -PLAZA_EDGE), (PLAZA_EDGE, -PLAZA_EDGE), (PLAZA_EDGE, PLAZA_EDGE), (-PLAZA_EDGE, PLAZA_EDGE)]
     m.extrude("Kerb", ((0.15, -0.02), (0.15, 0.028), (0.14, 0.034), (0.01, 0.034), (0, 0.028), (0, -0.01)), corners, closed=True)
 
 
+def turf(m, inner, outer, step):
+    """The lawn ring as a grid, so worn, damp and mown patches can tint it."""
+    waves = ((0.21, 0.13, 0.4), (-0.16, 0.27, 2.1), (0.47, -0.38, 4.0), (0.83, 0.71, 1.3))
+
+    def tone(x, y):
+        patch = sum(math.sin(x * u + y * v + p) for u, v, p in waves) / len(waves)
+        # Mown in 2.7 m stripes that run round the campus.
+        stripe = 1 if int((max(abs(x), abs(y)) - inner) / 2.7) % 2 else -1
+        # Turf thins and darkens where it meets the kerb and the wall.
+        rim = min(1, (max(abs(x), abs(y)) - inner) / 0.9, (outer - max(abs(x), abs(y))) / 1.2)
+        level = (0.80 + 0.17 * patch + 0.04 * stripe) * (0.62 + 0.38 * max(0, rim))
+        return (level * (1 + 0.10 * patch), level, level * (1 - 0.06 * patch))
+
+    def cells(low, high):
+        count = max(1, round((high - low) / step))
+        return [low + (high - low) * i / count for i in range(count + 1)]
+
+    for x0, x1, y0, y1 in ((-outer, outer, inner, outer), (-outer, outer, -outer, -inner), (-outer, -inner, -inner, inner), (inner, outer, -inner, inner)):
+        xs, ys = cells(x0, x1), cells(y0, y1)
+        points = [(x, y, -0.012) for y in ys for x in xs]
+        wide = len(xs)
+        faces = [(j * wide + i, j * wide + i + 1, (j + 1) * wide + i + 1, (j + 1) * wide + i) for j in range(len(ys) - 1) for i in range(wide - 1)]
+        m.add("Lawn", points, faces, [(0, 0, 1)] * len(points), tint=[tone(x, y) for x, y, _ in points])
+
+
+def meadow(m):
+    """Loose drifts of grass and fallen leaves, so the turf is not one flat sheet. High only, and all of it can be walked through."""
+    rng = random.Random(818)
+    with m.high():
+        for drift in range(44):
+            side, run = drift % 4, rng.uniform(-37, 37)
+            deep = rng.choice((PLAZA_EDGE + 0.55, LAWN_EDGE - 1.2, rng.uniform(PLAZA_EDGE + 2, LAWN_EDGE - 2)))
+            with m.at(yaw=side * math.pi / 2):
+                for index in range(rng.randint(3, 6)):
+                    grasses(m, run + rng.gauss(0, 0.75), min(LAWN_EDGE - 0.2, max(PLAZA_EDGE + 0.3, deep + rng.gauss(0, 0.3))), -0.03,
+                            rng.uniform(0.14, 0.38), drift * 9 + index, 4, (0.62, 0.74, 0.50))
+        # Leaves gather under the street trees and against the kerb.
+        for index in range(230):
+            side, run = index % 4, rng.uniform(-38.5, 38.5)
+            deep = PLAZA_EDGE + 0.25 + abs(rng.gauss(0, 0.5)) if index % 3 == 0 else LAWN_EDGE - 0.1 - abs(rng.gauss(0, 2.6))
+            turn = rng.uniform(0, math.tau)
+            with m.at(yaw=side * math.pi / 2):
+                size = rng.uniform(0.22, 0.42)
+                card(m, BROAD, Vector((run, max(PLAZA_EDGE + 0.2, deep), 0.004)), Vector((math.cos(turn), math.sin(turn), 0.03)), Vector((0, 0, 1)), size, size,
+                     Vector((0, 0, 1)), shade(rng.choice(((1.0, 0.66, 0.34), (0.95, 0.52, 0.26), (0.90, 0.78, 0.42))), rng.uniform(0.6, 1.0)))
+
+
 def covers(m):
     """Cast covers, square gullies and a cable hatch, where services would really run."""
-    for x, y in ((8.4, -3.5), (-9.0, 14.9), (19.5, 12.2)):
-        m.lathe("Blackened steel", ((0.36, 0.0), (0.355, 0.006), (0.30, 0.006), (0.295, 0.002), (0.0, 0.002)), (x, y, BAND + 0.004), 24, tint=(0.55, 0.55, 0.58))
+    for x, y in ((7.75, -3.1), (-9.0, 14.9), (19.5, 12.2)):
+        with m.at((x, y, 0), 0.4):
+            z, worn = BAND + 0.004, (0.44, 0.43, 0.44)
+            # Worn iron, painted on the matt concrete finish: bare metal only mirrors the dark sky up here.
+            # Both tiers keep 24 sides, because the outline is what the eye checks.
+            ring(m, "Concrete", 0.31, 0.37, z + 0.008, 24, tint=worn)
+            ring(m, "Concrete", 0.285, 0.31, z, 24, tint=(0.06,) * 3)
+            m.slab("Concrete", [(math.cos(i * math.tau / 24) * 0.285, math.sin(i * math.tau / 24) * 0.285) for i in range(24)], z, tint=(0.24, 0.24, 0.25))
+            for row in range(-4, 5):
+                for column in range(-4, 5):
+                    a, b = column * 0.06, row * 0.06
+                    if math.hypot(a, b) > 0.25:
+                        continue
+                    # Raised pads that turn at every step, as cast tread does.
+                    long, thin = (0.021, 0.009) if (row + column) % 2 else (0.009, 0.021)
+                    m.slab("Concrete", [(a - long, b - thin), (a + long, b - thin), (a + long, b + thin), (a - long, b + thin)], z + 0.008, tint=worn)
     for x, y in ((3.6, 9.6), (-9.6, -3.9), (9.6, 5.2), (-4.4, -9.6)):
         m.slab("Blackened steel", [(x - 0.2, y - 0.2), (x + 0.2, y - 0.2), (x + 0.2, y + 0.2), (x - 0.2, y + 0.2)], BAND + 0.008, tint=(0.10, 0.10, 0.11))
         with m.high():
@@ -497,7 +571,7 @@ def planter(m, kit, cx, cy):
         for side in (0, 1):
             turn = (0 if cy > 0 else math.pi) if side == 0 else (-math.pi / 2 if cx > 0 else math.pi / 2)
             with m.at(yaw=turn):
-                m.box("Amber light", (0, -half + 0.036, 0.06), (4.1, 0.012, 0.018), omit="back top left right", tint=(0.55, 0.55, 0.55))
+                m.box("Strip light", (0, -half + 0.036, 0.06), (4.1, 0.012, 0.018), omit="back top left right")
                 glow(m, 0, -half - 0.02, 4.4, 0.85)
                 timber_seat(m, 0.55 if side else -0.55, -half, rise)
     trees_here = [(x, y) for x, y in kit.planting if abs(x - cx) < 3 and abs(y - cy) < 3]
@@ -607,16 +681,20 @@ def borders(m):
             grasses(m, run, LAWN_EDGE - rng.uniform(0.2, 0.9), -0.02, rng.uniform(0.35, 0.7), index, 4)
 
 
+def grove_plants(index):
+    """(is a shrub, spot, size, number) of the planting round one grove tree. Shrubs are solid, grasses are not."""
+    (x, y), rng = GROVES[index], random.Random(600 + index)
+    for part in range(16):
+        turn, away = part * 2.399963, 0.9 + 2.1 * math.sqrt(part / 16)
+        yield part % 5 in (0, 2), (x + math.cos(turn) * away, y + math.sin(turn) * away), rng.uniform(0.42, 0.68), part
+
+
 def groves(m):
     """A birch over massed shrubs and grasses in each corner of the lawn, seen down the diagonals of the plaza."""
     for index, (x, y) in enumerate(GROVES):
-        rng = random.Random(600 + index)
         tree(m, x, y, -0.02, SPECIES[2], 900 + index * 7, high=20, core=5, scale=1.12)
-        for part in range(16):
-            turn, away = part * 2.399963, 0.9 + 2.1 * math.sqrt(part / 16)
-            spot = (x + math.cos(turn) * away, y + math.sin(turn) * away)
-            size = rng.uniform(0.42, 0.68)
-            if part % 5 in (0, 2):
+        for is_shrub, spot, size, part in grove_plants(index):
+            if is_shrub:
                 shrub(m, *spot, -0.02, size, size * 1.35, part + index * 31, 14, CLIPPED if part % 2 else FINE)
             else:
                 grasses(m, *spot, -0.03, size * 1.7, part + index * 31, 6)
@@ -741,17 +819,17 @@ def signpost(m, kit):
     with m.at((*SIGNPOST, 0)):
         m.box("Granite", (0, 0, 0.04), (0.46, 0.46, 0.10), 0.015, "bottom")
         m.box("Bronze", (0, 0, 0.10), (0.20, 0.20, 0.025), 0.006, "bottom")
-        m.box("Blackened steel", (0, 0, 1.86), (0.12, 0.12, 3.52), 0.01, "bottom")
-        m.box("Bronze", (0, 0, 3.64), (0.14, 0.14, 0.03), 0.005)
-        m.box("Amber light", (0, 0, 3.70), (0.09, 0.09, 0.09), omit="top bottom", tint=(0.7, 0.7, 0.7))
-        m.box("Blackened steel", (0, 0, 3.76), (0.15, 0.15, 0.03), 0.006)
+        m.box("Blackened steel", (0, 0, 2.17), (0.12, 0.12, 4.14), 0.01, "bottom")
+        m.box("Bronze", (0, 0, 4.26), (0.14, 0.14, 0.03), 0.005)
+        m.box("Amber light", (0, 0, 4.32), (0.09, 0.09, 0.09), omit="top bottom", tint=(0.7, 0.7, 0.7))
+        m.box("Blackened steel", (0, 0, 4.38), (0.15, 0.15, 0.03), 0.006)
         for item, z in zip(kit.buildings.values(), BOARD_HEIGHTS):
             x, _, z_game = item["position"]
             with m.at(yaw=math.atan2(-z_game, x)):
                 m.box("Blackened steel", (BOARD_CENTRE, 0, z), (long + 0.05, thick, tall + 0.05), 0.008)
                 for side in (-1, 1):
                     m.box("Bronze", (0.085, side * 0.034, z), (0.06, 0.012, tall * 0.7), 0.003)
-        m.lamp((0, -0.5, 4.0), 60)
+        m.lamp((0, -0.5, 4.6), 60)
 
 
 # ---- module -----------------------------------------------------------------
@@ -762,6 +840,7 @@ def build(kit):
     paving(m, kit)
     circle(m)
     lawns(m)
+    meadow(m)
     covers(m)
     for x in (-PLANTER, PLANTER):
         for y in (-PLANTER, PLANTER):

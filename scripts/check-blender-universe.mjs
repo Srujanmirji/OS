@@ -87,7 +87,7 @@ function checkAnchor(name, expected) {
 }
 
 checkAnchor('Spawn_Plaza', [0, 0, 4]);
-checkAnchor('Plaza_Signpost', [-2.6, 0, 0]);
+checkAnchor('Plaza_Signpost', [-5.4, 0, -1.2]);
 for (const building of buildings) {
   const door = doorstep(building, 0);
   const [x, , z] = doorstep(building, 0.324);
@@ -110,7 +110,28 @@ for (const { name, position, half, yaw } of [...obstacles, ...lamps.map(([x, z])
   }
 }
 
-const maps = new Set([...used].flatMap((name) => ['map', 'normalMap', 'armMap', 'emissiveMap'].map((key) => materials[name][key])).filter(Boolean));
+// An invisible corner stops the player short, so each planter box must stay inside the wall it stands for.
+const walls = [];
+inTier('high', (node) => {
+  if (node.material.name !== 'Granite') return;
+  const { position } = node.geometry.attributes;
+  for (let index = 0; index < position.count; index += 1) {
+    spot.fromBufferAttribute(position, index).applyMatrix4(node.matrixWorld);
+    if (spot.y < 0.5) walls.push([spot.x, spot.z]);
+  }
+});
+for (const { name, position: [x, , z], half: [halfX, , halfZ], yaw } of obstacles) {
+  if (name !== 'planter') continue;
+  const near = walls.filter(([a, b]) => Math.hypot(a - x, b - z) < 5);
+  for (const [sideX, sideZ] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+    const [dx, dz] = [halfX * sideX, halfZ * sideZ];
+    const [a, b] = [x + dx * Math.cos(yaw) + dz * Math.sin(yaw), z - dx * Math.sin(yaw) + dz * Math.cos(yaw)];
+    assert.ok(near.some(([wallX, wallZ]) => Math.hypot(wallX - a, wallZ - b) < 0.35), `A planter collider juts out at ${a.toFixed(2)}, ${b.toFixed(2)}.`);
+  }
+}
+
+const maps = new Set([...used].flatMap((name) => [materials[name], materials[name].low ?? {}]
+  .flatMap(({ map, normalMap, armMap, emissiveMap }) => [map, normalMap, armMap, emissiveMap])).filter(Boolean));
 const folder = new URL(manifest.texturesPath, root);
 const files = (await readdir(folder)).filter((name) => name.endsWith('.webp'));
 assert.deepEqual(files.sort(), [...maps].map((name) => `${name}.webp`).sort(), 'The texture folder must hold exactly the maps the campus uses.');

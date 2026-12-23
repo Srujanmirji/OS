@@ -1,6 +1,7 @@
 import { Arrow } from '../app/Arrow';
 import { portfolio } from '../content/portfolio';
 import type { Portfolio } from '../content/schema';
+import { ContactDetails } from './ContactDetails';
 
 function Profile() {
   return (
@@ -76,18 +77,6 @@ export function PortfolioContent({ app }: { app: 'about' | 'projects' | 'resume'
           </ul>
         );
     case 'contact':
-      return (
-        <>
-          <ul className="content-list project-list">
-            {portfolio.email && (
-              <li><a className="project-link" href={`mailto:${portfolio.email}`}>{portfolio.email}<Arrow /></a></li>
-            )}
-            {portfolio.links.map(({ href, label }) => (
-              <li key={href}><a className="project-link" href={href} rel="noopener noreferrer">{label}<Arrow /></a></li>
-            ))}
-          </ul>
-          {!portfolio.email && !portfolio.links.length && <p className="muted">Contact details are currently unavailable.</p>}
-        </>
-      );
+      return <ContactDetails />;
   }
 }

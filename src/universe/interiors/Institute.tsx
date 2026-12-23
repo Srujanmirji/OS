@@ -11,7 +11,7 @@ import { portfolio } from '../../content/portfolio';
 import { makeSign } from '../sign';
 import type { Exhibit, Interior, Solid } from './types';
 
-const [WIDTH, HEIGHT, DEPTH]: Interior['size'] = [12, 5, 10];
+const [WIDTH, HEIGHT, DEPTH]: Interior['size'] = [12, 5, 12.6];
 const HALF_W = WIDTH / 2;
 const HALF_D = DEPTH / 2;
 const WALL = 0.36;
@@ -44,15 +44,19 @@ const shelves: Shelf[] = [
 
 /** Oldest first, so walking inward from the door moves towards the present. */
 const entries = portfolio.education.slice(0, 4).reverse();
-const PANEL = { width: 2, height: 1.28, y: 1.72, x: 3.2, turn: 0.55, reach: 1.35 };
+const PANEL = { width: 2, height: 1.28, y: 1.72, reach: 1.35 };
+/**
+ * Spaced so that the arriving camera sees the first three panels whole, side by side, down to a 16:10 screen.
+ * ponytail: the fourth place is partly behind the first from the door; move the first if a fourth school is added.
+ */
+const PLACES: Place[] = [
+  { x: -3.1, z: -0.5, turn: 0.5 }, { x: 3.8, z: -0.7, turn: -0.6 }, { x: 2.15, z: -3, turn: -0.25 }, { x: -2.3, z: -3, turn: 0.35 },
+];
 const stations = entries.map((entry, index) => {
-  const side = index % 2 ? 1 : -1;
-  const step = Math.min(1.7, 3.9 / Math.max(1, entries.length - 1));
-  const turn = -side * PANEL.turn;
-  const [x, z] = [side * (PANEL.x - index * 0.22), (entries.length === 1 ? -0.7 : 1) - index * step];
+  const { x, z, turn } = PLACES[index]!;
   return { entry, x, z, turn, spot: [x + Math.sin(turn) * PANEL.reach, 0, z + Math.cos(turn) * PANEL.reach] as Exhibit['position'] };
 });
-const ORRERY = { z: -2.9, y: 2.45, plinth: 1.05 };
+const ORRERY = { z: -4.1, y: 2.45, plinth: 1.05 };
 
 const exhibits: Exhibit[] = stations.map(({ entry, spot }) => ({ title: entry.title.split(',')[0]!.trim(), position: spot, radius: 1.3 }));
 
@@ -415,7 +419,7 @@ function doorParts() {
 
 /** The brass path in the floor: from the door, through each reading spot, to the orrery. */
 function pathParts() {
-  const points = [[0, 4.95], [0, 3.6], ...stations.map(({ spot }) => [spot[0], spot[2]]), [0, ORRERY.z + 1.2]];
+  const points = [[0, HALF_D - 0.05], [0, HALF_D - 1.4], ...stations.map(({ spot }) => [spot[0], spot[2]]), [0, ORRERY.z + 1.2]];
   const curve = new CatmullRomCurve3(points.map(([x, z]) => new Vector3(x, 0, z)), false, 'centripetal');
   const ribbon = (width: number, y: number, color: string) => {
     const samples = curve.getSpacedPoints(110);
@@ -447,7 +451,7 @@ function roomParts() {
     ...stand([extrude(doorWall, WALL, NAVY).translate(0, 0, -WALL), box(WALNUT, [WIDTH, 0.16, 0.14], [0, 4.78, 0.07])], { x: 0, z: HALF_D, turn: Math.PI }),
     ...stand(doorParts(), { x: 0, z: HALF_D, turn: Math.PI }),
     box(NIGHT, [WIDTH, 0.1, DEPTH], [0, HEIGHT + 0.05, 0]),
-    ...[-4, -2, 0, 2, 4].map((z) => box(WALNUT_DARK, [WIDTH, 0.26, 0.24], [0, HEIGHT - 0.13, z])),
+    ...[-5, -2.5, 0, 2.5, 5].map((z) => box(WALNUT_DARK, [WIDTH, 0.26, 0.24], [0, HEIGHT - 0.13, z])),
     ...[-3, 0, 3].map((x) => box(WALNUT_DARK, [0.2, 0.18, DEPTH], [x, HEIGHT - 0.09, 0])),
     ...shelves.flatMap((shelf) => stand(shelfParts(shelf), shelf)),
     ...pathParts(),

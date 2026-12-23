@@ -383,3 +383,15 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - PASS — All 45 Playwright tests passed in hardware Chrome. TypeScript, lint and build passed. [Captures and measurements](docs/reviews/srujan-universe/u7/README.md).
 - RESOLVED — GitHub's check on the rooms failed once on a 15-second click limit and was cancelled once at its 15-minute cap. On the software renderer the 20-cycle plaza test took 59 s before the rooms and 71 s after. The job limit is now 30 minutes and that test allows 30 seconds a step on the runner. The new limits are untested on GitHub.
 - OPEN — Owner review, GitHub's software-rendering run, physical phone, Safari and Firefox. The owner's photo is still missing; the avatar stands in on the first screen.
+
+### Srujan Universe U8 contact, prompts and hints
+
+- [x] Make Contact work: copy the email with a spoken and visible confirmation, a selection fallback, a mail link, and GitHub and LinkedIn in new tabs. The same actions are on a console with an email screen, a desk phone and two lit signs in the room, on its reading panel, and on `/contact`.
+- [x] Show a keycap prompt only beside a door or object. E presses the control that is on screen.
+- [x] Show movement hints once a session. They fade after the visitor moves or after 9 seconds, and return with the ? button or key.
+- [x] Name each place on arrival with a sign card, still under reduced motion.
+- [x] Keep the studio's entry text off the avatar on phones, and frame every Institute and Company board from the door down to 16:10.
+- PASS — TypeScript, lint and build. The five contact tests passed in Chrome. A scripted walk checked every contact action, both clipboard refusals, focus return, 320 to 390px overflow and reduced motion on the served build with the production headers.
+- NOT RUN — The full Playwright suite, Safari, Firefox and physical phones.
+- RESOLVED — An independent review found the camera pressed against the avatar at the LinkedIn sign, a title card that replayed after closing a board, and a phone arrival with no whole contact object. Email and both signs now share the centre of the Contact room, inside the view of a 375px screen, and no reading spot there has furniture between the avatar and the camera.
+- OPEN — A 375x812 screen sees about 36 degrees across, so Institute and Company still arrive with only the boards nearest the centre in view.

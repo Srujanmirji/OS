@@ -1,0 +1,76 @@
+{
+  "Idle": {
+    "duration": 6.0,
+    "metresPerCycle": 0.0
+  },
+  "IdleB": {
+    "duration": 5.0,
+    "metresPerCycle": 0.0
+  },
+  "Walk": {
+    "duration": 1.0333,
+    "metresPerCycle": 1.3589
+  },
+  "WalkBack": {
+    "duration": 1.0667,
+    "metresPerCycle": 1.0391
+  },
+  "StrafeLeft": {
+    "duration": 0.5333,
+    "metresPerCycle": 0.5718
+  },
+  "StrafeRight": {
+    "duration": 0.5333,
+    "metresPerCycle": 0.5718
+  },
+  "Run": {
+    "duration": 0.7333,
+    "metresPerCycle": 2.2863
+  },
+  "Sprint": {
+    "duration": 0.6667,
+    "metresPerCycle": 3.2078
+  },
+  "TurnLeft": {
+    "duration": 1.1,
+    "metresPerCycle": 0.0,
+    "degreesPerCycle": 90
+  },
+  "TurnRight": {
+    "duration": 1.1,
+    "metresPerCycle": 0.0,
+    "degreesPerCycle": 90
+  },
+  "SitDown": {
+    "duration": 1.7,
+    "metresPerCycle": 0.0
+  },
+  "SitDownLeft": {
+    "duration": 1.7,
+    "metresPerCycle": 0.0
+  },
+  "PowerOn": {
+    "duration": 1.3,
+    "metresPerCycle": 0.0
+  },
+  "Typing": {
+    "duration": 0.8333,
+    "metresPerCycle": 0.0
+  },
+  "Mouse": {
+    "duration": 0.7,
+    "metresPerCycle": 0.0
+  },
+  "SeatedIdle": {
+    "duration": 4.0,
+    "metresPerCycle": 0.0
+  },
+  "StandUp": {
+    "duration": 1.5,
+    "metresPerCycle": 0.0
+  },
+  "StandUpLeft": {
+    "duration": 1.5,
+    "metresPerCycle": 0.0
+  }
+}

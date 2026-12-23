@@ -206,7 +206,7 @@ def stand_up(desk, side):
     work = smoothstep(p, 0, .34)[:, None]
     for key in ("pelvis", "chest", "head", "clavicle_l", "clavicle_r"):
         pose[key] = pose[key] + (desk.mouse[key] - desk.lap[key]) * (1 - work)
-    lean_from(desk, pose, "sitting-exit", np.clip(p / .5, 0, 1), .22)
+    lean_from(desk, pose, "sitting-exit", np.clip(p / .5, 0, 1), .14)
     lead, trail = ("l", "r") if side > 0 else ("r", "l")
     plants = {}
     for s in SIDES:
@@ -224,7 +224,7 @@ def stand_up(desk, side):
         descend = smoothstep(p, .14, .34)  # back over the desk edge first, then down
         pose[f"wrist_{s}"][:, 2] = desk.mouse[f"wrist_{s}"][0, 2] * (1 - descend) + desk.lap[f"wrist_{s}"][0, 2] * descend
         # Lift off the desk before travelling back over its edge, then push up from the thighs.
-        pose[f"wrist_{s}"] += ((pose["hip"] - desk.hip) * [1, .8, .8] + [0, -.05, .01]) * to_lap
+        pose[f"wrist_{s}"] += ((pose["hip"] - desk.hip) * [1, .8, .8] + [0, -.065, .01]) * to_lap
         pose[f"wrist_{s}"][:, 2] += .085 * smoothstep(1 - np.abs(np.clip(p / .2, 0, 1) * 2 - 1))
         weight = 1 - smoothstep(p, .26, .52)
         pose[f"reach_{s}"] = weight

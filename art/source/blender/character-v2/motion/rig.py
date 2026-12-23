@@ -6,7 +6,7 @@ from bpy_extras.anim_utils import action_ensure_channelbag_for_slot
 from rigmath import SIDES, apply, exp_rotation, frame, matrix_quat, rotate, transpose, unit
 
 FINGERS = ("index", "middle", "ring", "pinky")
-SPLAY = {"index": -4, "middle": 0, "ring": 3, "pinky": 7}
+SPLAY = {"index": -2, "middle": 0, "ring": 1.5, "pinky": 3.5}
 FPS = 30
 THUMB_TUCK = 22  # degrees from the rest pose towards the index finger
 HAND_ROOM = .068  # wrist centre to thigh

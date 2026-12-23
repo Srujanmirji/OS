@@ -6,7 +6,7 @@ import { AnimationMixer, Box3, FrontSide, Triangle, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { dressSurfaces } from '../src/world/studioMaterials.ts';
 import { anchors, MONITOR_SIZE } from '../src/world/room.ts';
-import { avatarSeatOffset, STRIDE_LENGTH } from '../src/world/avatar-fit.ts';
+import { avatarSeatOffset } from '../src/world/avatar-fit.ts';
 
 const { assets } = JSON.parse(await readFile(new URL('../art/studio-manifest.json', import.meta.url), 'utf8'));
 const roomSpec = assets.find(({ id }) => id === 'studio-room');
@@ -170,7 +170,7 @@ let maxDrift = 0;
 for (let i = 0; i <= 64; i++) {
   sample('Walk', i / 64);
   const ankle = scene.getObjectByName(i < 32 ? 'FootL' : 'FootR').getWorldPosition(new Vector3());
-  const expectedZ = ((i < 32 ? i : i - 32) / 64 - 0.25) * STRIDE_LENGTH;
+  const expectedZ = ((i < 32 ? i : i - 32) / 64 - 0.25) * 1.25; // this older avatar's own stride
   maxDrift = Math.max(maxDrift, Math.hypot(ankle.z - expectedZ, ankle.y - 0.09));
   const sole = new Box3().setFromObject(scene, true).min.y;
   assert.ok(sole >= 0 && sole < 0.005, `Walk sole clearance at sample ${i}: ${sole}`);

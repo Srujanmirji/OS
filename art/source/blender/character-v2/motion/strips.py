@@ -88,7 +88,7 @@ def main():
     parser.add_argument("--views", nargs="*", default=["side", "front"])
     parser.add_argument("--studio", action="store_true")
     parser.add_argument("--range", nargs=2, type=float, default=(0, 1))
-    parser.add_argument("--material", action="store_true", help="keep material colours")
+    parser.add_argument("--material", action="store_true", help="show the painted textures")
     parser.add_argument("--zoom", type=float, help="width of the view in metres")
     parser.add_argument("--aim", nargs=3, type=float, help="point to look at")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
@@ -105,7 +105,7 @@ def main():
         tint(rig)
     scene = stage(args.studio)
     if args.material:
-        scene.display.shading.color_type = "MATERIAL"
+        scene.display.shading.color_type = "TEXTURE"
     home = rig.location.copy()
     width, height = (300, 330) if args.studio else (170, 330)
     for clip in [Path(p).stem for p in args.raw] or args.clips or [a.name for a in bpy.data.actions]:

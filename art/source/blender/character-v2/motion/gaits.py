@@ -156,7 +156,7 @@ def run(rig, cap):
     pose["chest"][:, 0] += 8
     pose["head"][:, 0] += 3
     swing_arms(pose, jog, t + .05, flex=(-10, .62), abduct=(19, .2), elbow=(100, .6))
-    tighten(pose, 1.5)
+    tighten(pose, 2.4)
     return finish()
 
 
@@ -174,7 +174,7 @@ def sprint(rig, cap):
     pose["chest"][:, 0] += 15
     pose["head"][:, 0] += 6
     swing_arms(pose, fast, t, flex=(-12, 1), abduct=(19, .3), elbow=(98, .8))
-    tighten(pose, 1.7)
+    tighten(pose, 2.3)
     return finish()
 
 

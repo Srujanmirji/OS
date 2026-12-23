@@ -267,6 +267,7 @@ function Avatar({ input, interaction, onArtFailure }: {
     const waypoint = path.current[0];
     if (!waypoint) {
       parked.current = [pose.x, pose.y, pose.z];
+      animation.current.left = pose.x < 0;
       facing.current = 0;
       interaction.advance({ type: 'complete', ...sequence });
       return;

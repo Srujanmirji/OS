@@ -1,14 +1,23 @@
 import { dressSurfaces } from './studioMaterials';
 import { useFrame, useLoader } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
-import { AnimationMixer, MathUtils, Mesh } from 'three';
+import { AnimationMixer, LoadingManager, MathUtils, Mesh } from 'three';
 import type { AnimationAction } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
-import avatarUrl from '../../art/exports/studio/avatar-production.glb?url';
+import avatarUrl from '../../art/exports/studio/avatar-v2.glb?url';
+import motion from '../../art/exports/studio/avatar-motion.json';
 import { timing } from '../interactions/sequence';
 
-const clips = ['Idle', 'Walk', 'SitDown', 'SeatedIdle', 'PowerOn', 'StandUp', 'Run', 'TurnLeft', 'TurnRight', 'Typing', 'Mouse'] as const;
+// The GLB names its maps by relative path, because the site's CSP allows no blob: or data: images.
+// Point those names at the hashed files Vite ships.
+const maps = import.meta.glob<string>('../../art/exports/studio/avatar-v2/*.webp', { eager: true, query: '?url&no-inline', import: 'default' });
+const mapUrls = new Map(Object.entries(maps).map(([path, url]) => [path.slice(path.lastIndexOf('/')), url]));
+const avatarFiles = new LoadingManager();
+avatarFiles.setURLModifier((url) => mapUrls.get(url.slice(url.lastIndexOf('/'))) ?? url);
+const useAvatarFiles = (loader: GLTFLoader) => { loader.manager = avatarFiles; };
+
+const clips = ['Idle', 'Walk', 'SitDown', 'SeatedIdle', 'PowerOn', 'StandUp', 'Run', 'TurnLeft', 'TurnRight', 'Typing', 'Mouse', 'SitDownLeft', 'StandUpLeft'] as const;
 type Clip = typeof clips[number];
 const locomotion = new Set(['Idle', 'Walk', 'Run', 'TurnLeft', 'TurnRight']);
 
@@ -21,14 +30,16 @@ export type AvatarSample = {
   turn: number;
   turnProgress: number;
   reduced: boolean;
+  /** Sits down from, and stands up to, the left of the chair. */
+  left?: boolean;
 };
 
 function sampleClip(pose: AvatarSample): { name: Clip; sample: number; loop: boolean } {
-  const { stage, time, walking, running, gaitPhase, reduced, turn, turnProgress } = pose;
-  if (stage === 'sit') return { name: 'SitDown', sample: reduced ? 1 : MathUtils.smoothstep(time, 0, timing.sit), loop: false };
+  const { stage, time, walking, running, gaitPhase, reduced, turn, turnProgress, left } = pose;
+  if (stage === 'sit') return { name: left ? 'SitDownLeft' : 'SitDown', sample: reduced ? 1 : MathUtils.smoothstep(time, 0, timing.sit), loop: false };
   if (stage === 'boot') return { name: 'PowerOn', sample: reduced ? 0 : time / timing.boot, loop: false };
   if (stage === 'exit' && (reduced || time >= timing.exitCamera)) {
-    return { name: 'StandUp', sample: reduced ? 1 : MathUtils.smoothstep(time, timing.exitCamera, timing.exitCamera + timing.stand), loop: false };
+    return { name: left ? 'StandUpLeft' : 'StandUp', sample: reduced ? 1 : MathUtils.smoothstep(time, timing.exitCamera, timing.exitCamera + timing.stand), loop: false };
   }
   if (stage === 'handoff' && !reduced) {
     const inputProgress = time / timing.handoff;
@@ -36,20 +47,20 @@ function sampleClip(pose: AvatarSample): { name: Clip; sample: number; loop: boo
     return { name: 'Mouse', sample: (inputProgress - 0.58) / 0.42, loop: false };
   }
   if (stage === 'handoff' || stage === 'exit' || stage === 'universe') {
-    return { name: 'SeatedIdle', sample: reduced ? 0 : time / 2, loop: true };
+    return { name: 'SeatedIdle', sample: reduced ? 0 : time / motion.SeatedIdle.duration, loop: true };
   }
   if (walking && !(reduced && stage === 'align')) return { name: running ? 'Run' : 'Walk', sample: gaitPhase, loop: true };
   if (stage === 'explore' && turn && !reduced) {
     return { name: turn > 0 ? 'TurnLeft' : 'TurnRight', sample: turnProgress, loop: true };
   }
-  return { name: 'Idle', sample: reduced ? 0 : time / 2, loop: true };
+  return { name: 'Idle', sample: reduced ? 0 : time / motion.Idle.duration, loop: true };
 }
 
 export function AnimatedAvatar({ pose }: { pose: AvatarSample }) {
-  const { scene, animations } = useLoader(GLTFLoader, avatarUrl);
+  const { scene, animations } = useLoader(GLTFLoader, avatarUrl, useAvatarFiles);
   const avatar = useMemo(() => {
     const result = clone(scene);
-    result.traverse((node) => { if (node instanceof Mesh) node.castShadow = true; });
+    result.traverse((node) => { if (node instanceof Mesh) node.castShadow = node.receiveShadow = true; });
     return result;
   }, [scene]);
   const playback = useRef<{

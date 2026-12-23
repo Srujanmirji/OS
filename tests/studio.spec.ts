@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { limit } from './limits';
 import type { Page } from '@playwright/test';
 import { QUALITY_STORAGE_KEY } from '../src/preferences/quality';
 
@@ -19,14 +20,15 @@ test('scroll loads the studio, explicit focus enables movement, and Escape retur
   await expect(studio.locator('canvas')).toHaveCount(0);
   await page.getByRole('link', { name: 'Scroll to know more about me' }).click();
   const button = studio.getByRole('button', { name: 'Enter Srujan Universe' });
-  await expect(button).toBeVisible({ timeout: 15000 });
+  await expect(button).toBeVisible({ timeout: limit(15000) });
   const movement = studio.getByRole('group', { name: 'Studio movement area' });
   await studio.getByRole('button', { name: 'Walk there myself' }).press('Enter');
   await expect(movement).toBeFocused();
   const before = await studio.locator('canvas').screenshot();
   await page.keyboard.down('w');
   try {
-    await expect.poll(async () => (await studio.locator('canvas').screenshot()).equals(before)).toBe(false);
+    // A first moving frame can take many seconds on the runner's software renderer.
+    await expect.poll(async () => (await studio.locator('canvas').screenshot()).equals(before), { timeout: limit(15000) }).toBe(false);
   } finally {
     await page.keyboard.up('w');
   }
@@ -45,7 +47,7 @@ test('WebGL failure leaves the portfolio reachable from the studio', async ({ pa
   });
   await page.goto('/#studio');
   const studio = page.getByRole('region', { name: 'Srujan Universe', exact: true });
-  await expect(studio.getByRole('status')).toContainText('The 3D studio is unavailable', { timeout: 15000 });
+  await expect(studio.getByRole('status')).toContainText('The 3D studio is unavailable', { timeout: limit(15000) });
   await studio.getByRole('status').getByRole('link', { name: 'Skip to info' }).click();
   await expect(page.getByRole('navigation', { name: 'Quick Access' })).toBeFocused();
 });
@@ -59,7 +61,7 @@ test.describe('touch controls', () => {
     await page.getByRole('link', { name: 'Scroll to know more about me' }).tap();
     const studio = page.getByRole('region', { name: 'Srujan Universe', exact: true });
     const enable = studio.getByRole('button', { name: 'Enter Srujan Universe' });
-    await expect(enable).toBeVisible({ timeout: 15000 });
+    await expect(enable).toBeVisible({ timeout: limit(15000) });
     await expect(enable).toBeInViewport({ ratio: 1 });
     await studio.getByRole('button', { name: 'Walk there myself' }).tap();
     await expect(studio.getByRole('button', { name: 'Use computer' })).toBeInViewport({ ratio: 1 });
@@ -120,9 +122,9 @@ test.describe('studio settings', () => {
     await page.goto('/#studio');
     const studio = page.getByRole('region', { name: 'Srujan Universe', exact: true });
     const settings = studio.locator('summary').filter({ hasText: 'Settings' });
-    await settings.click({ timeout: 15000 });
+    await settings.click({ timeout: limit(15000) });
     const quality = studio.getByLabel('Graphics quality');
-    await expect(quality).toBeVisible({ timeout: 15000 });
+    await expect(quality).toBeVisible({ timeout: limit(15000) });
     await expect(quality).toHaveValue('auto');
 
     const density = () => studio.locator('canvas').evaluate((canvas: HTMLCanvasElement) =>
@@ -133,7 +135,7 @@ test.describe('studio settings', () => {
     await quality.selectOption('high');
     await expect.poll(density).toBe(2);
     await page.reload();
-    await settings.click({ timeout: 15000 });
+    await settings.click({ timeout: limit(15000) });
     await expect(quality).toHaveValue('high');
     await expect.poll(density).toBe(2);
   });
@@ -142,7 +144,7 @@ test.describe('studio settings', () => {
     await page.goto('/#studio');
     const studio = page.getByRole('region', { name: 'Srujan Universe', exact: true });
     const settings = studio.locator('summary').filter({ hasText: 'Settings' });
-    await expect(settings).toBeVisible({ timeout: 15000 });
+    await expect(settings).toBeVisible({ timeout: limit(15000) });
     const controls = studio.getByRole('group', { name: 'Studio settings' });
     await expect(controls).toBeHidden();
     await settings.press('Enter');

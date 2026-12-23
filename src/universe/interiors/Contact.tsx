@@ -11,7 +11,8 @@ import { portfolio } from '../../content/portfolio';
 import type { Point } from '../../world/room';
 import type { Interior } from './types';
 
-const MAX_LINKS = 3;
+// ponytail: two signs fit beside the antenna; a third profile needs another wall. The contact page lists every link.
+const MAX_LINKS = 2;
 const links = portfolio.links.slice(0, MAX_LINKS);
 const email = portfolio.email;
 
@@ -22,16 +23,21 @@ const SIDE = WIDTH / 2;
 const END = DEPTH / 2;
 const DOOR = { width: 2, height: 2.6 };
 
-const NIGHT = '#1c3a63';
-const AMBER = '#d9a066';
+const NIGHT = '#27303d';
+const PANEL_BLUE = '#2c3a4c';
+const AMBER = '#b8884c';
 const WARM = '#ffd79a';
 const ORANGE = '#ff6a00';
 const OBSIDIAN = '#080808';
 const PORCELAIN = '#f5f5f7';
-const WOOD = '#6b4429';
-const DARK_WOOD = '#3a261b';
+const WOOD = '#5c3b26';
+const DARK_WOOD = '#2f2019';
 const STEEL = '#7d8794';
 const CREAM = '#e4d9c3';
+/** The plaza's sign colours: night plate, cream lettering, quiet lettering. The rule under them is ORANGE. */
+const PLATE = '#14151c';
+const BOARD = '#f6e9d2';
+const DIM = '#cdbfa9';
 
 /** The antenna stands behind the console, against the back wall. */
 const CORE_Z = -3.1;
@@ -47,13 +53,14 @@ const MIN_BEVELLED = 0.07;
 const RING_COUNT = 5;
 const RING_PERIOD = 9;
 const RING_MIN = 0.32;
-const RING_MAX = 2.7;
+const RING_MAX = 1.9;
 const MAX_STEP = 0.05;
 
-const LINK_SPACING = 2.7;
-const TERMINAL_X = 3.86;
-const TERMINAL_YAW = -Math.PI / 2 + 0.3;
-const linkZ = (index: number) => (index - (links.length - 1) / 2) * LINK_SPACING;
+/** The lit profile signs hang on the back wall, one on each side of the antenna. */
+const SIGN = { width: 2.5, height: 1.15, x: 2.5, y: 2.62, z: -END + 0.24 };
+const signX = (index: number) => (index % 2 ? SIGN.x : -SIGN.x);
+/** The email terminal stands to the right, turned to the door, where the arriving camera sees all of it. */
+const TERMINAL = { x: 3.1, z: -0.7, yaw: -0.6, reach: 1.25, scale: 0.86 };
 
 const GAUGES = [-1.2, -0.9, -0.6, 0.6, 0.9, 1.2];
 
@@ -122,9 +129,9 @@ function addShell(parts: Parts) {
 
   const ceiling = new Shape([new Vector2(-SIDE, -END), new Vector2(SIDE, -END), new Vector2(SIDE, END), new Vector2(-SIDE, END)]);
   ceiling.holes.push(new Path().absarc(0, CORE_Z, OCULUS_RADIUS, 0, Math.PI * 2, true));
-  parts.add(new ShapeGeometry(ceiling, 32), '#3d5273', { at: [0, HEIGHT, 0], turn: [Math.PI / 2, 0, 0] });
+  parts.add(new ShapeGeometry(ceiling, 32), '#1d242f', { at: [0, HEIGHT, 0], turn: [Math.PI / 2, 0, 0] });
   // The shaft the antenna climbs through, seen from inside, so it is wound with its profile reversed.
-  parts.lathe([[OCULUS_RADIUS, 1.9], [OCULUS_RADIUS, 0]], '#31507c', [0, HEIGHT, CORE_Z]);
+  parts.lathe([[OCULUS_RADIUS, 1.9], [OCULUS_RADIUS, 0]], '#2b3a50', [0, HEIGHT, CORE_Z]);
   parts.add(new TorusGeometry(OCULUS_RADIUS, 0.07, 8, 40), AMBER, { at: [0, HEIGHT - 0.02, CORE_Z], turn: [Math.PI / 2, 0, 0] });
 
   addPanelling(parts);
@@ -153,7 +160,7 @@ function addConsole(parts: Parts) {
   const base: Point = [0, 0, CORE_Z];
   parts.lathe([[1.74, 0], [1.74, 0.14], [1.82, 0.16], [1.82, 0.8]], DARK_WOOD, base, 40);
   parts.lathe([[1.82, 0.78], [CONSOLE_RADIUS, 0.8], [1.93, 0.84], [CONSOLE_RADIUS, 0.89], [SLOPE.low.r + 0.03, 0.9], [SLOPE.low.r + 0.03, 0.98]], WOOD, base, 40);
-  parts.lathe([[SLOPE.low.r + 0.03, 0.97], [SLOPE.low.r, SLOPE.low.y], [SLOPE.high.r, SLOPE.high.y]], '#33517a', base, 40);
+  parts.lathe([[SLOPE.low.r + 0.03, 0.97], [SLOPE.low.r, SLOPE.low.y], [SLOPE.high.r, SLOPE.high.y]], PANEL_BLUE, base, 40);
   parts.lathe([[SLOPE.high.r + 0.02, SLOPE.high.y - 0.02], [SLOPE.high.r, 1.51], [SLOPE.high.r - 0.06, 1.53], [0, 1.53]], AMBER, base, 40);
   for (let angle = -1.5; angle <= 1.51; angle += 0.25) {
     const at: Point = [Math.sin(angle) * 1.83, 0.48, CORE_Z + Math.cos(angle) * 1.83];
@@ -207,7 +214,7 @@ function addControls(parts: Parts) {
 
 function addAntenna(parts: Parts) {
   const base: Point = [0, 1.52, CORE_Z];
-  parts.lathe([[0.62, 0], [0.62, 0.1], [0.5, 0.14], [0.5, 0.22], [0.3, 0.28], [0, 0.28]], '#33517a', base);
+  parts.lathe([[0.62, 0], [0.62, 0.1], [0.5, 0.14], [0.5, 0.22], [0.3, 0.28], [0, 0.28]], PANEL_BLUE, base);
   const insulator = (y: number, count: number, radius: number) => {
     for (let index = 0; index < count; index += 1) {
       parts.lathe([[0.09, 0], [radius, 0.02], [radius, 0.045], [0.1, 0.09]], CREAM, [0, y + index * 0.09, CORE_Z], 18);
@@ -282,11 +289,10 @@ function addLamp(parts: Parts, x: number, z: number) {
 function addCables(parts: Parts) {
   const y = HEIGHT - 0.3;
   links.forEach((_, index) => {
-    const z = linkZ(index);
-    const gap = index * 0.1;
-    parts.tube([[0.8, y + 0.12, CORE_Z + gap], [2.2, y - 0.06 - gap, CORE_Z + 0.2 + gap], [SIDE - 0.3 - gap, y, Math.min(z, CORE_Z + 0.4)], [SIDE - 0.14, y - 0.08, z - 0.1], [SIDE - 0.14, 2.4, z]], 0.028, index % 2 ? AMBER : OBSIDIAN);
+    const x = signX(index);
+    const side = Math.sign(x);
+    parts.tube([[side * 0.8, y + 0.12, CORE_Z], [side * 1.7, y - 0.04, CORE_Z - 0.3], [x - side * 0.4, y + 0.04, SIGN.z], [x, SIGN.y + SIGN.height / 2, SIGN.z]], 0.028, OBSIDIAN);
   });
-  parts.tube([[-0.8, y + 0.12, CORE_Z], [-2.2, y - 0.08, CORE_Z + 0.2], [-SIDE + 0.25, y, -2.3], [-SIDE + 0.12, 2.6, -1.75], [-SIDE + 0.12, 1, -1.72]], 0.028, OBSIDIAN);
 }
 
 function addParcel(parts: Parts, size: Point, at: Point, yaw: number) {
@@ -311,9 +317,28 @@ function addDoorWall(parts: Parts) {
   }
   for (let index = 0; index < 5; index += 1) {
     const at: Point = [-3.75 + index * 0.45, 1.585, END - 0.17];
-    if (index % 2) parts.box([0.34, 0.3, 0.24], index === 1 ? '#33517a' : '#a97c50', [at[0], at[1] + 0.15, at[2]]);
+    if (index % 2) parts.box([0.34, 0.3, 0.24], index === 1 ? PANEL_BLUE : '#a97c50', [at[0], at[1] + 0.15, at[2]]);
     else parts.lathe([[0.05, 0], [0.13, 0.02], [0.13, 0.06], [0.06, 0.1], [0.12, 0.13], [0.12, 0.17], [0.04, 0.24]], CREAM, at, 18);
-    parts.slab([0.26, 0.2 + (index % 3) * 0.05, 0.22], ['#33517a', AMBER, '#2f6a5a', CREAM, '#a97c50'][index] ?? CREAM, [at[0], 2.335 + (index % 3) * 0.025, at[2]]);
+    parts.slab([0.26, 0.2 + (index % 3) * 0.05, 0.22], [PANEL_BLUE, AMBER, '#2f6a5a', CREAM, '#a97c50'][index] ?? CREAM, [at[0], 2.335 + (index % 3) * 0.025, at[2]]);
+  }
+}
+
+/** Spare insulators, coils and tins along the right wall, behind the email terminal. */
+function addShelves(parts: Parts) {
+  const x = SIDE - 0.2;
+  const [near, far] = [3.1, 0.3];
+  for (const [row, y] of [1.42, 2.02, 2.62].entries()) {
+    parts.box([0.36, 0.06, near - far], WOOD, [x, y, (near + far) / 2]);
+    for (const z of [far + 0.3, near - 0.3]) parts.box([0.28, 0.16, 0.06], DARK_WOOD, [x + 0.03, y - 0.1, z]);
+    for (let index = 0; index < 7; index += 1) {
+      const z = far + 0.25 + index * 0.38;
+      const kind = (index * 2 + row * 3) % 5;
+      if (kind === 0) parts.lathe([[0.05, 0], [0.13, 0.02], [0.13, 0.06], [0.06, 0.1], [0.12, 0.13], [0.12, 0.17], [0.04, 0.24]], CREAM, [x, y + 0.03, z], 16);
+      else if (kind === 1) parts.box([0.24, 0.26, 0.28], PANEL_BLUE, [x, y + 0.16, z]);
+      else if (kind === 2) parts.rod(0.11, 0.3, AMBER, [x, y + 0.18, z], undefined, 0.11, 16);
+      else if (kind === 3) parts.box([0.26, 0.2, 0.3], '#8a6644', [x, y + 0.13, z]);
+      else for (let loop = 0; loop < 3; loop += 1) parts.add(new TorusGeometry(0.12, 0.026, 5, 14), OBSIDIAN, { at: [x, y + 0.056 + loop * 0.05, z], turn: [Math.PI / 2, 0, 0] });
+    }
   }
 }
 
@@ -324,8 +349,8 @@ function addStores(parts: Parts) {
   const [x, z] = [3.85, -3.95];
   for (const height of [0.04, 0.5]) parts.rod(0.42, 0.06, WOOD, [x, height, z], undefined, 0.42, 24);
   parts.rod(0.3, 0.42, OBSIDIAN, [x, 0.27, z], undefined, 0.3, 20);
-  for (let index = 0; index < 5; index += 1) parts.add(new TorusGeometry(0.3, 0.035, 5, 18), index % 2 ? AMBER : '#33517a', { at: [x, 0.12 + index * 0.075, z], turn: [Math.PI / 2, 0, 0] });
-  parts.box([0.8, 1.1, 0.6], '#33517a', [-3.95, 0.55, -4.1]);
+  for (let index = 0; index < 5; index += 1) parts.add(new TorusGeometry(0.3, 0.035, 5, 18), index % 2 ? AMBER : PANEL_BLUE, { at: [x, 0.12 + index * 0.075, z], turn: [Math.PI / 2, 0, 0] });
+  parts.box([0.8, 1.1, 0.6], PANEL_BLUE, [-3.95, 0.55, -4.1]);
   parts.box([0.88, 0.08, 0.68], WOOD, [-3.95, 1.1, -4.1]);
   for (let index = 0; index < 5; index += 1) parts.slab([0.56, 0.035, 0.02], OBSIDIAN, [-3.95, 0.2 + index * 0.08, -3.795]);
   for (const x of [-4.13, -3.95, -3.77]) parts.rod(0.055, 0.05, CREAM, [x, 0.85, -3.78], [Math.PI / 2, 0, 0]);
@@ -343,31 +368,39 @@ function buildQuiet() {
 function buildFurniture() {
   const parts = new Parts();
   [addConsole, addAntenna, addStores].forEach((add) => add(parts));
-  if (email) {
-    addMailStation(parts);
-    parts.box([0.1, 1.0, 3.2], WOOD, [-SIDE + 0.05, 2.72, 0]);
-  }
+  if (email) addMailStation(parts);
+  links.forEach((_, index) => {
+    parts.box([SIGN.width + 0.14, SIGN.height + 0.14, 0.16], OBSIDIAN, [signX(index), SIGN.y, SIGN.z - 0.1]);
+    for (const side of [-0.8, 0.8]) parts.box([0.08, 0.08, 0.3], STEEL, [signX(index) + side, SIGN.y, SIGN.z - 0.2]);
+  });
+  addShelves(parts);
   parts.box([7.3, 2.45, 0.08], WOOD, [0, 2.2, -END + 0.03]);
   return parts.merge();
 }
 
-/** One kiosk, facing +Z with its base at the origin. */
+/** A desk telephone, its handset across the cradle. */
+function addPhone(parts: Parts, x: number, y: number, z: number) {
+  parts.box([0.24, 0.09, 0.26], ORANGE, [x, y + 0.03, z], [0.16, 0, 0]);
+  for (let key = 0; key < 12; key += 1) parts.slab([0.034, 0.02, 0.028], CREAM, [x - 0.05 + (key % 3) * 0.05, y + 0.085 - Math.floor(key / 3) * 0.006, z - 0.015 + Math.floor(key / 3) * 0.038], [0.16, 0, 0]);
+  parts.box([0.34, 0.045, 0.07], OBSIDIAN, [x, y + 0.14, z - 0.085]);
+  for (const side of [-1, 1]) parts.rod(0.045, 0.05, OBSIDIAN, [x + side * 0.14, y + 0.105, z - 0.085], undefined, 0.036, 12);
+}
+
+/** The email terminal, facing +Z with its base at the origin. */
 function buildTerminal() {
   const parts = new Parts();
   parts.box([1.3, 0.12, 0.62], OBSIDIAN, [0, 0.06, 0]);
   parts.box([1.2, 0.82, 0.54], DARK_WOOD, [0, 0.5, -0.02]);
   parts.box([1.42, 0.1, 0.72], WOOD, [0, 0.93, 0.03]);
-  parts.box([1.34, 0.4, 0.4], '#33517a', [0, 1.16, -0.12]);
+  parts.box([1.34, 0.4, 0.4], PANEL_BLUE, [0, 1.16, -0.12]);
   parts.box([1.62, 1.12, 0.44], NIGHT, [0, 1.9, -0.12]);
   parts.box([1.72, 0.1, 0.62], AMBER, [0, 2.48, -0.05]);
   for (const x of [-0.79, 0.79]) parts.box([0.09, 1.1, 0.54], AMBER, [x, 1.9, -0.08]);
   for (let index = 0; index < 5; index += 1) parts.box([0.95, 0.035, 0.03], DARK_WOOD, [0, 0.26 + index * 0.12, 0.26]);
+  addPhone(parts, 0.5, 1.0, 0.2);
   parts.box([0.82, 0.05, 0.26], OBSIDIAN, [-0.12, 1.0, 0.22], [0.14, 0, 0]);
   for (let key = 0; key < 30; key += 1) parts.slab([0.055, 0.03, 0.05], key === 29 ? ORANGE : CREAM, [-0.46 + (key % 10) * 0.075, 1.045 - Math.floor(key / 10) * 0.01, 0.14 + Math.floor(key / 10) * 0.075], [0.14, 0, 0]);
   for (let index = 0; index < 5; index += 1) parts.rod(0.055, 0.05, index % 2 ? AMBER : CREAM, [-0.5 + index * 0.25, 1.21, 0.1], [Math.PI / 2, 0, 0], 0.045);
-  parts.rod(0.012, 0.75, STEEL, [0.62, 2.88, -0.2], [0, 0, -0.18]);
-  parts.add(new SphereGeometry(0.035, 10, 8), AMBER, { at: [0.69, 3.25, -0.2] });
-  parts.tube([[0.42, 1.0, 0.3], [0.52, 0.8, 0.38], [0.6, 0.35, 0.36], [0.62, 0.06, 0.2]], 0.018, OBSIDIAN);
   return parts.merge();
 }
 
@@ -387,42 +420,71 @@ function painted(width: number, height: number, paint: Paint) {
   return texture;
 }
 
+type Lettering = { size: number; width: number; weight: number; wide?: boolean };
+
 /** Writes one line, shrinking it until all of it fits. */
-function writeFitted(context: CanvasRenderingContext2D, text: string, y: number, size: number, width: number) {
+function write(context: CanvasRenderingContext2D, text: string, x: number, y: number, { size, width, weight, wide = false }: Lettering) {
   let fitted = size;
-  do context.font = `600 ${fitted}px Archivo, system-ui, sans-serif`;
+  context.fontStretch = wide ? 'expanded' : 'normal';
+  do context.font = `${weight} ${fitted}px Archivo, system-ui, sans-serif`;
   while (context.measureText(text).width > width && (fitted -= 2) > 8);
-  context.fillText(text, context.canvas.width / 2, y);
+  context.fillText(text, x, y);
 }
 
-function paintPanel(label: string, lines: string[]): Paint {
-  return (context, width, height) => {
-    context.fillStyle = '#0d1726';
-    context.fillRect(0, 0, width, height);
-    context.textAlign = 'center';
-    context.textBaseline = 'middle';
-    context.fillStyle = WARM;
-    writeFitted(context, label, height * 0.24, height * 0.22, width * 0.88);
-    context.fillStyle = AMBER;
-    context.fillRect(width * 0.06, height * 0.41, width * 0.88, 4);
-    context.fillStyle = PORCELAIN;
-    lines.forEach((line, index) => writeFitted(context, line, height * (0.7 + (index - (lines.length - 1) / 2) * 0.24), height * 0.24, width * 0.9));
-  };
+/** A building sign's plate: dark ground, with the orange rule along its foot. */
+function paintPlate(context: CanvasRenderingContext2D, width: number, height: number) {
+  context.fillStyle = PLATE;
+  context.fillRect(0, 0, width, height);
+  context.fillStyle = ORANGE;
+  context.fillRect(0, height - 26, width, 26);
 }
 
-function linkLines(href: string) {
-  const address = href.replace(/^https:\/\//, '').replace(/\/$/, '');
-  const slash = address.indexOf('/');
-  return slash < 0 ? [address] : [address.slice(0, slash), address.slice(slash)];
-}
+const paintProfile = (label: string, href: string): Paint => (context, width, height) => {
+  paintPlate(context, width, height);
+  context.fillStyle = BOARD;
+  write(context, label, 60, height * 0.5, { size: 168, width: width - 260, weight: 800, wide: true });
+  context.fillStyle = DIM;
+  write(context, href.replace(/^https:\/\/(www\.)?|\/$/g, ''), 64, height * 0.76, { size: 72, width: width - 128, weight: 600 });
+  // The arrow that marks a link leaving the site, as on the contact page.
+  context.strokeStyle = ORANGE;
+  context.lineWidth = 18;
+  context.beginPath();
+  context.moveTo(width - 160, 160);
+  context.lineTo(width - 74, 74);
+  context.moveTo(width - 148, 74);
+  context.lineTo(width - 74, 74);
+  context.lineTo(width - 74, 148);
+  context.stroke();
+};
+
+const paintEmail = (address: string): Paint => (context, width, height) => {
+  const at = address.lastIndexOf('@');
+  paintPlate(context, width, height);
+  context.fillStyle = DIM;
+  write(context, 'Email', 56, height * 0.2, { size: 72, width: width - 112, weight: 600 });
+  context.fillStyle = BOARD;
+  const lettering = { size: 148, width: width - 112, weight: 800, wide: true };
+  write(context, address.slice(0, at), 52, height * 0.5, lettering);
+  write(context, address.slice(at), 52, height * 0.74, lettering);
+};
+
+/** Light spilling onto the wall around a sign. */
+const paintHalo: Paint = (context, width, height) => {
+  const glow = context.createRadialGradient(width / 2, height / 2, 0, width / 2, height / 2, width / 2);
+  glow.addColorStop(0, '#8a5a2c');
+  glow.addColorStop(0.45, '#3f2814');
+  glow.addColorStop(1, '#000000');
+  context.fillStyle = glow;
+  context.fillRect(0, 0, width, height);
+};
 
 /** Floorboards inlaid with the same rings the antenna sends out. */
 const paintFloor: Paint = (context, width, height) => {
   const board = width / 24;
   for (let index = 0; index < 24; index += 1) {
-    context.fillStyle = ['#5a3e2c', '#64462f', '#553926', '#6a4b34'][(index * 5) % 4] ?? WOOD;
+    context.fillStyle = ['#3f2c20', '#483224', '#3a281d', '#4e3727'][(index * 5) % 4] ?? WOOD;
     context.fillRect(index * board, 0, board - 2, height);
-    context.fillStyle = '#38261b';
+    context.fillStyle = '#1f1510';
     for (let joint = (index * 0.37) % 0.5; joint < 1; joint += 0.5) context.fillRect(index * board, joint * height, board, 3);
   }
   for (let ring = 1; ring <= 6; ring += 1) {
@@ -437,9 +499,9 @@ const paintFloor: Paint = (context, width, height) => {
 
 /** Pins and lines only: it stands for being connected, not for any real place. */
 const paintMap: Paint = (context, width, height) => {
-  context.fillStyle = '#1a3355';
+  context.fillStyle = '#18212e';
   context.fillRect(0, 0, width, height);
-  context.fillStyle = '#35547f';
+  context.fillStyle = '#2f4058';
   for (let x = 20; x < width; x += 40) for (let y = 20; y < height; y += 40) context.fillRect(x, y, 4, 4);
   const hub = [width / 2, height * 0.61] as const;
   // Golden-ratio steps scatter the pins evenly without ever lining them up.
@@ -457,7 +519,7 @@ const paintMap: Paint = (context, width, height) => {
   };
   pins.forEach((pin, index) => {
     const next = pins[index + 2];
-    if (next) link(pin, next, '#7f9cc4', 3);
+    if (next) link(pin, next, '#5f7797', 3);
     if (index % 3 === 0) link(pin, hub, AMBER, 4);
   });
   pins.forEach(([x, y], index) => {
@@ -514,11 +576,12 @@ function build() {
       context.fillStyle = OBSIDIAN;
       context.textAlign = 'center';
       context.textBaseline = 'middle';
-      writeFitted(context, 'Way out', height / 2, 84, width * 0.9);
+      write(context, 'Way out', width / 2, height / 2, { size: 84, width: width * 0.9, weight: 600 });
     }),
     gauge: painted(128, 128, paintGauge),
-    mail: email ? painted(1536, 432, paintPanel('Email', [email])) : null,
-    screens: links.map((link) => painted(1024, 672, paintPanel(link.label, linkLines(link.href)))),
+    halo: painted(128, 128, paintHalo),
+    email: email ? painted(1024, 672, paintEmail(email)) : null,
+    signs: links.map(({ label, href }) => painted(1024, 472, paintProfile(label, href))),
   };
 }
 
@@ -582,16 +645,17 @@ function Lights({ high }: { high: boolean }) {
   // In the scene, so that it stays inside the room wherever the room is placed.
   const target = useMemo(() => new Object3D(), []);
   if (!high) {
-    return <><hemisphereLight args={['#dfe6f5', '#8a6547', 3]} /><pointLight position={[0, 3.3, 0.6]} color={WARM} intensity={26} decay={1.6} /></>;
+    return <><hemisphereLight args={['#dfe6f5', '#8a6547', 2.6]} /><pointLight position={[0, 3.3, 0.6]} color={WARM} intensity={26} decay={1.6} /></>;
   }
   return (
     <>
-      <hemisphereLight args={['#c9d6ee', '#8a6547', 2.3]} />
+      <hemisphereLight args={['#a9bbda', '#6b4a33', 1.25]} />
       <primitive object={target} position={[0, 0.6, -2.2]} />
-      <spotLight target={target} position={[0.8, 3.6, 3.6]} angle={1.05} penumbra={0.9} color="#ffe2b8" intensity={48} decay={1.5}
+      <spotLight target={target} position={[0.8, 3.6, 3.6]} angle={1.05} penumbra={0.9} color="#ffe2b8" intensity={62} decay={1.5}
         castShadow shadow-mapSize={[1024, 1024]} shadow-bias={-0.0004} shadow-normalBias={0.03} />
-      <pointLight position={[0.9, 3.1, 1.2]} color={WARM} intensity={20} decay={1.5} />
-      <pointLight position={[-3.1, 1.9, -0.9]} color={WARM} intensity={9} decay={1.8} />
+      <pointLight position={[0, CORE_Y, CORE_Z + 1.1]} color="#ff9a4d" intensity={7} decay={1.8} />
+      <pointLight position={[-3.1, 1.9, -0.9]} color={WARM} intensity={11} decay={1.8} />
+      <pointLight position={[2.9, 2.5, 1.9]} color={WARM} intensity={8} decay={1.8} />
     </>
   );
 }
@@ -599,8 +663,8 @@ function Lights({ high }: { high: boolean }) {
 function Scene({ high, reducedMotion }: { high: boolean; reducedMotion: () => boolean }) {
   const art = useMemo(build, []);
   useEffect(() => () => {
-    const { screens, mail, ...rest } = art;
-    [...Object.values(rest), ...screens, mail].forEach((item) => item?.dispose());
+    const { signs, ...rest } = art;
+    [...Object.values(rest), ...signs].forEach((item) => item?.dispose());
   }, [art]);
   return (
     <>
@@ -611,13 +675,18 @@ function Scene({ high, reducedMotion }: { high: boolean; reducedMotion: () => bo
       <mesh position={[0, 2.2, -END + 0.08]} receiveShadow={high}><planeGeometry args={[7.1, 2.25]} /><meshStandardMaterial map={art.map} roughness={0.9} /></mesh>
       <mesh position={[0, DOOR.height / 2, END + 0.02]} rotation={[0, Math.PI, 0]}><planeGeometry args={[DOOR.width, DOOR.height]} /><meshBasicMaterial map={art.door} /></mesh>
       <mesh position={[0, 3.05, END - 0.03]} rotation={[0, Math.PI, 0]}><planeGeometry args={[1.4, 0.35]} /><meshBasicMaterial map={art.wayOut} /></mesh>
-      {art.mail && <mesh position={[-SIDE + 0.11, 2.72, 0]} rotation={[0, Math.PI / 2, 0]}><planeGeometry args={[3.05, 0.86]} /><meshBasicMaterial map={art.mail} toneMapped={false} /></mesh>}
-      {art.screens.map((screen, index) => (
-        <group key={links[index]?.href} position={[TERMINAL_X, 0, linkZ(index)]} rotation={[0, TERMINAL_YAW, 0]}>
-          <mesh geometry={art.terminal} castShadow={high} receiveShadow={high}><meshStandardMaterial vertexColors roughness={0.65} /></mesh>
-          <mesh position={[0, 1.9, 0.105]}><planeGeometry args={[1.48, 0.97]} /><meshBasicMaterial map={screen} toneMapped={false} /></mesh>
+      {art.signs.map((sign, index) => (
+        <group key={links[index]?.href} position={[signX(index), SIGN.y, SIGN.z]}>
+          <mesh position={[0, -0.05, -0.12]}><planeGeometry args={[4.4, 2.6]} /><meshBasicMaterial map={art.halo} blending={AdditiveBlending} transparent depthWrite={false} toneMapped={false} /></mesh>
+          <mesh><planeGeometry args={[SIGN.width, SIGN.height]} /><meshBasicMaterial map={sign} toneMapped={false} /></mesh>
         </group>
       ))}
+      {art.email && (
+        <group position={[TERMINAL.x, 0, TERMINAL.z]} rotation={[0, TERMINAL.yaw, 0]} scale={TERMINAL.scale}>
+          <mesh geometry={art.terminal} castShadow={high} receiveShadow={high}><meshStandardMaterial vertexColors roughness={0.55} /></mesh>
+          <mesh position={[0, 1.9, 0.105]}><planeGeometry args={[1.48, 0.97]} /><meshBasicMaterial map={art.email} toneMapped={false} /></mesh>
+        </group>
+      )}
       <Signals gauge={art.gauge} reducedMotion={reducedMotion} />
     </>
   );
@@ -633,11 +702,14 @@ export const Contact: Interior = {
     { half: [0.45, 0.4, 0.45], position: [3.85, 0.4, -3.95] },
     { half: [0.4, 0.5, 0.7], position: [-4.05, 0.5, 3.25] },
     ...(email ? [{ half: [0.45, 1.2, 1.5] as Point, position: [-4.07, 1.2, 0] as Point }] : []),
-    ...links.map((_, index) => ({ half: [0.6, 1.3, 0.92] as Point, position: [TERMINAL_X, 1.3, linkZ(index)] as Point })),
+    ...(email ? [{ half: [0.68, 1.1, 0.55] as Point, position: [TERMINAL.x, 1.1, TERMINAL.z] as Point }] : []),
   ],
   exhibits: [
-    ...(email ? [{ title: 'Email', position: [-2.5, 0, 0] as Point, radius: 1.4 }] : []),
-    ...links.map((link, index) => ({ title: link.label, position: [2.35, 0, linkZ(index)] as Point, radius: 1.33 })),
+    ...(email ? [{
+      title: 'Email', radius: 1.25,
+      position: [TERMINAL.x + Math.sin(TERMINAL.yaw) * TERMINAL.reach, 0, TERMINAL.z + Math.cos(TERMINAL.yaw) * TERMINAL.reach] as Point,
+    }] : []),
+    ...links.map((link, index) => ({ title: link.label, position: [signX(index), 0, -2.75] as Point, radius: 1.35 })),
   ],
   Scene,
 };

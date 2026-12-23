@@ -1,8 +1,12 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { KeyboardEvent, PointerEvent } from 'react';
+import type { KeyboardEvent, PointerEvent, Ref } from 'react';
+import { Arrow } from '../app/Arrow';
+import { EmailAddress } from '../apps/ContactDetails';
 import { PortfolioContent, ProfileEntries } from '../apps/PortfolioContent';
+import { useEmailCopy } from '../apps/useEmailCopy';
 import type { Input } from '../character/movement';
 import { portfolio } from '../content/portfolio';
+import { ControlsHint, useControlsHint } from '../experience/ControlsHint';
 import { StudioAsset } from '../world/StudioAsset';
 import type { Quality } from '../preferences/quality';
 import { buildingById } from './buildings';
@@ -15,6 +19,7 @@ const UniverseCanvas = lazy(async () => {
   const [canvas] = await Promise.all([import('./UniverseCanvas'), fonts]);
   return canvas;
 });
+const PLAZA = { title: 'The Plaza', label: 'Srujan Universe' };
 const TAP_SLOP = 8;
 const movementKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight']);
 
@@ -40,6 +45,26 @@ function BuildingContent({ id }: { id: BuildingId }) {
   }
 }
 
+/** Keeps keyboard focus on the movement area, so a click on the prompt never stops the walk. */
+const keepWalking = (event: PointerEvent) => event.preventDefault();
+
+/** The email terminal: copy the address, or start a message to it. */
+function EmailPrompt({ ref, email }: { ref: Ref<HTMLButtonElement>; email: string }) {
+  const { address, message, copy } = useEmailCopy();
+  return (
+    <>
+      <div className="universe-note">
+        <p ref={address} className="universe-address"><EmailAddress email={email} /></p>
+        <p className="universe-copied" aria-live="polite">{message}</p>
+      </div>
+      <button ref={ref} type="button" className="universe-enter" onPointerDown={keepWalking} onClick={() => { void copy(); }}>
+        <kbd aria-hidden="true">E</kbd>Copy email
+      </button>
+      <a className="studio-button" href={`mailto:${email}`} onPointerDown={keepWalking}>Write an email</a>
+    </>
+  );
+}
+
 export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reducedMotion }: {
   paused: boolean;
   quality: Quality;
@@ -57,8 +82,11 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
   const panelTrigger = useRef<HTMLButtonElement>(null);
   const returnFromPanel = useRef(false);
   const map = useRef<HTMLElement>(null);
+  /** The control that E presses: whatever the prompt offers right now. */
+  const primary = useRef<HTMLElement | null>(null);
+  const setPrimary = useCallback((element: HTMLElement | null) => { primary.current = element; }, []);
   const [near, setNear] = useState<BuildingId | null>(null);
-  const [arrival, setArrival] = useState<BuildingId | null>(null);
+  const [arrival, setArrival] = useState<BuildingId | 'plaza' | null>('plaza');
   const [inside, setInside] = useState<BuildingId | null>(null);
   const [spot, setSpot] = useState<string | null>(null);
   const [open, setOpen] = useState<BuildingId | null>(null);
@@ -66,6 +94,9 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
   const [artFailed, setArtFailed] = useState(false);
   const noteArtFailure = useCallback(() => setArtFailed(true), []);
   const link = useMemo<UniverseLink>(() => ({ destination: null, spot: setSpot, near: setNear, arrived: setArrival, pick: null }), []);
+
+  const hint = useControlsHint('plaza', status === 'ready' && !paused && !open);
+  const { moved } = hint;
 
   const release = useCallback(() => {
     const controls = input.current;
@@ -162,13 +193,12 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (open || paused || status !== 'ready' || event.altKey || event.ctrlKey || event.metaKey) return;
-    if (event.code === 'KeyE' && !event.repeat && (inside ?? near)) {
+    if (event.code === 'KeyE' && !event.repeat && primary.current) {
       event.preventDefault();
-      if (!inside) { if (near) go(near, true); }
-      else if (spot === 'exit') go(inside, false);
-      else showBuilding(inside);
+      primary.current.click();
     } else if (movementKeys.has(event.code)) {
       event.preventDefault();
+      moved();
       input.current.active = true;
       input.current.keys.add(event.code);
     }
@@ -225,8 +255,15 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
     input.current.stickX = input.current.stickY = 0;
   }
 
+  const place = inside ? buildingById[inside] : PLAZA;
+  const leaving = spot === 'exit';
+  const contactSpot = inside === 'contact' ? spot : null;
+  const email = contactSpot === 'Email' ? portfolio.email : null;
+  const profile = portfolio.links.find(({ label }) => label === contactSpot);
+
   return (
     <section className="universe" aria-label="Plaza" data-open={open ?? undefined} data-inside={inside ?? undefined} onKeyDown={(event) => {
+      if (!open && status === 'ready' && hint.onKey(event)) return;
       if (!open || event.key !== 'Escape') return;
       event.stopPropagation();
       closeBuilding();
@@ -275,6 +312,7 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
               if (paused || stick.current) return;
               event.preventDefault();
               viewport.current?.focus({ preventScroll: true });
+              moved();
               input.current.active = true;
               event.currentTarget.setPointerCapture(event.pointerId);
               stick.current = { id: event.pointerId, element: event.currentTarget };
@@ -295,37 +333,46 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
             <BuildingContent id={open} />
           </section>
         )}
-        <p id="plaza-controls" className="world-hint">
-          {status === 'ready' && (
-            <>
-              <span className="studio-keyboard-hint">WASD or arrows to walk. Drag to look. Press E {!inside ? 'at a door' : spot === 'exit' ? 'to leave' : 'to read'}.</span>
-              <span className="studio-touch-hint">{inside ? 'Drag the movement pad to walk up to a display.' : 'Tap a building to travel there. Drag the movement pad to walk.'}</span>
-            </>
-          )}
-        </p>
         <div className="universe-prompt">
-          <p className="universe-arrival" aria-live="polite" aria-atomic="true">
-            {arrival && (inside ? `Inside ${buildingById[inside].title}.` : near === arrival && `Arrived at ${buildingById[arrival].title}.`)}
+          <p className="visually-hidden" aria-live="polite" aria-atomic="true">
+            {status === 'ready' && arrival && (inside ? `Inside ${place.title}.`
+              : arrival === 'plaza' ? `${PLAZA.title}.` : near === arrival && `Arrived at ${buildingById[arrival].title}.`)}
           </p>
-          {status === 'ready' && inside && spot !== 'exit' && (
-            <button type="button" className="universe-enter" disabled={Boolean(open)}
-              onClick={(event) => showBuilding(inside, event.currentTarget)}>
-              <kbd aria-hidden="true">E</kbd>Read {spot ?? 'details'}
+          {status === 'ready' && email && <EmailPrompt ref={setPrimary} email={email} />}
+          {status === 'ready' && profile && (
+            <a ref={setPrimary} className="universe-enter" href={profile.href} target="_blank" rel="noopener noreferrer" onPointerDown={keepWalking}>
+              <kbd aria-hidden="true">E</kbd>Open {profile.label}<Arrow /><span className="visually-hidden"> (opens in a new tab)</span>
+            </a>
+          )}
+          {status === 'ready' && inside && !leaving && !email && !profile && (
+            <button ref={setPrimary} type="button" className={spot ? 'universe-enter' : 'studio-button'} disabled={Boolean(open)}
+              onClick={({ currentTarget }) => showBuilding(inside, currentTarget === document.activeElement ? currentTarget : null)}>
+              {spot && <kbd aria-hidden="true">E</kbd>}Read {spot ?? 'details'}
             </button>
           )}
           {status === 'ready' && inside && (
-            <button type="button" className={spot === 'exit' ? 'universe-enter' : 'studio-button'} disabled={Boolean(open)} onClick={() => go(inside, false)}>
-              {spot === 'exit' && <kbd aria-hidden="true">E</kbd>}Back to plaza
+            <button ref={leaving ? setPrimary : undefined} type="button" className={leaving ? 'universe-enter' : 'studio-button'}
+              disabled={Boolean(open)} onClick={() => go(inside, false)}>
+              {leaving && <kbd aria-hidden="true">E</kbd>}Back to plaza
             </button>
           )}
           {status === 'ready' && !inside && near && (
-            <button type="button" className="universe-enter" disabled={Boolean(open)}
-              onClick={() => go(near, true)}>
+            <button ref={setPrimary} type="button" className="universe-enter" disabled={Boolean(open)} onClick={() => go(near, true)}>
               <kbd aria-hidden="true">E</kbd>Enter {buildingById[near].title}
             </button>
           )}
         </div>
         <PlazaMap ref={map} near={inside ?? near} action={status === 'fallback' ? 'Open' : 'Travel to'} onVisit={visit} />
+        {status === 'ready' && (
+          <>
+            <ControlsHint id="plaza-controls" shown={hint.shown} onToggle={hint.toggle}>
+              <span className="studio-keyboard-hint">WASD or arrows to walk. Drag to look. Press E {!inside ? 'at a door' : leaving ? 'to leave' : 'to read'}.</span>
+              <span className="studio-touch-hint">{inside ? 'Drag the movement pad to walk up to a display.' : 'Tap a building to travel there. Drag the movement pad to walk.'}</span>
+            </ControlsHint>
+            {/* The live region above says the same thing to screen readers. */}
+            <p key={place.title} className="place-card" aria-hidden="true"><strong>{place.title}</strong><span>{place.label}</span></p>
+          </>
+        )}
     </section>
   );
 }

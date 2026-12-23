@@ -9,6 +9,7 @@ import { useStudioQuality } from '../preferences/useStudioQuality';
 import { parseQuality } from '../preferences/quality';
 import { useStudioSound } from './useStudioSound';
 import { portfolio } from '../content/portfolio';
+import { ControlsHint, useControlsHint } from './ControlsHint';
 
 const StudioCanvas = lazy(() => import('../world/StudioCanvas'));
 const moveKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'KeyQ', 'KeyR']);
@@ -54,6 +55,7 @@ export function StudioEntry() {
   const returnToEntry = useRef(false);
   const reducedMotion = useRef(false);
   const [active, setActive] = useState(false);
+  const help = useControlsHint('studio', active && stage === 'explore');
 
   const release = useCallback(() => {
     const controls = input.current;
@@ -219,6 +221,7 @@ export function StudioEntry() {
     }
     if (!moveKeys.has(event.code) || event.altKey || event.metaKey || event.ctrlKey) return;
     event.preventDefault();
+    help.moved();
     input.current.keys.add(event.code);
   }
 
@@ -255,7 +258,8 @@ export function StudioEntry() {
     input.current.stickX = input.current.stickY = 0;
   }
 
-  function handleEscape(event: KeyboardEvent<HTMLElement>) {
+  function handleShortcut(event: KeyboardEvent<HTMLElement>) {
+    if (active && stage === 'explore' && help.onKey(event)) return;
     if (event.key !== 'Escape') return;
     if (stage === 'universe') advance({ type: 'exit' });
     else if (stage === 'explore' && input.current.active) stopWalking();
@@ -274,7 +278,7 @@ export function StudioEntry() {
   return (
     <section
       ref={section} id="studio" className="studio" aria-labelledby="studio-title" tabIndex={-1}
-      data-entry={atEntry || undefined} onKeyDown={handleEscape}
+      data-entry={atEntry || undefined} onKeyDown={handleShortcut}
     >
       <header className="studio-bar">
         <h2 id="studio-title">Srujan Universe</h2>
@@ -385,6 +389,7 @@ export function StudioEntry() {
           onPointerDown={(event) => {
             if (joystick.current) return;
             event.preventDefault();
+            help.moved();
             event.currentTarget.setPointerCapture(event.pointerId);
             joystick.current = { id: event.pointerId, owner: event.currentTarget };
             steer(event);
@@ -400,14 +405,7 @@ export function StudioEntry() {
       {stage === 'explore' && (
         <div className="studio-hud">
           <p className="studio-feedback" role="status">{hint || (active && eligible ? 'Computer in reach.' : '')}</p>
-          <p id="studio-controls" className="world-hint">
-            {active ? (
-              <>
-                <span className="studio-keyboard-hint">WASD or arrows to walk. Hold Shift to run. Q/R to turn in place. Drag to look. E to use the computer. Esc to release.</span>
-                <span className="studio-touch-hint">Drag the movement pad to walk. Drag the view to look.</span>
-              </>
-            ) : propFallback ? 'Some studio art could not load. Using greybox pieces.' : ''}
-          </p>
+          {!active && propFallback && <p className="world-hint">Some studio art could not load. Using greybox pieces.</p>}
           {active && (
             <div ref={actions} className="studio-actions">
               <button
@@ -428,6 +426,12 @@ export function StudioEntry() {
             </div>
           )}
         </div>
+      )}
+      {active && stage === 'explore' && (
+        <ControlsHint id="studio-controls" shown={help.shown} onToggle={help.toggle}>
+          <span className="studio-keyboard-hint">WASD or arrows to walk. Hold Shift to run. Q/R to turn in place. Drag to look. E to use the computer. Esc to release.</span>
+          <span className="studio-touch-hint">Drag the movement pad to walk. Drag the view to look.</span>
+        </ControlsHint>
       )}
     </section>
   );

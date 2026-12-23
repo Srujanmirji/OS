@@ -418,7 +418,9 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
 }
 
 .studio-button { cursor: pointer; }
-.studio-button:hover { color: var(--night); background: var(--board); }
+@media (hover: hover) {
+  .studio-button:hover { color: var(--night); background: var(--board); }
+}
 .studio-button[data-available], .studio-button[aria-pressed="true"] { border-color: var(--signal); }
 
 .studio-hud {
@@ -438,7 +440,7 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
 .studio-hud p:empty, .world-hint:empty { display: none; }
 .studio-actions { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin-inline-start: auto; }
 
-.studio-feedback, .studio-phase, .world-hint, .universe-status, .universe-arrival {
+.studio-feedback, .studio-phase, .world-hint, .universe-status {
   padding: 0.375rem 0.75rem;
   color: var(--board);
   background: var(--scrim);
@@ -477,12 +479,28 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
   .studio-keyboard-hint { display: none; }
   .studio-touch-hint { display: inline; }
   .studio-hud { inset-inline-start: 8rem; }
-  .studio-hud .world-hint { max-inline-size: 16rem; }
 }
 
 @media (max-width: 48rem) {
   .studio-bar { column-gap: var(--space-sm); font-size: var(--small); }
-  .studio-bar h2 { font-size: 1rem; font-stretch: 105%; white-space: nowrap; }
+  /* The title gives way before Leave can be pushed off a 320px screen. */
+  .studio-bar h2 { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; font-size: 1rem; font-stretch: 105%; white-space: nowrap; }
+}
+
+/* On a portrait phone the avatar stands on the right, so the words go over the wall and the buttons over the floor. */
+@media (max-width: 48rem) and (orientation: portrait) {
+  .studio::after {
+    background:
+      linear-gradient(var(--shade) 10rem, transparent 15rem),
+      linear-gradient(to top, var(--shade) 4rem, transparent 9rem);
+  }
+  .studio-entry { inset: 4.25rem var(--edge) var(--space-sm); display: flex; flex-direction: column; max-inline-size: none; pointer-events: none; }
+  .studio-entry .studio-entry-name { margin-block-end: var(--space-xs); }
+  .studio-entry p { font-size: 1.0625rem; line-height: 1.4; }
+  .studio-entry-actions { margin-block-start: auto; column-gap: var(--space-sm); pointer-events: auto; }
+  .studio-entry-actions button { font-size: 1rem; }
+  .studio-hud, .studio:not(:has(.universe)) .studio-stick { inset-block-end: var(--space-sm); }
+  .studio-entry-actions .studio-enter { padding-inline: var(--space-sm); }
 }
 
 /* Content: rows ruled like a directory, never cards. */
@@ -544,9 +562,7 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
   margin: 0 var(--hud) 0 0;
 }
 
-.universe .world-hint { position: absolute; inset: 4.5rem auto auto var(--hud); margin: 0; }
-
-/* Sits right of the centre line, above the street sign, so it stays clear of the avatar. */
+/* What E does here. It sits right of the centre line, above the street sign, so it stays clear of the avatar. */
 .universe-prompt {
   position: absolute;
   inset: auto auto 6.5rem calc(50% + 2rem);
@@ -556,7 +572,7 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
   pointer-events: none;
 }
 
-.universe-prompt .studio-button { pointer-events: auto; }
+.universe-prompt .studio-button { display: inline-flex; align-items: center; pointer-events: auto; text-decoration: none; }
 
 /* Covers the cut between the plaza and a room while the new place draws its first frames. */
 .universe-fade { position: absolute; inset: 0; background: var(--night); opacity: 0; pointer-events: none; }
@@ -567,24 +583,117 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
 
 @keyframes universe-fade { 0%, 30% { opacity: 1; } }
 
-.universe-arrival { margin: 0; }
-.universe-arrival:empty { padding: 0; }
-
-.universe-enter { padding-inline-start: var(--space-sm); pointer-events: auto; }
+.universe-enter {
+  min-block-size: 3rem;
+  gap: 0.625rem;
+  padding-inline: 0.625rem var(--space-sm);
+  color: var(--board);
+  background: var(--night);
+  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.4);
+  pointer-events: auto;
+}
 
 .universe-enter kbd {
   display: grid;
   place-items: center;
   inline-size: 1.75rem;
   block-size: 1.75rem;
-  border: 2px solid currentColor;
-  font: 700 var(--small)/1 var(--sans);
+  color: var(--night);
+  background: var(--signal);
+  box-shadow: inset 0 -3px 0 rgb(0 0 0 / 0.28);
+  font: 800 1rem/1 var(--sans);
 }
 
+@media (hover: hover) {
+  .universe-enter:hover { color: var(--night); background: var(--board); }
+}
+
+/* Without a keyboard the whole plate is the button, so the whole plate is lit. */
 @media (pointer: coarse) {
-  .universe-enter { padding-inline-start: var(--space-md); }
+  .universe-enter { padding-inline: var(--space-sm); color: var(--night); background: var(--signal); }
   .universe-enter kbd { display: none; }
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  .universe-enter { animation: prompt-in 180ms cubic-bezier(0.16, 1, 0.3, 1); }
+}
+
+@keyframes prompt-in { from { opacity: 0; translate: 0 0.5rem; } }
+
+.universe-note { padding: 0.5rem 0.75rem; max-inline-size: 18rem; background: var(--scrim); font-size: var(--small); pointer-events: auto; }
+.universe-note p { margin: 0; line-height: 1.35; }
+.universe-address { font-weight: 700; user-select: all; }
+.universe-copied:not(:empty) { margin-block-start: 0.25rem; color: var(--lamp); font-weight: 600; }
+
+/* Movement help: a key to press, with its text beside it until the visitor is under way. */
+.controls-hint {
+  position: absolute;
+  inset: 4.5rem auto auto var(--hud);
+  z-index: 2;
+  display: flex;
+  align-items: start;
+  gap: var(--space-xs);
+  max-inline-size: calc(100% - 2 * var(--hud));
+  pointer-events: none;
+}
+
+.controls-hint .world-hint { margin: 0; max-inline-size: 30rem; min-block-size: var(--tap); align-content: center; opacity: 0; }
+.controls-hint[data-shown] .world-hint { opacity: 1; }
+
+.controls-help {
+  flex: none;
+  display: grid;
+  place-items: center;
+  inline-size: var(--tap);
+  block-size: var(--tap);
+  padding: 0;
+  color: var(--board);
+  background: var(--scrim);
+  border: 0;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.controls-help kbd { font: 800 1.125rem/1 var(--sans); }
+.controls-help:hover, .controls-help[aria-expanded="true"] { color: var(--night); background: var(--board); }
+
+/* The name of the place, shown on arrival like the plate over its door. */
+.place-card {
+  position: absolute;
+  inset: auto auto 8rem var(--hud);
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0.875rem 1.5rem 1.125rem 1.125rem;
+  color: var(--board);
+  background: var(--night);
+  border-block-end: 5px solid var(--signal);
+  box-shadow: 0 0.75rem 2rem rgb(0 0 0 / 0.4);
+  pointer-events: none;
+  visibility: hidden;
+  animation: place-card-still 3.6s step-end;
+}
+
+.place-card strong { font-size: clamp(2rem, 1.25rem + 2.4vw, 3.25rem); font-stretch: 125%; font-weight: 800; letter-spacing: -0.02em; line-height: 0.95; }
+.place-card span { color: var(--dim); font-weight: 500; }
+
+@keyframes place-card-still { from { visibility: visible; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .controls-hint .world-hint { transition: opacity 500ms ease-out; }
+  .place-card { animation: place-card 4s cubic-bezier(0.16, 1, 0.3, 1); }
+  .place-card > * { animation: place-card-text 4s cubic-bezier(0.16, 1, 0.3, 1); }
+}
+
+/* The orange rule is drawn first, then the plate rises out of it. */
+@keyframes place-card {
+  0%, 8% { visibility: visible; clip-path: inset(calc(100% - 5px) 100% 0 0); }
+  16% { clip-path: inset(calc(100% - 5px) 0 0 0); }
+  27%, 88% { clip-path: inset(0); }
+  100% { visibility: visible; clip-path: inset(calc(100% - 5px) 100% 0 0); }
+}
+
+@keyframes place-card-text { 0%, 16% { translate: 0 1.5rem; } 30% { translate: 0; } }
 
 /* The street sign: one plate for each building, the nearest one lit. */
 .universe-map {
@@ -654,7 +763,8 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
 .universe-panel-header .text-action { margin: 0; text-decoration-color: var(--signal); text-decoration-thickness: 0.18em; }
 .universe-panel .portfolio-section { margin-block-start: 0; }
 .universe-panel .portfolio-section h2 { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.universe[data-open] :is(.universe-prompt, .world-hint) { visibility: hidden; }
+.universe[data-open] :is(.universe-prompt, .controls-hint) { visibility: hidden; }
+.universe[data-open] .place-card { display: none; }
 
 /* An open board hangs from a solid bar, so the bar's shade never muddies the cream. */
 .studio:has(.universe[data-open]) .studio-bar { padding-block-end: var(--space-xs); background: var(--night); }
@@ -675,17 +785,70 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
   .universe-map button > span { font-size: clamp(0.8125rem, 3.6vw, 1rem); font-stretch: 112%; }
   .universe-map small { display: none; }
   .universe .studio-stick { inset-block-end: 5.25rem; }
-  .universe .world-hint { inset: 4rem var(--hud) auto; max-inline-size: none; inline-size: fit-content; }
+  .controls-hint { inset-block-start: 4rem; }
   /* At a door the prompt says what to do, and the hint would cover the building's sign. */
-  .universe:not([data-inside]):has(.universe-enter) .world-hint { visibility: hidden; }
+  .universe:not([data-inside]):has(.universe-enter) .world-hint { opacity: 0; }
+  .place-card { inset-block: 7.75rem auto; }
   .universe-prompt { inset: auto var(--space-sm) 5.25rem auto; justify-items: end; }
 }
 
 @media (max-width: 48rem) {
   .universe:is([data-open], [data-inside]) .universe-map { visibility: hidden; }
   .universe[data-inside] .studio-stick { inset-block-end: var(--space-md); }
-  .universe[data-inside] .universe-prompt { inset-block-end: var(--space-sm); }
+  /* The address goes to the top, beside the help key, because the avatar's legs are above the buttons. */
+  .universe[data-inside] .universe-prompt { inset: 4rem var(--space-sm) var(--space-sm) var(--hud); display: flex; flex-direction: column; align-items: end; justify-content: end; }
+  .universe-note { align-self: start; margin-block-end: auto; margin-inline-start: calc(var(--tap) + var(--space-xs)); }
 }
+
+/* Contact: the signpost's plates. Each one is a way to get in touch, and email is the largest. */
+.contact { display: grid; gap: var(--space-sm); }
+.contact p { margin: 0; }
+
+.contact-plate {
+  display: grid;
+  gap: var(--space-xs);
+  padding: var(--space-md) clamp(1.125rem, 4vw, 2rem);
+  color: var(--board);
+  background: var(--plate);
+  border-block-end: 5px solid var(--signal);
+  text-decoration: none;
+}
+
+.board .contact-plate { background: var(--night); }
+.contact-email { container-type: inline-size; }
+.contact-label { color: var(--dim); font-size: var(--small); font-weight: 500; overflow-wrap: anywhere; }
+
+.contact .contact-address {
+  max-inline-size: none;
+  font-size: clamp(0.875rem, 6cqi, 2.5rem);
+  font-stretch: 125%;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  overflow-wrap: break-word;
+}
+
+.contact-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-md); margin-block-start: var(--space-sm); }
+
+.contact-copy, .contact-write { display: inline-flex; align-items: center; min-block-size: 3rem; font: 700 1rem/1.2 var(--sans); }
+.contact-copy { padding-inline: 1.25rem; color: var(--night); background: var(--signal); border: 0; cursor: pointer; }
+.contact-copy:hover { background: var(--board); }
+.contact-write { color: var(--board); text-decoration-thickness: 0.12em; }
+.contact-write:hover { text-decoration-color: var(--signal); }
+.contact-email :focus-visible { outline-color: var(--board); }
+.contact-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--space-md); }
+.contact-message { color: var(--lamp); font-size: var(--small); font-weight: 600; }
+
+.contact-links { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: var(--space-sm); margin: 0; padding: 0; list-style: none; }
+.contact-links a { block-size: 100%; transition: background-color 160ms ease-out; }
+.contact-name { display: flex; align-items: center; justify-content: space-between; font-size: var(--title); font-stretch: 125%; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
+.contact-links .arrow, .universe-enter .arrow { rotate: -45deg; }
+.contact-links .arrow { color: var(--signal); }
+.contact-links a:hover { color: var(--ink); background: var(--board); }
+.contact-links a:hover .contact-label { color: var(--soft); }
+.contact-links a:hover .arrow { color: var(--ink); }
+.board .contact-links a:hover { color: var(--board); background: var(--ink); }
+.board .contact-links a:hover :is(.contact-label, .arrow) { color: var(--dim); }
 
 .visually-hidden {
   position: absolute;
@@ -703,12 +866,14 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
 /* A phone held sideways has room beside the avatar but almost none above the controls. */
 @media (max-height: 30rem) {
   .studio-entry .studio-entry-name { font-size: 2rem; }
-  .studio-entry { inset-block-end: var(--space-sm); max-inline-size: min(30rem, 100% - 2 * var(--edge)); }
+  .studio-entry { inset-block-end: var(--space-sm); max-inline-size: min(22rem, 100% - 2 * var(--edge)); }
   .studio-entry p { font-size: 1rem; }
   .studio-entry-actions { margin-block-start: var(--space-sm); }
   .universe-map button { min-block-size: var(--tap); }
   .universe-map small { display: none; }
-  .universe .world-hint { inset: 4rem auto auto var(--hud); max-inline-size: 18rem; }
+  .controls-hint { inset-block-start: 3.75rem; }
+  .controls-hint .world-hint { max-inline-size: 18rem; }
+  .place-card { inset: 3.75rem var(--hud) auto auto; }
   .universe-prompt { inset-block-end: 4.25rem; }
   .universe .studio-stick { inset-block-end: 3.5rem; inline-size: 5rem; block-size: 5rem; }
 }

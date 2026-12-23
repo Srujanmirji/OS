@@ -99,16 +99,19 @@ test('far use gives guidance and E runs the animated loop after a safe approach'
 });
 
 test('20 reduced-motion computer cycles preserve plaza and studio focus', async ({ page }) => {
-  test.setTimeout(90000);
+  // The aggregate budget includes 20 plaza mounts on the software renderer.
+  // Keep individual clicks and focus checks bounded so a stalled lap fails early.
+  test.setTimeout(process.env.CI && software ? 210_000 : 90_000);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const { studio, viewport } = await approachComputer(page);
+  const useComputer = studio.getByRole('button', { name: 'Use computer' });
+  const exit = studio.getByRole('button', { name: 'Back to studio' });
   for (let cycle = 0; cycle < 20; cycle += 1) {
-    await studio.getByRole('button', { name: 'Use computer' }).click();
-    const exit = studio.getByRole('button', { name: 'Back to studio' });
+    await useComputer.click({ timeout: 15_000 });
     await expect(studio.getByRole('group', { name: 'Plaza movement area' }), `entry ${cycle + 1}`).toBeFocused();
-    await exit.click();
+    await exit.click({ timeout: 15_000 });
     await expect(viewport, `return ${cycle + 1}`).toBeFocused();
-    await expect(studio.getByRole('button', { name: 'Use computer' })).toHaveAttribute('data-available', 'true');
+    await expect(useComputer).toHaveAttribute('data-available', 'true');
   }
 });
 
@@ -193,9 +196,11 @@ test('the plaza supports walking, fast travel, four building panels, and Escape 
 
 test('a compact plaza keeps its map, Contact, and return path available when its canvas fails', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 1280, height: 720 });
   await page.route('**/assets/UniverseCanvas-*.js', (route) => route.abort());
   const { studio, viewport } = await approachComputer(page);
   await page.keyboard.press('e');
+  await expect(studio.getByRole('button', { name: 'Open Institute' })).toBeFocused();
   await page.setViewportSize({ width: 375, height: 820 });
   await expect(studio.getByRole('status')).toContainText('The plaza could not load');
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(375);
@@ -354,12 +359,16 @@ test('opting in to sound plays the startup cue and stays muted after reload', as
   await expect(page.locator('html')).not.toHaveAttribute('data-oscillators', /./);
   await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await settings.press('Enter');
   await studio.getByRole('button', { name: 'Enter Srujan Universe' }).click();
   await expect(viewport).toBeFocused();
   await page.keyboard.press('e');
-  // This test runs the full cinematic with software-rendered WebGL.
-  await expect(studio.getByRole('button', { name: 'Back to studio' })).toBeVisible({ timeout: 25000 });
-  await expect(page.locator('html')).toHaveAttribute('data-oscillators', '2');
+  // Distinguish a missed interaction or cue from a slow monitor transition.
+  await expect(studio.getByRole('button', { name: 'Use computer' })).toBeHidden();
+  const audio = page.locator('html');
+  await expect(audio).toHaveAttribute('data-oscillators', '2', { timeout: 20_000 });
+  await expect(studio.getByRole('button', { name: 'Back to studio' })).toBeVisible({ timeout: 15_000 });
+  await expect(audio).toHaveAttribute('data-oscillators', '2');
   await page.reload();
   await settings.press('Enter', { timeout: 15000 });
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');

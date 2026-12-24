@@ -1,5 +1,7 @@
 """The Company: a product office on an upper floor, just after sunset. The three work records are a wall display on
-the concrete core, a screen wheeled up to the desks, and a film on the meeting room's glass."""
+the concrete core, a screen wheeled up to the desks, and a film on the meeting room's glass.
+
+Bake it with `export-rooms.sh company --samples 512`: at the usual 128 the walls beside the small lamps are grainy."""
 import math
 
 from architecture import ceiling, floor, moulding, slats, socket, switch, wall
@@ -117,7 +119,7 @@ def core(room):
             part.vase(room, .27, "#5d6660")
         room.spot("Panel 1", (0, -2.05), REACH)
         # What the lit screen throws back into the room, and onto the face of whoever reads it.
-        room.area((0, -.42, 1.9), (0, -3, 1.2), (1.9, 1.0), 26, (1, .90, .80), avatar=True)
+        room.area((0, -.42, 1.9), (0, -3, 1.2), (1.9, 1.0), 12, (1, .90, .80), avatar=True)
 
 
 def stand_up(room):

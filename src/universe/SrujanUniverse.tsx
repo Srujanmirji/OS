@@ -29,6 +29,8 @@ export function prepareUniverse(quality: Quality) {
 }
 
 const TAP_SLOP = 8;
+/** Room for a slow line to bring the code, on top of the scene's own wait for its art. Files that fail outright are caught at once. */
+const LOADING_LIMIT_MS = 30000;
 /** How long the fade covers a new place. Matches `universe-fade` in shell.css. */
 const FADE_MS = 360;
 /** A walk through a door takes 2 to 4 seconds. After this many milliseconds something is wrong. */
@@ -157,7 +159,7 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
   useEffect(() => {
     if (paused) release();
     if (status !== 'loading' || paused) return;
-    const timeout = window.setTimeout(fail, 12000);
+    const timeout = window.setTimeout(fail, LOADING_LIMIT_MS);
     return () => window.clearTimeout(timeout);
   }, [status, paused, release, fail]);
 

@@ -462,3 +462,6 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - OPEN — A pause remains behind the fade at each change of place. The final repeat of the pause measurements and the picture tour was stopped at the owner's request.
 - OPEN — Downloads were not reduced: about 17 MB on High and 12 MB on a phone.
 - OPEN — Safari, Firefox and a physical phone.
+- RELEASED — Owner approved merge and deploy on 2026-12-24 with two door tests timed out on GitHub. Revision `8a388c6` is live at https://srujan-os-beta.vercel.app, built locally and uploaded, because `.vercelignore` leaves out `art/source/`, which holds the campus materials table. The previous deployment is `dpl_FzPXvDct2J3PbXbXoALYGuaw1gVo`.
+- RESOLVED — On the live site at phone size, two of three slow visits ended in "The plaza could not load". The 12-second limit covered both the code's download and the scene's 7-second wait for its art. Loading now has 30 seconds. A new test delays both, fails on `8a388c6` and passes with the fix. 45 related tests pass. Not deployed yet.
+- The two door tests that timed out on GitHub now have more time there, and the Skip test no longer races the walk. Untested on GitHub.

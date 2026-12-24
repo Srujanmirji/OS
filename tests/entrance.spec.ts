@@ -32,7 +32,7 @@ async function standAt(page: Page, title: string) {
 const places = (page: Page) => page.evaluate(() => (window as unknown as { placeLog: Logged[] }).placeLog);
 const names = (log: Logged[]) => log.map(({ place }) => place);
 
-test.beforeEach(() => { test.setTimeout(120000); });
+test.beforeEach(() => { test.setTimeout(limit(120000)); });
 
 for (const title of ['Institute', 'Company', 'Workshop', 'Contact']) {
   test(`he walks through the ${title} door before the room opens, and E still works inside and out`, async ({ page }) => {
@@ -68,7 +68,8 @@ for (const [way, skip] of [
   ['a second E', (page: Page) => page.keyboard.press('e')],
   ['Escape', (page: Page) => page.keyboard.press('Escape')],
   ['a click on the view', (page: Page) => page.mouse.click(640, 300)],
-  ['the Skip button', (page: Page) => page.getByRole('button', { name: 'Skip', exact: true }).click()],
+  // Sent straight to the button: a slow runner can finish the walk before a full click lands.
+  ['the Skip button', (page: Page) => page.getByRole('button', { name: 'Skip', exact: true }).dispatchEvent('click')],
 ] as const) {
   test(`${way} finishes the entrance at once`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 });
@@ -191,4 +192,26 @@ test('a second visit opens at the door instead of repeating the walk', async ({ 
   const walks = log.flatMap(({ place, at }, index) => place === 'entering institute' ? [log[index + 1]!.at - at] : []);
   expect(walks).toHaveLength(2);
   expect(walks[1]!).toBeLessThan(walks[0]! - 500);
+});
+
+test('a slow connection still opens the plaza, with plain shapes until its art arrives', async ({ page }) => {
+  // The code comes late, and the art later still. The wait for each must not add up to a failure.
+  await page.route('**/assets/UniverseCanvas-*.js', async (route) => {
+    await new Promise((resolve) => { setTimeout(resolve, 6000); });
+    await route.continue();
+  });
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/assets/campus-*.glb', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto('/#studio');
+  await page.getByRole('button', { name: 'Enter Srujan Universe' }).click({ timeout: limit(20000) });
+  await page.getByRole('button', { name: 'Skip', exact: true }).click();
+  const plaza = page.getByRole('region', { name: 'Plaza', exact: true });
+  await expect(plaza.getByText('Loading the plaza…')).toBeVisible();
+  await expect(plaza.getByText('Loading the plaza…')).toHaveCount(0, { timeout: limit(25000) });
+  await expect(plaza.getByText('The plaza could not load', { exact: false })).toHaveCount(0);
+  release();
 });

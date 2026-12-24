@@ -23,6 +23,8 @@ class StudioBoundary extends Component<{ onFailure: () => void; children: ReactN
 
 // Real-time limit for a stalled phase. A slow renderer needs several seconds for each clip and for the walk across the room.
 const WATCHDOG_MS = 12000;
+/** A slow line needs longer: the code arrives first, and then the scene waits for its art. */
+const LOADING_LIMIT_MS = 30000;
 
 const phaseMessages: Partial<Record<Phase, string>> = {
   align: 'Moving to the chair…',
@@ -192,7 +194,7 @@ export function StudioEntry() {
 
   useEffect(() => {
     if (hidden || !inView || stage === 'waiting' || stage === 'explore' || stage === 'fallback' || stage === 'universe' || stage === 'exit') return;
-    const timeout = window.setTimeout(fail, WATCHDOG_MS);
+    const timeout = window.setTimeout(fail, stage === 'loading' ? LOADING_LIMIT_MS : WATCHDOG_MS);
     return () => window.clearTimeout(timeout);
   }, [stage, fail, hidden, inView]);
 

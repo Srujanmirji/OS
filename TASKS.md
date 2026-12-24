@@ -448,4 +448,6 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - PASS — Checked at nine sizes from 320x568 to 2560x1080 with no sideways overflow. [Captures](docs/reviews/homepage/title-card.jpg).
 - PASS — Small text measures at least 4.8:1 on the rendered picture. At most 1.2% of the name's edge falls under 3:1, where it crosses lamps. Every keyboard stop shows a 3px ring and is at least 44px high. Reduced motion removes the opening move.
 - PASS — Full Playwright suite in hardware Chrome: 56 passed. Four outdated expectations were corrected first: the studio's front limit now comes from the wall itself, and the studio loads three models, not seven.
-- OPEN — Safari, Firefox and a physical phone. `public/projects/srujan-os*` pictures still show the earlier look.
+- PASS — The SRUJAN OS project pictures were retaken from the running site. The walking hint is narrower, so it no longer covers the name over a door, and it hides while he walks in.
+- PASS — Full Playwright suite in hardware Chrome with the door entrance merged: 68 passed. All eight asset checks used for this work pass.
+- OPEN — Safari, Firefox and a physical phone.

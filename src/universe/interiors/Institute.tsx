@@ -24,8 +24,7 @@ function Scene({ high }: { high: boolean }) {
     <>
       <RoomShell room={room} high={high} prints={usePrints(makePrints)} />
       <InstitutePanes room={room} high={high} />
-      {/* Low already draws a soft shadow of its own under the visitor. */}
-      {high && <InstituteFooting />}
+      <InstituteFooting />
     </>
   );
 }

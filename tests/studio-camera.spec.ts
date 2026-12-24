@@ -1,13 +1,14 @@
 import { expect, test } from '@playwright/test';
+import { limit } from './limits';
 
 test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 810 } });
 
 test('touch orbit keeps the studio visible beside the window', async ({ page, context }) => {
-  test.setTimeout(60000);
+  test.setTimeout(limit(60000));
   await page.goto('/#studio');
   const studio = page.getByRole('region', { name: 'Srujan Universe', exact: true });
-  await studio.locator('summary').filter({ hasText: 'Settings' }).click({ timeout: 15000 });
-  await studio.getByLabel('Graphics quality').selectOption('low', { timeout: 15000 });
+  await studio.locator('summary').filter({ hasText: 'Settings' }).click({ timeout: limit(15000) });
+  await studio.getByLabel('Graphics quality').selectOption('low', { timeout: limit(15000) });
   await studio.getByRole('button', { name: 'Walk there myself' }).tap();
   const pad = studio.getByRole('button', { name: 'Move with touch pad' });
   const canvas = studio.locator('canvas');

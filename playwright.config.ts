@@ -6,7 +6,8 @@ export default defineConfig({
   testDir: './tests',
   // Avoid competing software WebGL renderers on the shared Linux runner.
   workers: process.env.CI ? 1 : undefined,
-  timeout: process.env.CI ? 90000 : 30000,
+  // Room visits on the runner's software renderer can take over a minute.
+  timeout: process.env.CI ? 180000 : 30000,
   expect: { timeout: process.env.CI ? 15000 : 5000 },
   use: {
     baseURL,

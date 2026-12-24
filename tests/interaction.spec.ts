@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { limit } from './limits';
 import type { Page } from '@playwright/test';
 import { routeLength, seatRoutes } from '../src/interactions/seat';
 import { buildings, doorstep, nearestDoor } from '../src/universe/buildings';
@@ -8,6 +9,9 @@ import type { Phase, Sequence } from '../src/interactions/sequence';
 import { QUALITY_STORAGE_KEY } from '../src/preferences/quality';
 
 const software = process.env.PLAYWRIGHT_HARDWARE_WEBGL !== '1';
+// The shared runner draws with software WebGL on two cores, several times slower than a laptop.
+const slowRunner = Boolean(process.env.CI) && software;
+const LONG_TEST = slowRunner ? 180_000 : 60_000;
 
 if (software) {
   test.use({ launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } });
@@ -20,7 +24,7 @@ async function approachComputer(page: Page) {
   await page.goto('/#studio');
   const studio = page.getByRole('region', { name: 'Srujan Universe', exact: true });
   const enable = studio.getByRole('button', { name: 'Walk there myself' });
-  await expect(enable).toBeVisible({ timeout: 15000 });
+  await expect(enable).toBeVisible({ timeout: limit(15000) });
   await enable.click();
   const viewport = studio.getByRole('group', { name: 'Studio movement area' });
   await expect(viewport).toBeFocused();
@@ -93,11 +97,11 @@ test('seat routes offer a detour around the front of the desk', () => {
 });
 
 test('one click walks from the doorway to the plaza, and Escape on the way returns to the entry', async ({ page }) => {
-  test.setTimeout(60000);
+  test.setTimeout(LONG_TEST);
   await page.goto('/#studio');
   const studio = page.getByRole('region', { name: 'Srujan Universe', exact: true });
   const enter = studio.getByRole('button', { name: 'Enter Srujan Universe' });
-  await expect(enter).toBeVisible({ timeout: 15000 });
+  await expect(enter).toBeVisible({ timeout: limit(15000) });
   await enter.press('Enter');
   await expect(studio.getByRole('status')).toContainText('Moving to the chair');
   await page.keyboard.press('Escape');
@@ -105,7 +109,7 @@ test('one click walks from the doorway to the plaza, and Escape on the way retur
   await expect(studio.getByRole('button', { name: 'Release movement' })).toHaveCount(0);
 
   await enter.click();
-  await expect(studio.getByRole('group', { name: 'Plaza movement area' })).toBeFocused({ timeout: 20000 });
+  await expect(studio.getByRole('group', { name: 'Plaza movement area' })).toBeFocused({ timeout: limit(20000) });
   await studio.getByRole('button', { name: 'Leave' }).click();
   await expect(studio.getByRole('button', { name: 'Release movement' })).toBeVisible();
   // Tabbing off the movement area removes the walking buttons, so focus moves to the entry.
@@ -138,7 +142,7 @@ test('every room keeps its arrival point, exit and displays clear of furniture',
 test('far use gives guidance and E runs the animated loop after a safe approach', async ({ page }) => {
   await page.goto('/#studio');
   const studio = page.getByRole('region', { name: 'Srujan Universe', exact: true });
-  await studio.getByRole('button', { name: 'Walk there myself' }).click({ timeout: 15000 });
+  await studio.getByRole('button', { name: 'Walk there myself' }).click({ timeout: limit(15000) });
   await studio.getByRole('button', { name: 'Use computer' }).click();
   await expect(studio.getByRole('status')).toContainText('Move closer');
 
@@ -167,9 +171,8 @@ test('20 reduced-motion computer cycles preserve plaza and studio focus', async 
   // The aggregate budget includes 20 plaza mounts on the software renderer.
   // Keep individual clicks and focus checks bounded so a stalled lap fails early.
   // A software mount of the plaza with its ambient life can take over 10 seconds on the shared runner.
-  const slow = Boolean(process.env.CI) && software;
-  const step = slow ? 30_000 : 15_000;
-  test.setTimeout(slow ? 420_000 : 90_000);
+  const step = slowRunner ? 30_000 : 15_000;
+  test.setTimeout(slowRunner ? 420_000 : 90_000);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const { studio, viewport } = await approachComputer(page);
   const useComputer = studio.getByRole('button', { name: 'Use computer' });
@@ -198,7 +201,7 @@ test('context loss during a handoff returns to the accessible fallback', async (
 });
 
 test('Escape cancels seating, startup, and the monitor transition in the live scene', async ({ page }) => {
-  test.setTimeout(60000);
+  test.setTimeout(LONG_TEST);
   const { studio, viewport } = await approachComputer(page);
   for (const label of ['Taking a seat', 'Starting SRUJAN OS', 'Opening Srujan Universe']) {
     await expect(studio.getByRole('button', { name: 'Use computer' })).toHaveAttribute('data-available', 'true');
@@ -220,17 +223,17 @@ test('each door anchor resolves to its own building with a walkable gap', () => 
 });
 
 test('the plaza supports walking, fast travel, four building panels, and Escape focus return', async ({ page }) => {
-  test.setTimeout(60000);
+  test.setTimeout(LONG_TEST);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const { studio, viewport } = await approachComputer(page);
   await page.keyboard.press('e');
   const movement = studio.getByRole('group', { name: 'Plaza movement area' });
   const map = studio.getByRole('navigation', { name: 'Plaza map' });
   await expect(movement).toBeFocused();
-  await expect(studio.getByText('WASD or arrows to walk. Drag to look. Press E at a door.')).toBeVisible({ timeout: 15000 });
+  await expect(studio.getByText('WASD or arrows to walk. Drag to look. Press E at a door.')).toBeVisible({ timeout: limit(15000) });
   await page.keyboard.down('w');
   try {
-    await expect(studio.getByRole('button', { name: 'Enter Institute' })).toBeVisible({ timeout: 12000 });
+    await expect(studio.getByRole('button', { name: 'Enter Institute' })).toBeVisible({ timeout: limit(12000) });
   } finally {
     await page.keyboard.up('w');
   }
@@ -246,7 +249,7 @@ test('the plaza supports walking, fast travel, four building panels, and Escape 
   // Walking back to the door swaps reading for leaving, on the same key.
   await page.keyboard.down('s');
   try {
-    await expect(studio.getByRole('button', { name: /^Read / })).toHaveCount(0, { timeout: 12000 });
+    await expect(studio.getByRole('button', { name: /^Read / })).toHaveCount(0, { timeout: limit(12000) });
   } finally {
     await page.keyboard.up('s');
   }
@@ -309,7 +312,7 @@ test.describe('plaza touch travel', () => {
     await studio.getByRole('button', { name: 'Use computer' }).tap();
     const plaza = studio.getByRole('region', { name: 'Plaza', exact: true });
     const movement = plaza.getByRole('group', { name: 'Plaza movement area' });
-    await expect(plaza.getByText('Tap a building to travel there.', { exact: false })).toBeVisible({ timeout: 15000 });
+    await expect(plaza.getByText('Tap a building to travel there.', { exact: false })).toBeVisible({ timeout: limit(15000) });
     await expect(movement).toHaveCSS('touch-action', 'pan-y pinch-zoom');
     const canvas = movement.locator('canvas');
     await canvas.scrollIntoViewIfNeeded();
@@ -344,7 +347,7 @@ test.describe('plaza touch travel', () => {
     await studio.getByRole('button', { name: 'Leave' }).tap();
     await expect(viewport).toBeFocused();
     await studio.getByRole('button', { name: 'Use computer' }).tap();
-    await expect(plaza.getByText('Tap a building to travel there.', { exact: false })).toBeVisible({ timeout: 15000 });
+    await expect(plaza.getByText('Tap a building to travel there.', { exact: false })).toBeVisible({ timeout: limit(15000) });
     await canvas.scrollIntoViewIfNeeded();
     const initialView = await canvas.boundingBox();
     if (!initialView) throw new Error('The reopened plaza does not have a canvas.');
@@ -380,7 +383,7 @@ test.describe('plaza touch travel', () => {
       const { studio } = await approachComputer(page);
       await studio.getByRole('button', { name: 'Use computer' }).tap();
       const plaza = studio.getByRole('region', { name: 'Plaza', exact: true });
-      await plaza.getByRole('button', { name: 'Travel to Workshop' }).tap({ timeout: 15000 });
+      await plaza.getByRole('button', { name: 'Travel to Workshop' }).tap({ timeout: limit(15000) });
       await plaza.getByRole('button', { name: 'Enter Workshop' }).tap();
       const read = plaza.getByRole('button', { name: /^Read / });
       await expect(read).toBeVisible();
@@ -404,7 +407,7 @@ test('at a room door the E key is shown on the button it presses', async ({ page
   const { studio } = await approachComputer(page);
   await page.keyboard.press('e');
   const plaza = studio.getByRole('region', { name: 'Plaza', exact: true });
-  await plaza.getByRole('button', { name: 'Travel to Workshop' }).click({ timeout: 15000 });
+  await plaza.getByRole('button', { name: 'Travel to Workshop' }).click({ timeout: limit(15000) });
   await plaza.getByRole('button', { name: 'Enter Workshop' }).click();
   const leave = plaza.getByRole('button', { name: 'Back to plaza' });
   await expect(leave.locator('kbd')).toHaveCount(0);
@@ -428,7 +431,7 @@ test('campus art loads after the handoff and a failed GLB leaves the plaza playa
   expect(requests).toBe(0);
   await page.keyboard.press('e');
   const plaza = studio.getByRole('region', { name: 'Plaza', exact: true });
-  await expect(plaza.getByText('Campus art could not load. You can still explore the plaza.')).toBeVisible({ timeout: 15000 });
+  await expect(plaza.getByText('Campus art could not load. You can still explore the plaza.')).toBeVisible({ timeout: limit(15000) });
   expect(requests).toBe(1);
   await plaza.getByRole('button', { name: 'Travel to Workshop' }).click();
   await plaza.getByRole('button', { name: 'Enter Workshop' }).click();
@@ -471,7 +474,7 @@ test('clicking the 3D computer initiates the handoff', async ({ page }) => {
       }
     }
     throw new Error('No interior point on the computer was under the pointer.');
-  }).toPass({ timeout: 25000 });
+  }).toPass({ timeout: limit(25000) });
   await expect(studio.getByRole('group', { name: 'Plaza movement area' })).toBeFocused();
 });
 
@@ -486,7 +489,7 @@ test('opting in to sound plays the startup cue and stays muted after reload', as
 
   const { studio, viewport } = await approachComputer(page);
   const settings = studio.locator('summary').filter({ hasText: 'Settings' });
-  await settings.press('Enter', { timeout: 15000 });
+  await settings.press('Enter', { timeout: limit(15000) });
   const toggle = studio.getByRole('button', { name: 'Studio sound' });
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('html')).not.toHaveAttribute('data-oscillators', /./);
@@ -499,11 +502,11 @@ test('opting in to sound plays the startup cue and stays muted after reload', as
   // Distinguish a missed interaction or cue from a slow monitor transition.
   await expect(studio.getByRole('button', { name: 'Use computer' })).toBeHidden();
   const audio = page.locator('html');
-  await expect(audio).toHaveAttribute('data-oscillators', '2', { timeout: 20_000 });
-  await expect(studio.getByRole('button', { name: 'Leave' })).toBeVisible({ timeout: 15_000 });
+  await expect(audio).toHaveAttribute('data-oscillators', '2', { timeout: limit(20000) });
+  await expect(studio.getByRole('button', { name: 'Leave' })).toBeVisible({ timeout: limit(15000) });
   await expect(audio).toHaveAttribute('data-oscillators', '2');
   await page.reload();
-  await settings.press('Enter', { timeout: 15000 });
+  await settings.press('Enter', { timeout: limit(15000) });
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
 });
 
@@ -559,9 +562,9 @@ test('the high quality plaza compiles its shaders and reflects again on a second
   };
 
   for (const visit of [1, 2]) {
-    await enter.click({ timeout: 15000 });
-    await expect(plaza.getByText('WASD or arrows to walk. Drag to look. Press E at a door.')).toBeVisible({ timeout: 15000 });
-    await expect.poll(brightStone, { message: `reflections on visit ${visit}`, timeout: 10000 }).toBeGreaterThan(0.02);
+    await enter.click({ timeout: limit(15000) });
+    await expect(plaza.getByText('WASD or arrows to walk. Drag to look. Press E at a door.')).toBeVisible({ timeout: limit(15000) });
+    await expect.poll(brightStone, { message: `reflections on visit ${visit}`, timeout: limit(10000) }).toBeGreaterThan(0.02);
     await studio.getByRole('button', { name: 'Leave' }).click();
     await studio.getByRole('button', { name: 'Release movement' }).click();
   }

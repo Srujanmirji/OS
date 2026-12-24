@@ -10,9 +10,9 @@ import campusUrl from '../../art/exports/universe/campus-v2.glb?url';
 import colliderBoxes from '../../art/exports/universe/campus-colliders.json';
 import { boomLift, ROOMY, runningFov, stepBoom, stepRecentre, swingAside } from '../character/followCamera';
 import {
-  damp, facingGoal, INDOOR_WEIGHT, mix, PLAZA_SPEED, PLAZA_WEIGHT, runShare, STROLL_SPEED, stepFacing, stepSpring, stepStriding, turnThrottle, isNewCommand,
+  damp, facingGoal, INDOOR_WEIGHT, PLAZA_SPEED, PLAZA_WEIGHT, plazaPace, SPRINT_SPEED, STROLL_SPEED, stepFacing, stepPace, stepSpring, turnThrottle, isNewCommand,
 } from '../character/locomotion';
-import { createMotionState, movementInput, stepCapsule } from '../character/movement';
+import { createMotionState, movementInput, stepCapsule, wantsRun } from '../character/movement';
 import type { Input } from '../character/movement';
 import { AnimatedAvatar, createAvatarSample } from '../world/AnimatedAvatar';
 import { StudioAsset } from '../world/StudioAsset';
@@ -386,7 +386,8 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
   const capsule = useRef<RapierCollider>(null);
   const visual = useRef<Group>(null);
   const motion = useRef(createMotionState());
-  const striding = useRef(0);
+  const effort = useRef({ striding: 0, sprint: 0 });
+  const isBlocked = useRef(false);
   const footing = useRef(0);
   const command = useRef({ x: 0, z: 0 });
   const ready = useRef(false);
@@ -436,7 +437,7 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
       const [x, floor, z] = inside ? arrivalPoint(interiors[id]) : doorstep(building);
       player.setNextKinematicTranslation({ x, y: floor + CAPSULE_CENTER + CONTROLLER_GAP, z });
       motion.current = createMotionState();
-      striding.current = 0;
+      effort.current = { striding: 0, sprint: 0 };
       input.yaw = inside ? 0 : building.facing;
       facing.current = { yaw: input.yaw, rate: 0 };
       snapCamera.current = true;
@@ -455,10 +456,11 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
     if (input.active && isNewCommand(command.current, asked)) faceView();
     command.current = asked;
     const way = movementInput(input);
-    striding.current = stepStriding(striding.current, Math.hypot(way.x, way.z) > 0.05 && input.active, STEP);
-    const pace = room.current ? STROLL_SPEED : mix(STROLL_SPEED, PLAZA_SPEED, runShare(striding.current));
+    effort.current = stepPace(effort.current, Math.hypot(way.x, way.z) > 0.05 && input.active, wantsRun(input) && !isBlocked.current, STEP);
+    const pace = room.current ? STROLL_SPEED : plazaPace(effort.current);
     const throttle = input.active ? turnThrottle(facing.current.yaw, way.x, way.z, 0.4) : 1;
-    stepCapsule(player, collider, motor, motion.current, input, pace * throttle, room.current ? INDOOR_WEIGHT : PLAZA_WEIGHT);
+    const moved = stepCapsule(player, collider, motor, motion.current, input, pace * throttle, room.current ? INDOOR_WEIGHT : PLAZA_WEIGHT);
+    isBlocked.current = Math.hypot(moved.x, moved.z) < 0.5 * STEP * Math.hypot(motion.current.vx, motion.current.vz);
 
     const { x, z } = player.translation();
     if (room.current) {
@@ -525,7 +527,7 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
     const lens = camera as PerspectiveCamera;
     const { aspect } = lens;
     const portrait = aspect < 0.8;
-    const rush = reduced || room.current ? 0 : runningFov(speed, 2, PLAZA_SPEED);
+    const rush = reduced || room.current ? 0 : runningFov(speed, 2, PLAZA_SPEED) + 0.8 * runningFov(speed, PLAZA_SPEED, SPRINT_SPEED);
     view.fov = snapCamera.current ? FOV : damp(view.fov, FOV + rush, 3, dt);
     const fov = room.current && portrait ? PORTRAIT_ROOM_FOV : view.fov;
     if (Math.abs(lens.fov - fov) > 0.01) {
@@ -548,8 +550,8 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
       );
       return hit ? Math.max(0.1, hit.time_of_impact - 0.04) : reach;
     };
-    // Rooms are small enough to back into a wall. Slide along it then, but keep the controls as they were.
-    const swing = room.current ? swingAside(clearance, view.swing) : 0;
+    // With a wall close behind, or beside the shoulder the view hangs over, slide along it but keep the controls as they were.
+    const swing = swingAside(clearance, view.swing);
     const eased = damp(view.swing, swing, 10, dt);
     // Something thin can cross the view faster than it turns. Step past it instead of closing in on the head.
     const isHidden = clearance(eased) < Math.min(ROOMY, clearance(swing));

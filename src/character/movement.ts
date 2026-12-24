@@ -14,6 +14,15 @@ export function wantsRun(input: Input) {
   return input.active && (input.keys.has('ShiftLeft') || input.keys.has('ShiftRight'));
 }
 
+/**
+ * Browsers can lose a key-up, most often when both Shift keys are down. Every key event
+ * says whether Shift is held, so listen to that instead and he can never be stuck running.
+ */
+export function noteShift(keys: Set<string>, held: boolean) {
+  if (held) keys.add('ShiftLeft');
+  else keys.delete('ShiftLeft');
+}
+
 export function turnDirection(input: Input) {
   return input.active ? Number(input.keys.has('KeyQ')) - Number(input.keys.has('KeyR')) : 0;
 }

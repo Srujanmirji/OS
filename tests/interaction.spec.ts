@@ -253,7 +253,7 @@ test('the plaza supports walking, fast travel, four building panels, and Escape 
   const movement = studio.getByRole('group', { name: 'Plaza movement area' });
   const map = studio.getByRole('navigation', { name: 'Plaza map' });
   await expect(movement).toBeFocused();
-  await expect(studio.getByText('WASD or arrows to walk. Drag to look. Press E at a door.')).toBeVisible({ timeout: limit(15000) });
+  await expect(studio.getByText('WASD or arrows to walk. Shift to sprint. Drag to look. Press E at a door.')).toBeVisible({ timeout: limit(15000) });
   await page.keyboard.down('w');
   try {
     await expect(studio.getByRole('button', { name: 'Enter Institute' })).toBeVisible({ timeout: limit(12000) });
@@ -586,7 +586,7 @@ test('the high quality plaza compiles its shaders and reflects again on a second
 
   for (const visit of [1, 2]) {
     await enter.click({ timeout: limit(15000) });
-    await expect(plaza.getByText('WASD or arrows to walk. Drag to look. Press E at a door.')).toBeVisible({ timeout: limit(15000) });
+    await expect(plaza.getByText('WASD or arrows to walk. Shift to sprint. Drag to look. Press E at a door.')).toBeVisible({ timeout: limit(15000) });
     await expect.poll(brightStone, { message: `reflections on visit ${visit}`, timeout: limit(10000) }).toBeGreaterThan(0.05);
     await studio.getByRole('button', { name: 'Leave' }).click();
     await studio.getByRole('button', { name: 'Release movement' }).click();

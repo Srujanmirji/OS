@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import RAPIER from '@dimforge/rapier3d-compat';
-import { createMotionState, movementInput, RUN_SPEED, stepCapsule, turnDirection, wantsRun } from '../src/character/movement';
+import { PLAZA_SPEED, PLAZA_WEIGHT, plazaPace, SPRINT_SPEED, stepPace } from '../src/character/locomotion';
+import { createMotionState, movementInput, noteShift, RUN_SPEED, stepCapsule, turnDirection, wantsRun } from '../src/character/movement';
 import { anchors, CAPSULE_CENTER, CAPSULE_HALF_SEGMENT, CAPSULE_RADIUS, colliders, STEP } from '../src/world/room';
 
 test.beforeAll(async () => {
@@ -89,5 +90,56 @@ test('running accelerates movement without changing collision, and turning does 
   } finally {
     slow.free();
     fast.free();
+  }
+});
+
+test('Shift sprints across the plaza, builds up smoothly, gives way at a wall and never sticks', () => {
+  const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+  world.timestep = STEP;
+  world.createCollider(RAPIER.ColliderDesc.cuboid(5, 0.1, 40).setTranslation(0, -0.1, 0));
+  const wall = -20;
+  world.createCollider(RAPIER.ColliderDesc.cuboid(5, 2, 0.5).setTranslation(0, 2, wall - 0.5));
+  const body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, CAPSULE_CENTER + 0.02, 0));
+  const capsule = world.createCollider(RAPIER.ColliderDesc.capsule(CAPSULE_HALF_SEGMENT, CAPSULE_RADIUS), body);
+  const controller = world.createCharacterController(0.02);
+  controller.enableSnapToGround(0.3);
+  const input = { active: true, keys: new Set(['KeyW']), stickX: 0, stickY: 0, yaw: 0 };
+  const motion = createMotionState();
+  let pace = { striding: 0, sprint: 0 };
+  let blocked = false;
+  let sharpest = 0;
+  world.step();
+  /** The plaza's own step, for a number of seconds. Returns the speed at the end of them. */
+  const run = (seconds: number) => {
+    for (let tick = 0; tick < Math.round(seconds / STEP); tick += 1) {
+      const before = Math.hypot(motion.vx, motion.vz);
+      pace = stepPace(pace, true, wantsRun(input) && !blocked, STEP);
+      const moved = stepCapsule(body, capsule, controller, motion, input, plazaPace(pace), PLAZA_WEIGHT);
+      const after = Math.hypot(motion.vx, motion.vz);
+      blocked = Math.hypot(moved.x, moved.z) < 0.5 * STEP * after;
+      sharpest = Math.max(sharpest, Math.abs(after - before) / STEP);
+      world.step();
+    }
+    return Math.hypot(motion.vx, motion.vz);
+  };
+  try {
+    noteShift(input.keys, true);
+    expect(run(0.3), 'he works up to it').toBeLessThan(PLAZA_SPEED);
+    expect(run(1.2)).toBeGreaterThan(SPRINT_SPEED * 0.97);
+    // The key-up was lost. The next key event still says that Shift is up.
+    noteShift(input.keys, false);
+    expect(wantsRun(input)).toBe(false);
+    expect(run(0.2), 'he eases off').toBeGreaterThan(PLAZA_SPEED);
+    expect(run(1)).toBeCloseTo(PLAZA_SPEED, 1);
+    expect(sharpest).toBeLessThanOrEqual(PLAZA_WEIGHT.grip + 1e-6);
+
+    noteShift(input.keys, true);
+    run(4);
+    expect(body.translation().z).toBeGreaterThan(wall + CAPSULE_RADIUS - 0.01);
+    expect(body.translation().z).toBeLessThan(wall + CAPSULE_RADIUS + 0.05);
+    expect(pace.sprint, 'nobody sprints into a wall').toBeLessThan(0.1);
+    expect(motion.vz).toBeCloseTo(-PLAZA_SPEED, 0);
+  } finally {
+    world.free();
   }
 });

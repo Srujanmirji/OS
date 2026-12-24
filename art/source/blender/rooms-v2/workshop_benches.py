@@ -76,7 +76,7 @@ def scan_bench(room):
         rows = [(-.09 - (.62 + a) * 1.0, b) for a, b in points]
         for (y0, z0), (y1, z1) in zip(rows, rows[1:]):
             n = (0, -(z0 - z1) - 1e-6, (y0 - y1))
-            room.add("Paper", [(x0, y0, z0), (x1, y0, z0), (x1, y1, z1), (x0, y1, z1)], [(0, 1, 2, 3)], [n if n[2] >= 0 else tuple(-v for v in n)] * 4, tint="#e9e5dc")
+            room.add("Paper", [(x0, y0, z0), (x1, y0, z0), (x1, y1, z1), (x0, y1, z1)], [(0, 1, 2, 3)], [n if n[2] >= 0 else tuple(-v for v in n)] * 4, tint="#aaa69d")
         with room.at(((x0 + x1) / 2, -.08, .54)):
             roll(room, .96, .03, "#ece7dc")
         for x in (x0 - .05, x1 + .05):
@@ -126,7 +126,7 @@ def light_panel(room):
     with room.at((0, 0, .54), math.pi, .1):
         room.box("Plastic", (0, .012, 0), (.25, .03, .19), .005, tint="#1b1c1e")
         room.panel("Bulb", 0, -.082, .226, .164, -.0036, tint="#b9b4ac")
-        room.area((0, -.02, 0), (0, -1, -.5), (.22, .16), 5, SOFT)
+        room.area((0, -.02, 0), (0, -1, -.5), (.22, .16), 2.6, SOFT)
 
 
 def camera_stand(room):

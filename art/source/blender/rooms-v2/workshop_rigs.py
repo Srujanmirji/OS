@@ -15,13 +15,14 @@ COVER, PHONE = 1200 / 1920, 1212 / 560  # Height over width of the screenshots.
 SCREEN = (.80, .88, 1)
 HALF, TOP = 2.1, 3.04
 # Where to stand for a rig: along it, out from it and how near. In the aisle two compete and the one in view wins.
-RIGS = (("vision3d", -1), ("trust-analyzer", 1), ("tanvo", -1))
+# The first stands a little further in, so its far end is in frame from the door on a squarer screen.
+RIGS = (("vision3d", -1, 2.84, -.33), ("trust-analyzer", 1, 2.98, 1.65), ("tanvo", -1, 2.98, 4.0))
 
 
 def displays(room):
-    for index, (slug, side) in enumerate(RIGS):
+    for slug, side, aside, y in RIGS:
         # Alternate sides, so the walk to the model passes each in turn.
-        with room.at((side * 2.98, -.7 + 2.35 * index, 0), -side * .4):
+        with room.at((side * aside, y, 0), -side * .4):
             rig(room, slug, side)
     with room.wall("back"):
         wall_display(room)
@@ -60,7 +61,7 @@ def rig(room, slug, side):
     near = -side * 1.3
     room.anchor(f"{slug} display", (near, 0, 0))
     room.spot(f"{slug} aisle", (near, -3.7), 2.6)
-    room.spot(f"{slug} near", (near, -1.1), 1.35)
+    room.spot(f"{slug} near", (-side * 1.1, -1.1), 1.35)  # Any nearer the aisle and it would speak up from behind.
     room.spot(f"{slug} far", (side, -1.1), 1.5)
 
 

@@ -33,16 +33,17 @@ const fragment = (count: number) => /* glsl */ `
       }
     }`).join('\n')}
     float fresnel = .06 + .94 * pow( 1. - clamp( - seen.y, 0., 1. ), 5. );
-    gl_FragColor = vec4( light * fresnel * mix( 4.2, .8, rough ), 1. );
+    gl_FragColor = vec4( light * fresnel * mix( 3.3, .6, rough ), 1. );
     #include <colorspace_fragment>
   }`;
 
 const VERTEX = /* glsl */ `
   varying vec3 vAt, vEye;
   void main() {
-    vAt = position;
+    // A plane geometry stands upright: lay it down just above the floor.
+    vAt = vec3( position.x, .005, - position.y );
     vEye = ( inverse( modelMatrix ) * vec4( cameraPosition, 1. ) ).xyz;
-    gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1. );
+    gl_Position = projectionMatrix * modelViewMatrix * vec4( vAt, 1. );
   }`;
 
 /** The lit displays mirrored softly in the sealed floor. The shell's own reflections are too small to show them. */
@@ -63,10 +64,5 @@ export function WorkshopReflection({ room, files, prints }: { room: RoomManifest
   }, [files, prints, room]);
   useEffect(() => () => material.dispose(), [material]);
   const [width, , depth] = room.size;
-  const floor = useMemo(() => new Float32Array([[-1, 1], [1, 1], [1, -1], [-1, 1], [1, -1], [-1, -1]].flatMap(([x = 0, z = 0]) => [x * width / 2, 0.005, z * depth / 2])), [depth, width]);
-  return (
-    <mesh material={material} renderOrder={1}>
-      <bufferGeometry><bufferAttribute attach="attributes-position" args={[floor, 3]} /></bufferGeometry>
-    </mesh>
-  );
+  return <mesh material={material} renderOrder={1} frustumCulled={false}><planeGeometry args={[width, depth]} /></mesh>;
 }

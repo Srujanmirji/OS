@@ -130,12 +130,13 @@ def wall_display(room):
     for z in (1.75, 3.2):
         room.box("Steel", (.85, -.115, z), (6.2, .03, .045), .003)
     slug, foot = "srujan-os", 1.5
-    places = {"cover": (-.37, 2.7, COVER, 60), "phone": (3.0, .78, PHONE, 18)}  # One height, and narrow enough for a phone to show the name.
+    places = {"cover": (2.08, 2.7, COVER, 60), "phone": (-1.31, .78, PHONE, 18)}
     for shot, (x, width, ratio, power) in places.items():
         screen(room, slug, shot, x, foot + width * ratio / 2, width, ratio, -.13, power)
-    board(room, f"{slug} header", 1.79, foot, 1.5, 1.69, -.13, .055)
+    # From the door only the two metres between the rigs show, so the name hangs there.
+    board(room, f"{slug} header", -.10, foot, 1.5, 1.69, -.13, .055)
     with room.lightmap(.4):
-        for x in (3.0, -.37, 1.79):
+        for x in (-1.31, 2.08, -.10):
             room.curve("Plastic", [(x + .1, -.13, foot + .1), (x + .12, -.12, foot - .18), (x + .16, -.115, .95)], .011, 5, segments=6, tint="#141415")
         room.box("Steel", (.85, -.12, .93), (6.1, .06, .06), .003, tint="#9a9c9d")
     room.anchor(f"{slug} display", (.5, 0, 0))

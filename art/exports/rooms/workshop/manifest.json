@@ -648,7 +648,7 @@
   },
   "srujan-os cover": {
    "position": [
-    -0.37,
+    2.08,
     2.3438,
     -8.316
    ],
@@ -658,7 +658,7 @@
   },
   "srujan-os phone": {
    "position": [
-    3,
+    -1.31,
     2.3441,
     -8.316
    ],
@@ -668,7 +668,7 @@
   },
   "srujan-os header": {
    "position": [
-    1.79,
+    -0.1,
     2.345,
     -8.3145
    ],
@@ -856,11 +856,11 @@
  "tiers": {
   "high": {
    "lightmap": 2048,
-   "texelsPerMetre": 44.9
+   "texelsPerMetre": 45.2
   },
   "low": {
    "lightmap": 1024,
-   "texelsPerMetre": 23.1
+   "texelsPerMetre": 23.3
   }
  },
  "licences": {

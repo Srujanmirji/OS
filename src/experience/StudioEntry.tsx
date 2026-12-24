@@ -1,11 +1,11 @@
 import { Component, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent, ReactNode } from 'react';
 import type { Input } from '../character/movement';
-import { transition } from '../interactions/sequence';
+import { isArriving, transition } from '../interactions/sequence';
 import type { Advance, Phase, Sequence } from '../interactions/sequence';
 import type { Interaction } from '../world/StudioCanvas';
 import { prepareUniverse, SrujanUniverse } from '../universe/SrujanUniverse';
-import { useStudioQuality } from '../preferences/useStudioQuality';
+import { dataSaving, useStudioQuality } from '../preferences/useStudioQuality';
 import { parseQuality } from '../preferences/quality';
 import { useStudioSound } from './useStudioSound';
 import { portfolio } from '../content/portfolio';
@@ -258,7 +258,17 @@ export function StudioEntry() {
     input.current.stickX = input.current.stickY = 0;
   }
 
+  function skip() {
+    restoreControls.current = false;
+    advance({ type: 'skip' });
+  }
+
   function handleShortcut(event: KeyboardEvent<HTMLElement>) {
+    if (isArriving(stage) && event.code === 'KeyE' && !event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey) {
+      event.preventDefault();
+      skip();
+      return;
+    }
     if (active && stage === 'explore' && help.onKey(event)) return;
     if (event.key !== 'Escape') return;
     if (stage === 'universe') advance({ type: 'exit' });
@@ -275,9 +285,9 @@ export function StudioEntry() {
   // Phones keep the lighter plaza unless the visitor asks for High.
   const plazaQuality = mode === 'auto' && window.matchMedia('(pointer: coarse)').matches ? 'low' : quality;
 
-  // The walk to the computer covers the download, so the plaza opens finished instead of as plain blocks.
+  // Fetched once the studio stands, so the plaza opens finished however quickly the visitor goes. On a metered line it waits for the click.
   useEffect(() => {
-    if (stage === 'align') prepareUniverse(plazaQuality);
+    if (stage === 'align' || (stage === 'explore' && !dataSaving())) prepareUniverse(plazaQuality);
   }, [stage, plazaQuality]);
 
   return (
@@ -363,6 +373,9 @@ export function StudioEntry() {
         <p className="studio-phase" role="status">The 3D studio is unavailable. <a href="#quick-access">Skip to info</a>.</p>
       )}
       {phaseMessages[stage] && <p className="studio-phase" role="status">{phaseMessages[stage]}</p>}
+      {isArriving(stage) && (
+        <button type="button" className="studio-button studio-skip" onClick={skip}><kbd aria-hidden="true">E</kbd>Skip</button>
+      )}
       {atEntry && (
         <div className="studio-entry">
           <p className="studio-entry-name">{portfolio.name}</p>

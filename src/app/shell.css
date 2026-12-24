@@ -503,6 +503,8 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
   transform: translateX(-50%);
 }
 
+.studio-skip { position: absolute; inset: auto var(--hud) var(--space-md) auto; z-index: 2; display: flex; align-items: center; }
+
 .studio-stick { display: none; }
 .studio-touch-hint { display: none; }
 
@@ -760,9 +762,9 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
 .universe-fade { position: absolute; inset: 0; background: var(--night); opacity: 0; pointer-events: none; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .universe-fade { animation: universe-fade 500ms ease-out; }
+  .universe-fade { animation: universe-fade 360ms ease-out; }
   /* He is through the door. Matches COVER_TIME in entrance.ts. */
-  .universe-fade[data-covering] { opacity: 1; animation: none; transition: opacity 260ms ease-in; }
+  .universe-fade[data-covering] { opacity: 1; animation: none; transition: opacity 200ms ease-in; }
 }
 
 @keyframes universe-fade { 0%, 30% { opacity: 1; } }
@@ -778,8 +780,8 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
 }
 
 /* A quiet prompt shows its key in outline, because nothing is close enough to be pointed out. */
-.universe-prompt .studio-button { gap: 0.625rem; }
-.universe-prompt .studio-button kbd { padding: 0.125rem 0.4375rem; border: 1.5px solid currentColor; font: 800 0.8125rem/1.2 var(--sans); }
+:is(.universe-prompt .studio-button, .studio-skip) { gap: 0.625rem; }
+:is(.universe-prompt .studio-button, .studio-skip) kbd { padding: 0.125rem 0.4375rem; border: 1.5px solid currentColor; font: 800 0.8125rem/1.2 var(--sans); }
 
 .universe-enter kbd {
   display: grid;
@@ -799,7 +801,7 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
 /* Without a keyboard the whole plate is the button, so the whole plate is lit. */
 @media (pointer: coarse) {
   .universe-enter { padding-inline: var(--space-sm); color: var(--night); background: var(--signal); }
-  .universe-prompt kbd { display: none; }
+  .universe-prompt kbd, .studio-skip kbd { display: none; }
 }
 
 @media (prefers-reduced-motion: no-preference) {

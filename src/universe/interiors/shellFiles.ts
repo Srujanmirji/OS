@@ -1,7 +1,8 @@
-import { SRGBColorSpace, TextureLoader } from 'three';
+import { SRGBColorSpace } from 'three';
 import type { Group, Texture } from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { PictureLoader } from '../../world/PictureLoader.ts';
 import type { Point } from '../../world/room';
 import type { Interior } from './types';
 
@@ -77,7 +78,7 @@ const textures = new Map<string, Promise<Texture>>();
 function loadTexture(path: string) {
   const cached = textures.get(path);
   if (cached) return cached;
-  const loading = new TextureLoader().loadAsync(url(path));
+  const loading = new PictureLoader().loadAsync(url(path));
   textures.set(path, loading);
   loading.catch(() => textures.delete(path));
   return loading;

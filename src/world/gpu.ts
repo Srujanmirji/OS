@@ -13,3 +13,6 @@ export function drawsInSoftware(gl: WebGLRenderer) {
   known.set(gl, software);
   return software;
 }
+
+/** Whether High adds the effects chain. Phones and software renderers keep the plain path, whatever quality is chosen. */
+export const drawsOffscreen = (gl: WebGLRenderer) => !matchMedia('(pointer: coarse)').matches && !drawsInSoftware(gl);

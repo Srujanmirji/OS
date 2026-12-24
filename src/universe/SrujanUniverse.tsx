@@ -30,7 +30,7 @@ export function prepareUniverse(quality: Quality) {
 
 const TAP_SLOP = 8;
 /** How long the fade covers a new place. Matches `universe-fade` in shell.css. */
-const FADE_MS = 500;
+const FADE_MS = 360;
 /** A walk through a door takes 2 to 4 seconds. After this many milliseconds something is wrong. */
 const LONGEST_ENTRANCE = 6000;
 const movementKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight']);

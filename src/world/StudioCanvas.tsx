@@ -42,7 +42,7 @@ const ALIGN_GRACE = 2;
 // A waypoint this close is rounded off rather than turned on.
 const CORNER = 0.2;
 // Seconds to stand still, both feet down, before sitting.
-const SETTLE = 0.5;
+const SETTLE = 0.2;
 /** The controller keeps the body this far off the floor. The drawn feet go back down to it. */
 const CONTROLLER_GAP = 0.018;
 
@@ -227,10 +227,20 @@ function Avatar({ input, interaction, onArtFailure }: {
       alignAge.current = 0;
       settled.current = 0;
       alignLimit.current = routeLength(start, route) / STROLL_SPEED + ALIGN_GRACE;
+      // Skipping the walk leaves him in the chair, so he gets up from where the walk would have ended.
+      const [endX, , endZ] = route.at(-1)!;
+      parked.current = [endX, startY, endZ];
+      animation.current.left = endX < 0;
       interaction.advance({ type: 'start' });
     };
     return () => { interaction.request = null; };
   }, [interaction, rapier, world]);
+
+  /** Where the monitor fills the view. */
+  function atScreen({ aspect, fov }: PerspectiveCamera) {
+    const fitDistance = Math.min(MONITOR_SIZE.height, MONITOR_SIZE.width / aspect) / (2 * Math.tan(fov * Math.PI / 360));
+    return screenCamera.set(screen.x, screen.y, screen.z + fitDistance * 0.97);
+  }
 
   useBeforePhysicsStep(() => {
     const player = body.current;
@@ -278,6 +288,7 @@ function Avatar({ input, interaction, onArtFailure }: {
       hasSat.current = true;
       pace.current = 0;
       state.current = createMotionState();
+      if (sequence.phase === 'exit') player.setNextKinematicTranslation({ x: parked.current[0], y: pose.y, z: parked.current[2] });
       return;
     }
 
@@ -309,8 +320,8 @@ function Avatar({ input, interaction, onArtFailure }: {
       return;
     }
     // Ease off the mark, around the corner and into the last half step.
-    const arriving = path.current.length === 1 ? MathUtils.clamp(remaining / 0.45, 0.12, 1) : 1;
-    pace.current = damp(pace.current, STROLL_SPEED * arriving * turnThrottle(facing.current.yaw, x, z, 0.45), 11, STEP);
+    const arriving = path.current.length === 1 ? MathUtils.clamp(remaining / 0.32, 0.3, 1) : 1;
+    pace.current = damp(pace.current, WALK_SPEED * arriving * turnThrottle(facing.current.yaw, x, z, 0.45), 11, STEP);
     const scale = Math.min(1, STEP * pace.current / remaining);
     motor.computeColliderMovement(playerCollider, { x: x * scale, y: -0.008, z: z * scale });
     const moved = motor.computedMovement();
@@ -373,8 +384,17 @@ function Avatar({ input, interaction, onArtFailure }: {
     if (clock.phase !== stage) {
       clock.phase = stage;
       clock.time = 0;
-      cameraStart.copy(camera.position);
-      lookStart.copy(currentLook);
+      // The move to the monitor begins with boot and runs on through handoff.
+      if (stage !== 'handoff') {
+        cameraStart.copy(camera.position);
+        lookStart.copy(currentLook);
+      }
+      // After a skip the camera and his body are still wherever the walk had got to.
+      if (stage === 'exit') {
+        cameraStart.copy(atScreen(camera as PerspectiveCamera));
+        lookStart.copy(screen);
+        facing.current = { yaw: 0, rate: 0 };
+      }
     }
     clock.time += cinematicDelta(frameDelta);
     animation.current.stage = stage;
@@ -410,12 +430,9 @@ function Avatar({ input, interaction, onArtFailure }: {
       if (stage === 'boot' || stage === 'handoff') seating = 1;
       if (stage === 'exit') seating = reduced ? 0 : 1 - seatProgress(clock.time, exitCamera, exitCamera + stand);
 
-      if (stage === 'handoff') {
-        const perspective = camera as PerspectiveCamera;
-        const fitDistance = Math.min(MONITOR_SIZE.height, MONITOR_SIZE.width / perspective.aspect) / (2 * Math.tan(perspective.fov * Math.PI / 360));
-        const approach = reduced ? 1 : MathUtils.smoothstep(clock.time, 0, handoff);
-        screenCamera.set(screen.x, screen.y, screen.z + fitDistance * 0.97);
-        view.cameraPosition.lerpVectors(cameraStart, screenCamera, approach);
+      if (stage === 'boot' || stage === 'handoff') {
+        const approach = reduced ? 1 : MathUtils.smoothstep(clock.time + (stage === 'handoff' ? boot : 0), 0, boot + handoff);
+        view.cameraPosition.lerpVectors(cameraStart, atScreen(camera as PerspectiveCamera), approach);
         cameraLook.lerpVectors(lookStart, screen, approach);
       }
 

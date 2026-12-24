@@ -78,17 +78,17 @@ export type Moment = {
 const WIDE = 1.43;
 /** Arm's reach in front of the handle. */
 const STAND_OFF = 0.4;
-const PACE = 2.6;
-const GLIDE_PACE = 2.05;
-const REACH_TIME = 0.4;
-const SQUEEZE = 0.12;
+const PACE = 2.9;
+const GLIDE_PACE = 2.3;
+const REACH_TIME = 0.34;
+const SQUEEZE = 0.08;
 /** Seconds a leaf takes to swing, for each metre from its hinge to its handle. */
 const SWING_TIME = 0.88;
 const PUSH_PACE = 1.9;
 const PUSH_UP = 0.24;
 /** The cut to the room comes this long after the leaf starts to move, and the picture darkens before it. */
-const THROUGH = 0.96;
-export const COVER_TIME = 0.26;
+const THROUGH = 0.86;
+export const COVER_TIME = 0.2;
 /** Where he lets go: past this the handle is out of reach. */
 const LET_GO = 0.5;
 const SLIDE_TIME = 0.75;
@@ -166,6 +166,10 @@ export function startLeaving(id: BuildingId, front: number, goal: { x: number; z
   const done = Math.max(CLOSE_AFTER + CLOSE_TIME, length / LEAVE_PACE + 0.35);
   return { id, kind: 'leave', front, from, to: goal, bend, length, marks: { reach: done, open: 0, cover: done, done } };
 }
+
+/** On a later visit the walk is known, so it opens on his hand at the door. */
+const RETURNING = 0.9;
+export const returningAt = ({ marks }: Passage) => Math.max(0, marks.done - RETURNING);
 
 export function phaseAt({ marks }: Passage, time: number): Phase {
   if (time >= marks.done) return 'done';

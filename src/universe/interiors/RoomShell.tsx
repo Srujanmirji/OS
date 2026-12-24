@@ -4,6 +4,7 @@ import { BackSide, Color, Group, Mesh, PMREMGenerator, PointLight, SpotLight, Ve
 import type { Material, Scene, ShaderMaterial, Texture } from 'three';
 import { drawsInSoftware } from '../../world/gpu';
 import { StudioAsset } from '../../world/StudioAsset';
+import { compileTogether, usePrecompile } from '../../world/usePrecompile';
 import { forgetRoom, loadRoom } from './shellFiles';
 import type { RoomFiles, RoomManifest } from './shellFiles';
 import { makeMaterial, makePlace, prepareLight } from './shellMaterials';
@@ -62,10 +63,11 @@ function dress(room: RoomManifest, files: RoomFiles, tier: Tier, anisotropy: num
 
 /** What the finished room looks like from its middle: reflections for the room, soft light for the visitor. */
 function useReflections(group: { current: Group | null }, enabled: boolean, look: unknown) {
-  const { gl, scene } = useThree();
+  const { camera, gl, scene } = useThree();
   useEffect(() => {
     const room = group.current;
     if (!enabled || !room) return;
+    compileTogether(gl, room, camera, room as unknown as Scene, true);
     const generator = new PMREMGenerator(gl);
     room.updateWorldMatrix(true, true);
     const probe = generator.fromScene(room as unknown as Scene, 0, 0.1, 40, { size: 128, position: room.localToWorld(new Vector3(0, EYE, 0)) });
@@ -77,7 +79,7 @@ function useReflections(group: { current: Group | null }, enabled: boolean, look
       if (scene.environment === probe.texture) Object.assign(scene, { environment, environmentIntensity });
       probe.dispose();
     };
-  }, [enabled, gl, group, look, scene]);
+  }, [camera, enabled, gl, group, look, scene]);
 }
 
 function Shell({ room, high, prints, onReady }: { room: RoomManifest; high: boolean; prints: Prints; onReady: () => void }) {
@@ -100,6 +102,7 @@ function Shell({ room, high, prints, onReady }: { room: RoomManifest; high: bool
     for (const { value } of Object.values(look.place)) group.current?.localToWorld(value);
   }, [look, room]);
   useReflections(group, !software, look);
+  usePrecompile(files.scene, high, look);
   useLayoutEffect(onReady, [onReady]);
   // The files stay cached, so the next visit uploads them again without a download.
   useEffect(() => () => {

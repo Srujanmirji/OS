@@ -2,7 +2,7 @@ import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
 import { CapsuleCollider, CuboidCollider, Physics, RigidBody, useBeforePhysicsStep, useRapier } from '@react-three/rapier';
 import type { RapierCollider, RapierRigidBody } from '@react-three/rapier';
 import { Suspense, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { Box3, CanvasTexture, Raycaster, TextureLoader, Vector2, Vector3 } from 'three';
+import { Box3, CanvasTexture, Raycaster, Vector2, Vector3 } from 'three';
 import type { Group, PerspectiveCamera } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -15,7 +15,9 @@ import {
 import { createMotionState, movementInput, stepCapsule, wantsRun } from '../character/movement';
 import type { Input } from '../character/movement';
 import { AnimatedAvatar, createAvatarSample } from '../world/AnimatedAvatar';
+import { PictureLoader } from '../world/PictureLoader';
 import { StudioAsset } from '../world/StudioAsset';
+import { usePrecompile } from '../world/usePrecompile';
 import { Effects, PLAZA_LOOK, ROOM_LOOK } from '../world/Effects';
 import { Grade } from '../world/grade';
 import { StudioQuality } from '../world/StudioQuality';
@@ -29,13 +31,15 @@ import { breeze, campusMapUrls, applyFinishes } from './campusTextures';
 import { wetStone } from './campusMaterials';
 import { Dusk, WetStoneMirror } from './Dusk';
 import { arrivalPoint, interiors, Room, ROOM_FLOOR, RoomFloor, spotAt } from './interiors';
-import { doors, handleAt, handOf, momentOf, startEntering, startLeaving, treadAt, WALK_IN_TIME, walkInLeft } from './entrance';
+import { doors, handleAt, handOf, momentOf, returningAt, startEntering, startLeaving, treadAt, WALK_IN_TIME, walkInLeft } from './entrance';
 import type { Passage, Phase, SwingDoor } from './entrance';
 import { hangDoors, hasDoor, makeEntranceCamera, makeSpill, setDoor, setGlow, toLocal, toWorld } from './entranceStage';
 import { preloadRoom } from './interiors/shellFiles';
 import { PlazaLife } from './PlazaLife';
 import { makeSign } from './sign';
 
+/** Buildings he has been in since the page opened. */
+const visited = new Set<BuildingId>();
 const WORLD_EDGE = 40;
 const CAMERA_DISTANCE = 4.9;
 const CAMERA_SHOULDER = 0.62;
@@ -185,7 +189,7 @@ const readMeshopt = (loader: GLTFLoader) => { loader.setMeshoptDecoder(MeshoptDe
 /** Starts the campus download, or does nothing if it has begun already. */
 export function preloadCampus(high: boolean) {
   useLoader.preload(GLTFLoader, campusUrl, readMeshopt);
-  useLoader.preload(TextureLoader, campusMapUrls(high));
+  useLoader.preload(PictureLoader, campusMapUrls(high));
 }
 
 function CampusArt({ high, reducedMotion }: { high: boolean; reducedMotion: () => boolean }) {
@@ -194,10 +198,11 @@ function CampusArt({ high, reducedMotion }: { high: boolean; reducedMotion: () =
   const urls = useMemo(() => campusMapUrls(tier), [tier]);
   preloadCampus(tier);
   const { scene } = useLoader(GLTFLoader, campusUrl, readMeshopt);
-  const maps = useLoader(TextureLoader, urls);
+  const maps = useLoader(PictureLoader, urls);
   const anisotropy = useThree(({ gl }) => gl.capabilities.getMaxAnisotropy());
   useLayoutEffect(() => applyFinishes(scene, maps, tier, anisotropy), [scene, maps, tier, anisotropy]);
   useLayoutEffect(() => hangDoors(scene), [scene]);
+  usePrecompile(scene, tier, maps);
   useFrame((_, delta) => {
     if (!reducedMotion()) breeze.value += Math.min(delta, 0.05);
   });
@@ -444,8 +449,8 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
     stage.spill.set(id, 0);
     pose.current.grip = pose.current.groundAt = null;
   }, [stage]);
-  const beginPassage = useCallback((plan: Passage) => {
-    passage.current = { plan, time: 0, told: 'approach', isFree: false };
+  const beginPassage = useCallback((plan: Passage, time = 0) => {
+    passage.current = { plan, time, told: 'approach', isFree: false };
     pose.current.groundAt = (x, z) => treadAt(doors[plan.id], toLocal(plan.id, x, z).z, wetStone.heightAt(x, z));
   }, []);
   useEffect(() => () => {
@@ -491,6 +496,7 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
       snapCamera.current = true;
       view.swing = 0;
       room.current = inside ? id : null;
+      if (inside) visited.add(id);
       spot.current = null;
       link.spot(null);
       near.current = building.id;
@@ -628,7 +634,7 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
         const plan = startEntering(id, buildingById[id].size[2] / 2, {
           ...toLocal(id, p.x, p.z), yaw: facing.current.yaw - buildingById[id].facing, speed: Math.min(speed, PLAZA_SPEED),
         });
-        beginPassage(plan);
+        beginPassage(plan, visited.has(id) ? returningAt(plan) : 0);
         stage.at.copy(p);
         stage.camera.begin(camera as PerspectiveCamera, id, momentOf(plan, 0, footing.current));
       } else link.entered(false);

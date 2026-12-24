@@ -7,7 +7,7 @@ import type { Camera, Scene, WebGLRenderer } from 'three';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { drawsInSoftware } from './gpu';
+import { drawsOffscreen } from './gpu';
 import { developing } from './grade';
 
 const VERTEX = /* glsl */ `
@@ -27,9 +27,6 @@ export const ROOM_LOOK: Look = { ...STUDIO_LOOK, bloom: 0.07, threshold: 2.8 };
 
 /** Most pixels the chain will shade. A denser canvas gets this frame scaled up, which costs far less than it shows. */
 const PIXEL_BUDGET = 3.7e6;
-
-/** Phones and software renderers keep the plain path, whatever quality is chosen. */
-const canAfford = (gl: WebGLRenderer) => !matchMedia('(pointer: coarse)').matches && !drawsInSoftware(gl);
 
 function makeChain(gl: WebGLRenderer, scene: Scene, camera: Camera) {
   const frame = new WebGLRenderTarget(1, 1, { type: HalfFloatType, samples: 4 });
@@ -138,6 +135,6 @@ function Chain({ look }: { look: Look }) {
 
 export function Effects({ enabled, look }: { enabled: boolean; look: Look }) {
   const gl = useThree((state) => state.gl);
-  const affordable = useMemo(() => canAfford(gl), [gl]);
+  const affordable = useMemo(() => drawsOffscreen(gl), [gl]);
   return enabled && affordable ? <Chain look={look} /> : null;
 }

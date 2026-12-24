@@ -21,6 +21,8 @@ const avatarFiles = new LoadingManager();
 avatarFiles.setURLModifier((url) => mapUrls.get(url.slice(url.lastIndexOf('/'))) ?? url);
 const useAvatarFiles = (loader: GLTFLoader) => { loader.manager = avatarFiles; };
 const headPosition = new Vector3();
+/** Seconds the typing takes. The camera reaches the monitor before it ends. */
+const TYPING = 0.9;
 
 export type AvatarSample = {
   stage: string;
@@ -51,8 +53,7 @@ function stageClip({ stage, time, reduced, left }: AvatarSample): Pick<AvatarPos
     return { clip: left ? 'StandUpLeft' : 'StandUp', progress: reduced ? 1 : seatProgress(time, timing.exitCamera, timing.exitCamera + timing.stand) };
   }
   if (stage === 'handoff' && !reduced) {
-    const input = time / timing.handoff;
-    return input < 0.58 ? { clip: 'Typing', progress: input / 0.58 } : { clip: 'Mouse', progress: (input - 0.58) / 0.42 };
+    return { clip: 'Typing', progress: Math.min(1, time / TYPING) };
   }
   if (stage === 'handoff' || stage === 'exit' || stage === 'universe') {
     return { clip: 'SeatedIdle', progress: reduced ? 0 : time / motions.SeatedIdle.duration % 1 };

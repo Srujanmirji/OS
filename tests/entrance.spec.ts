@@ -11,7 +11,7 @@ async function standAt(page: Page, title: string) {
   const plaza = page.getByRole('region', { name: 'Plaza', exact: true });
   await plaza.getByRole('button', { name: `Travel to ${title}` }).click({ timeout: limit(40000) });
   const door = plaza.getByRole('button', { name: `Enter ${title}` });
-  await expect(door).toBeEnabled();
+  await expect(door).toBeEnabled({ timeout: limit(15000) });
   // The arrival fade ignores E for its first half second.
   await expect(plaza.locator('.universe-fade')).toHaveCSS('opacity', '0');
   await page.evaluate(() => {
@@ -28,6 +28,25 @@ async function standAt(page: Page, title: string) {
   });
   return { plaza, door, movement: plaza.getByRole('group', { name: 'Plaza movement area' }) };
 }
+
+/**
+ * Presses a button, or hides the page, soon after the next entrance begins. It acts from inside the page,
+ * because a slow runner can finish the whole walk before a command from the test arrives.
+ */
+const duringEntrance = (page: Page, action: { press: string } | 'hide') => page.evaluate((step) => {
+  new MutationObserver((_, observer) => {
+    if (!document.querySelector('[data-entering]')) return;
+    observer.disconnect();
+    window.setTimeout(() => {
+      if (step === 'hide') {
+        Object.defineProperty(document, 'hidden', { configurable: true, value: true });
+        document.dispatchEvent(new Event('visibilitychange'));
+        return;
+      }
+      [...document.querySelectorAll('button')].find((button) => button.textContent?.includes(step.press))?.click();
+    }, 100);
+  }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-entering'] });
+}, action);
 
 const places = (page: Page) => page.evaluate(() => (window as unknown as { placeLog: Logged[] }).placeLog);
 const names = (log: Logged[]) => log.map(({ place }) => place);
@@ -68,8 +87,6 @@ for (const [way, skip] of [
   ['a second E', (page: Page) => page.keyboard.press('e')],
   ['Escape', (page: Page) => page.keyboard.press('Escape')],
   ['a click on the view', (page: Page) => page.mouse.click(640, 300)],
-  // Sent straight to the button: a slow runner can finish the walk before a full click lands.
-  ['the Skip button', (page: Page) => page.getByRole('button', { name: 'Skip', exact: true }).dispatchEvent('click')],
 ] as const) {
   test(`${way} finishes the entrance at once`, async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 });
@@ -87,6 +104,18 @@ for (const [way, skip] of [
   });
 }
 
+test('the Skip button finishes the entrance at once', async ({ page }) => {
+  const { plaza, door, movement } = await standAt(page, 'Institute');
+  await duringEntrance(page, { press: 'Skip' });
+  await door.click();
+  await expect(plaza.getByRole('button', { name: /^Read / })).toBeVisible({ timeout: limit(15000) });
+  const log = await places(page);
+  expect(names(log)).toEqual(['plaza', 'entering institute', 'inside institute']);
+  // The walk alone takes longer than 1.6 seconds.
+  expect(log[2]!.at - log[1]!.at).toBeLessThan(1000);
+  await expect(movement).toBeFocused();
+});
+
 test('reduced motion goes straight into the room', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const { plaza, door } = await standAt(page, 'Workshop');
@@ -97,38 +126,34 @@ test('reduced motion goes straight into the room', async ({ page }) => {
 
 test('travelling away, hiding the page or leaving the plaza interrupts the entrance without getting stuck', async ({ page }) => {
   const { plaza, door, movement } = await standAt(page, 'Institute');
+  await duringEntrance(page, { press: 'Travel to Workshop' });
   await door.click();
-  await expect(plaza).toHaveAttribute('data-entering', 'institute');
-  await plaza.getByRole('button', { name: 'Travel to Workshop' }).click();
-  await expect(plaza).not.toHaveAttribute('data-entering');
   const workshop = plaza.getByRole('button', { name: 'Enter Workshop' });
-  await expect(workshop).toBeEnabled();
+  await expect(workshop).toBeEnabled({ timeout: limit(15000) });
   await expect(plaza.locator('.universe-fade')).toHaveCSS('opacity', '0');
   // The abandoned walk must not pull him into the Institute later on.
   await page.waitForTimeout(3500);
-  await expect(plaza).not.toHaveAttribute('data-inside');
+  expect(names(await places(page))).toEqual(['plaza', 'entering institute', 'plaza']);
 
   // Out of sight, frames stop. He is simply in the room when the visitor comes back.
+  await duringEntrance(page, 'hide');
   await workshop.click();
-  await expect(plaza).toHaveAttribute('data-entering', 'workshop');
-  await page.evaluate(() => {
-    Object.defineProperty(document, 'hidden', { configurable: true, value: true });
-    document.dispatchEvent(new Event('visibilitychange'));
-  });
-  await expect(plaza).toHaveAttribute('data-inside', 'workshop', { timeout: 1000 });
+  await expect(plaza).toHaveAttribute('data-inside', 'workshop', { timeout: limit(5000) });
+  const hiding = (await places(page)).slice(-2);
+  expect(names(hiding)).toEqual(['entering workshop', 'inside workshop']);
+  expect(hiding[1]!.at - hiding[0]!.at).toBeLessThan(1000);
   await page.evaluate(() => {
     Reflect.deleteProperty(document, 'hidden');
     document.dispatchEvent(new Event('visibilitychange'));
   });
   await plaza.getByRole('button', { name: 'Back to plaza' }).click();
-  await expect(workshop).toBeEnabled();
+  await expect(workshop).toBeEnabled({ timeout: limit(15000) });
   await expect(movement).toBeFocused();
 
   // Leaving halfway returns to the studio, and the plaza opens as usual next time.
   await expect(plaza.locator('.universe-fade')).toHaveCSS('opacity', '0');
+  await duringEntrance(page, { press: 'Leave' });
   await workshop.click();
-  await expect(plaza).toHaveAttribute('data-entering', 'workshop', { timeout: limit(5000) });
-  await page.getByRole('button', { name: 'Leave', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Release movement' })).toBeVisible({ timeout: limit(15000) });
   await page.getByRole('button', { name: 'Use computer' }).click();
   await expect(plaza.getByRole('button', { name: 'Travel to Contact' })).toBeVisible({ timeout: limit(30000) });

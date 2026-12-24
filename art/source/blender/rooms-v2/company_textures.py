@@ -1,6 +1,6 @@
 """The Company's own textures, written beside its GLB. System Python with numpy and Pillow.
 
-    python3 company_textures.py POLY_HAVEN_FOLDER          floor, screens, sketches and two reduced kit maps
+    python3 company_textures.py POLY_HAVEN_FOLDER          floor, paint, books, screens, sketches and a reduced kit map
     python3 company_textures.py --city OUT.exr.npy         the panorama from company_city.py
 
 The floor starts from Poly Haven's CC0 brushed_concrete. Everything else is drawn here. Screens and sketches
@@ -13,8 +13,11 @@ import sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
+import company_view as view
+
 OUT = Path(__file__).resolve().parents[4] / "art/exports/rooms/company"
-CITY_GLOW = 1.25  # The finish "City" shines this many times white, so lit windows keep their colour.
+CITY_GLOW = 1.25  # Brightest light the picture holds, times white. The finish "City" shines a little less.
+CITY_PX = 3584
 
 
 def save(name, picture, quality):
@@ -28,12 +31,28 @@ def to_picture(values):
     return Image.fromarray((np.clip(values, 0, 1) * 255 + .5).astype(np.uint8))
 
 
+def lay_out(light, bands, axis, size):
+    """Resample one axis of the even render as company_view.py spaces it. Rows and columns run in the order of `bands`."""
+    first, last = bands[0][0], bands[-1][1]
+    angles = np.linspace(first, last, 4000)
+    places = np.array([view.share(bands, angle) for angle in angles])
+    at = np.interp((np.arange(size * 4) + .5) / (size * 4), places, (angles - first) / (last - first)) * light.shape[axis] - .5
+    low = np.clip(np.floor(at).astype(int), 0, light.shape[axis] - 2)
+    part = np.clip(at - low, 0, 1).reshape((-1, 1, 1) if axis == 0 else (1, -1, 1))
+    fine = np.take(light, low, axis) * (1 - part) + np.take(light, low + 1, axis) * part
+    shape = (size, 4, *fine.shape[1:]) if axis == 0 else (fine.shape[0], size, 4, 3)
+    return fine.reshape(shape).mean(axis + 1)
+
+
 def city(path):
-    light = np.clip(np.load(path) / CITY_GLOW, 0, 1)
+    width, height = view.picture_size(CITY_PX)
+    light = np.load(path)[::-1]
+    light = lay_out(lay_out(light, view.UP, 0, height), view.ACROSS, 1, width)[::-1]
+    light = np.clip(light / CITY_GLOW, 0, 1)
     coded = np.where(light <= .0031308, light * 12.92, 1.055 * np.maximum(light, 1e-9) ** (1 / 2.4) - .055)
     # A long evening gradient shows bands without a little noise.
     coded += np.random.default_rng(1).uniform(-.5, .5, coded.shape[:2])[..., None] / 255
-    save("company-city-d", to_picture(coded), 84)
+    save("company-city-d", to_picture(coded).filter(ImageFilter.UnsharpMask(.8, 45, 0)), 84)
 
 
 # ---- floor -------------------------------------------------------------------
@@ -56,19 +75,66 @@ def floor(poly):
     detail = scan / scan.mean((0, 1)) - 1
     cloud, fine, speck = noise(size, 2.6, 1, 14, 3), noise(size, 1.2, 12, 200, 4), noise(size, .1, 160, 512, 5)
     shade = 1 + (cloud - .5) * .15 + (fine - .5) * .12 - np.where(speck > .93, .16, 0) + np.where(speck < .05, .10, 0)
-    color = np.array([.505, .492, .470]) * (1 + detail * .42) * shade[..., None]
+    color = np.array([.425, .413, .396]) * (1 + detail * .42) * shade[..., None]
     edge = np.minimum(np.arange(size), size - 1 - np.arange(size))
     cut = np.minimum(edge[:, None], edge[None])
     color *= np.where(cut < 1, .34, np.where(cut < 3, .86, 1))[..., None]
     save("company-floor-d", to_picture(color), 80)
     small = 512
-    worn = .60 + (noise(small, 2.2, 1, 30, 6) - .5) * .55 + (noise(small, 1, 20, 200, 7) - .5) * .22
+    # Sealed and polished: walked paths are duller, and the trowel left cloudy patches.
+    worn = .52 + (noise(small, 2.4, 1, 12, 6) - .5) * .62 + (noise(small, 1, 20, 200, 7) - .5) * .20
     save("company-floor-arm", to_picture(np.stack((np.ones_like(worn), worn, np.zeros_like(worn)), -1)), 78)
+
+
+def paint():
+    """Roller stipple of wall paint, as a normal map. Tile 0.5 m. There is no colour map: painted board has one colour."""
+    size = 256
+    height = noise(size, 1.0, 14, 70, 21) + noise(size, 1.8, 3, 14, 22) * .5
+    dx, dy = (np.roll(height, -1, axis) - np.roll(height, 1, axis) for axis in (1, 0))
+    normal = np.stack((-dx * 1.1, dy * 1.1, np.ones_like(dx)), -1)
+    save("company-paint-n", to_picture(normal / np.linalg.norm(normal, axis=-1, keepdims=True) * .5 + .5), 72)
+
+
+SPINES = ("e7e2d6", "d9d4c7", "f0ede5", "2b2f36", "35424d", "8a9aa0", "b9553a", "b89468", "5d6b5c", "20262b", "a8a398", "d8c9a8", "6f3b33", "46606b", "ddd8cc")
+
+
+def books():
+    """Modern paperbacks and manuals in the cells of the kit's books-d: 20 spines by 3 rows, then page edges and covers.
+
+    A spine carries a plain block of colour and bars where a title would be. No words.
+    """
+    size, tall = 1024, 288
+    sheet = Image.new("RGB", (size, size), "#d9d2c2")
+    draw, rng = ImageDraw.Draw(sheet), random.Random(17)
+    for row in range(3):
+        for column in range(20):
+            left, right, top = round(column * size / 20), round((column + 1) * size / 20) - 1, row * tall
+            ground = rng.choice(SPINES)
+            pale = int(ground[:2], 16) > 120
+            ink, second = ("#2a2d31", "#8d5a3c") if pale else ("#e9e4d8", "#c9a37a")
+            draw.rectangle((left, top, right, top + tall - 1), f"#{ground}")
+            if rng.random() < .4:
+                draw.rectangle((left, top + tall - rng.randint(30, 96), right, top + tall - 1), f"#{rng.choice(SPINES)}")
+            middle, wide = (left + right) // 2, rng.randint(7, 12)
+            start = top + rng.randint(24, 60)
+            for bar in range(rng.randint(1, 2)):
+                x = middle - wide // 2 + (bar * (wide + 5) - 4 if bar or wide < 9 else 0)
+                draw.rectangle((x, start, x + wide - (6 if bar else 2), start + rng.randint(70, 150) // (bar + 1)), second if bar else ink)
+            draw.ellipse((middle - 5, top + tall - 26, middle + 5, top + tall - 16), ink)
+            for edge, tone in ((left, 24), (right - 1, 40)):
+                draw.rectangle((edge, top, edge + 1, top + tall - 1), tuple(max(0, v - tone) for v in bytes.fromhex(ground)))
+    for x in range(size // 2):
+        shade = rng.uniform(.80, 1)
+        draw.line((x, tall * 3, x, size), tuple(int(v * shade) for v in (226, 219, 202)))
+    for index in range(8):
+        draw.rectangle((size // 2 + index * 64, tall * 3, size // 2 + index * 64 + 63, size), f"#{SPINES[(index * 4 + 3) % 15]}")
+    save("company-books-d", sheet.resize((512, 512), Image.LANCZOS), 80)
 
 
 # ---- screens -----------------------------------------------------------------
 
 CELL = (512, 288)
+SLOT = 64
 MONO, SANS = "/System/Library/Fonts/Menlo.ttc", "/System/Library/Fonts/HelveticaNeue.ttc"
 CODE = """export function plan(items, week) {
   const open = items.filter((item) => !item.done);
@@ -179,7 +245,7 @@ def lock_screen(draw):
     rng = random.Random(4)
     for depth, tone in ((190, "#5a4256"), (215, "#3b2f45"), (244, "#201d30")):
         draw.polygon([(0, 288), *((x, depth + rng.randint(-16, 16)) for x in range(0, 540, 34)), (512, 288)], tone)
-    draw.text((212, 80), "20:41", "#f3ece6", font(36))
+    draw.text((212, 80), "18:40", "#f3ece6", font(36))
 
 
 def writing(draw):
@@ -194,9 +260,23 @@ def writing(draw):
         draw.text((130, 78 + index * 16), line, "#23272e" if line and line[0] != "-" else "#555c68", face)
 
 
+def corridor():
+    """The landing behind the door, as a slot of glass 0.14 m wide shows it: a lit ceiling, a wall, a dark skirting, a floor."""
+    width, height = SLOT, CELL[1] * 2
+    v, u = np.mgrid[0:height, 0:width] / np.array([height, width])[:, None, None]
+    wall = np.array([.60, .47, .34]) * (.34 + .66 * np.exp(-((v - .10) / .30) ** 2))[..., None]
+    wall *= np.where(np.abs(u - .72) < .03, .45, 1)[..., None]
+    ground = np.array([.30, .25, .21]) * (.45 + .55 * np.exp(-((v - .80) / .05) ** 2))[..., None]
+    picture = np.where((v > .78)[..., None], ground, wall)
+    picture = np.where(((v > .755) & (v <= .78))[..., None], .06, picture)
+    picture = np.where(((v > .035) & (v < .055) & (u > .15) & (u < .85))[..., None], np.array([1, .92, .78]), picture)
+    return to_picture(picture).filter(ImageFilter.GaussianBlur(1.2))
+
+
 def screens():
-    """Six screens, three across and two down. company_parts.py knows them as cells 0 to 5."""
-    sheet = Image.new("RGB", (CELL[0] * 3, CELL[1] * 2))
+    """Six screens, three across and two down, then the corridor. company_parts.py knows the screens as cells 0 to 5."""
+    sheet = Image.new("RGB", (CELL[0] * 3 + SLOT, CELL[1] * 2))
+    sheet.paste(corridor(), (CELL[0] * 3, 0))
     for index, paint in enumerate((code_editor, task_board, road_map, design_canvas, lock_screen, writing)):
         cell = Image.new("RGB", CELL)
         paint(ImageDraw.Draw(cell))
@@ -307,10 +387,9 @@ def sketches():
 
 
 def smaller():
-    """Kit maps at the size this room needs: its cloth and its few books are never seen from close by."""
-    for name, size, quality in (("fabric-n", 256, 88), ("books-d", 512, 74)):
-        shared = Image.open(OUT.parent / "textures" / f"{name}.webp").convert("RGB")
-        save(f"company-{name}", shared.resize((size, round(size * shared.height / shared.width)), Image.LANCZOS), quality)
+    """The kit's weave at the size this room needs: its cloth is never seen from close by."""
+    shared = Image.open(OUT.parent / "textures/fabric-n.webp").convert("RGB")
+    save("company-fabric-n", shared.resize((256, 256), Image.LANCZOS), 88)
 
 
 if __name__ == "__main__":
@@ -318,6 +397,8 @@ if __name__ == "__main__":
         city(sys.argv[2])
     elif len(sys.argv) > 1 and Path(sys.argv[1]).is_dir():
         floor(Path(sys.argv[1]))
+        paint()
+        books()
         screens()
         sketches()
         smaller()

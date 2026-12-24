@@ -1,6 +1,10 @@
 import manifest from '../../../art/exports/rooms/company/manifest.json' with { type: 'json' };
+import { useDeferredValue } from 'react';
 import { portfolio } from '../../content/portfolio';
+import { StudioAsset } from '../../world/StudioAsset';
 import { makeSign } from '../sign';
+import { CompanyFooting } from './CompanyFooting';
+import { CompanyReflections } from './CompanyReflections';
 import { paint, usePrints, write } from './prints';
 import { RoomShell } from './RoomShell';
 import { readManifest } from './shellFiles';
@@ -10,11 +14,29 @@ import type { Interior } from './types';
 const room = readManifest(manifest);
 
 type Role = (typeof portfolio.experience)[number];
-type Look = { width: number; height: number; ground: string; rule: string; strong: string; accent: string; soft: string };
+type Look = {
+  width: number; height: number; rule: string; strong: string; accent: string; soft: string;
+  ground: (context: CanvasRenderingContext2D, width: number, height: number) => void;
+};
 
-const SCREEN: Look = { width: 1280, height: 720, ground: '#14151c', rule: '#ff6a00', strong: '#f6e9d2', accent: '#ffb07a', soft: '#d3cabb' };
-/** Dark vinyl on a frosted film. The film takes the room's light, so it is painted darker than it looks. */
-const FILM: Look = { width: 1280, height: 675, ground: '#c3c8c6', rule: '#c2540a', strong: '#14151c', accent: '#6b2d05', soft: '#23272d' };
+const fill = (color: string): Look['ground'] => (context, width, height) => {
+  context.fillStyle = color;
+  context.fillRect(0, 0, width, height);
+};
+
+const SCREEN: Look = { width: 1280, height: 720, ground: fill('#14151c'), rule: '#ff6a00', strong: '#f6e9d2', accent: '#ffb07a', soft: '#d3cabb' };
+/** Cream vinyl on smoked film. What the film lets through, `CompanyReflections` shows: it draws this board as glass. */
+function smoked(context: CanvasRenderingContext2D, width: number, height: number) {
+  // The film ends in cut stripes, which let more and more of the glass through.
+  const stripes = 9;
+  const pitch = 13;
+  const solid = height - stripes * pitch;
+  context.clearRect(0, 0, width, height);
+  context.fillStyle = 'rgba(17, 19, 25, .90)';
+  context.fillRect(0, 0, width, solid);
+  for (let i = 0; i < stripes; i += 1) context.fillRect(0, solid + i * pitch + 3 + i * 0.4, width, pitch - 3 - i);
+}
+const FILM: Look = { ...SCREEN, height: 675, ground: smoked, strong: '#fff6e4', accent: '#ffb983', soft: '#e6dfd1' };
 
 /** Where each record hangs, in the order of the portfolio: the wheeled screen, the glass room, the concrete core. */
 const BOARDS = [{ name: 'Panel 2', look: SCREEN }, { name: 'Panel 3', look: FILM }, { name: 'Panel 1', look: SCREEN }] as const;
@@ -32,7 +54,7 @@ const MARGIN = 84;
 
 function slide({ title, period, detail }: Role, look: Look) {
   const [role, place] = splitTitle(title);
-  const floor = look.height - 64;
+  const floor = look.height - (look === FILM ? 140 : 64);
   return paint(look.width, look.height, (context) => {
     const column = (scale: number) => {
       const line = { x: MARGIN, width: look.width - MARGIN * 2 };
@@ -51,8 +73,7 @@ function slide({ title, period, detail }: Role, look: Look) {
     let scale = 1.45;
     do {
       scale -= 0.05;
-      context.fillStyle = look.ground;
-      context.fillRect(0, 0, look.width, look.height);
+      look.ground(context, look.width, look.height);
       context.fillStyle = look.rule;
       context.fillRect(MARGIN, 70, 108, 12);
     } while (column(scale) > floor && scale > 0.4);
@@ -64,8 +85,18 @@ const makePrints = () => ({
   Exit: makeSign('Way out', 'Back to the plaza'),
 });
 
+const ignore = () => undefined;
+
 function Scene({ high }: { high: boolean }) {
-  return <RoomShell room={room} high={high} prints={usePrints(makePrints)} />;
+  return (
+    <>
+      <RoomShell room={room} high={high} prints={usePrints(makePrints)} />
+      <CompanyFooting body={high} />
+      <StudioAsset fallback={null} onFailure={ignore}>
+        <CompanyReflections room={room} high={useDeferredValue(high)} />
+      </StudioAsset>
+    </>
+  );
 }
 
 export const Company: Interior = {

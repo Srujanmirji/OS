@@ -5,7 +5,8 @@
 
 A real city model: streets on a grid, a river, a few thousand buildings, haze that grows with distance.
 The camera hangs where the office is, 118 m up. The panorama runs from 160 degrees left of the far wall to
-70 degrees right of it, and from LOW to HIGH degrees of elevation, evenly in both. company_shell.py maps it back.
+70 degrees right of it, and from LOW to HIGH degrees of elevation, evenly in both. company_textures.py lays it out for
+the game as company_view.py says.
 """
 import math
 from pathlib import Path
@@ -16,7 +17,9 @@ import bpy
 import numpy as np
 from mathutils import Vector
 
-LEFT, RIGHT, LOW, HIGH = 160, -70, -42, 24
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from company_view import HIGH, LEFT, LOW, RIGHT  # noqa: E402
+
 EYE = 118
 STOREY, BAY = 3.6, 3.0
 GLOW = math.radians(27)  # Where the sun went down, left of the far wall.
@@ -124,12 +127,12 @@ def sky_color(n, direction):
     high = n.ramp(n.math("ADD", n.math("MULTIPLY", z, 1.5), .06), [
         (0, (.17, .115, .16)), (.10, (.19, .125, .175)), (.22, (.098, .092, .175)), (.42, (.036, .054, .135)), (1, (.012, .024, .075))])
     toward = n.math("ADD", n.math("MULTIPLY", x, -math.sin(GLOW)), n.math("MULTIPLY", y, math.cos(GLOW)))
-    low = n.math("SUBTRACT", 1, n.step(z, -.02, .34))
-    glow = n.math("MULTIPLY", n.math("POWER", n.math("MAXIMUM", toward, 0), 10), n.math("POWER", low, 2.6))
-    return n.mix(n.math("MULTIPLY", glow, .92), high, (.98, .40, .235, 1))
+    low = n.math("SUBTRACT", 1, n.step(z, -.06, .46))
+    glow = n.math("MULTIPLY", n.math("POWER", n.math("MAXIMUM", toward, 0), 4.5), n.math("POWER", low, 3.2))
+    return n.mix(n.math("MULTIPLY", glow, .90), high, (.92, .40, .25, 1))
 
 
-def hazed(n, shader, thickness=2300):
+def hazed(n, shader, thickness=2400):
     """Air between here and there takes on the colour of the sky behind it."""
     camera, position, geometry = n.new("CameraData"), n.new("NewGeometry"), n.new("VectorMath", operation="SCALE")
     n.put(geometry.inputs[0], position.outputs["Incoming"])
@@ -180,12 +183,12 @@ def facade():
     # Offices light whole runs of bays, homes light single windows.
     run = n.math("FLOOR", n.math("DIVIDE", bay, n.math("ADD", 1, n.math("MULTIPLY", n.math("SUBTRACT", 1, punched), 4))))
     lit = n.math("LESS_THAN", n.math("ADD", n.math("MULTIPLY", n.noise(run, floor, seed), .72), n.math("MULTIPLY", n.noise(bay, floor, n.math("ADD", seed, 5)), .28)),
-                 n.math("ADD", .10, n.math("MULTIPLY", share, .8)))
+                 n.math("ADD", .06, n.math("MULTIPLY", share, .8)))
     warmth = n.ramp(n.math("ADD", n.math("MULTIPLY", n.noise(run, floor, n.math("ADD", seed, 9)), .55), n.math("MULTIPLY", n.noise(seed, 1, 1), .45)),
                     [(0, (1, .50, .20)), (.45, (1, .66, .36)), (.72, (1, .84, .62)), (1, (.72, .86, 1))])
     level = n.math("POWER", n.noise(bay, floor, n.math("ADD", seed, 13)), 2.2)
     ceiling = n.math("ADD", .35, n.math("MULTIPLY", n.step(b, .3, .95), .65))
-    strength = n.math("MULTIPLY", n.math("MULTIPLY", n.math("MULTIPLY", pane, lit), ceiling), n.math("ADD", .10, n.math("MULTIPLY", level, 1.15)))
+    strength = n.math("MULTIPLY", n.math("MULTIPLY", n.math("MULTIPLY", pane, lit), ceiling), n.math("ADD", .08, n.math("MULTIPLY", level, .95)))
     skin = n.new("BsdfPrincipled")
     n.put(skin.inputs["Base Color"], n.mix(pane, tint.outputs[0], (.02, .026, .035, 1)))
     n.put(skin.inputs["Roughness"], n.math("SUBTRACT", .85, n.math("MULTIPLY", pane, .77)))
@@ -204,7 +207,7 @@ def facade():
     return made
 
 
-def plain(name, color, strength=0.0, roughness=.9, thickness=2300):
+def plain(name, color, strength=0.0, roughness=.9, thickness=2400):
     made, n, output = material(name)
     skin = n.new("BsdfPrincipled")
     n.put(skin.inputs["Base Color"], (*color, 1))
@@ -265,7 +268,10 @@ STONE = [(.30, .27, .24), (.22, .21, .21), (.26, .20, .17), (.16, .17, .19), (.3
 
 def tower(blocks, tops, x, y, width, depth, storeys, rng, near):
     kind = rng.choice((0, 0, .5, 1) if storeys > 16 else (.5, 1, 1, 1))
-    look = (rng.random(), rng.uniform(.10, .52) if kind < 1 else rng.uniform(.14, .42), kind)
+    # Against the afterglow a city is mostly silhouette, and its windows would compete with the boards.
+    toward = max(0, math.cos(math.atan2(-x, y) - GLOW)) ** 6
+    busy = (.72 - .24 * toward) * (rng.uniform(.10, .52) if kind < 1 else rng.uniform(.14, .42))
+    look = (rng.random(), busy, kind)
     tint = [value * rng.uniform(.7, 1.1) for value in rng.choice(STONE)]
     z, wide, deep = 0, width, depth
     parts = [1] if storeys < 14 else rng.choice(([1], [.7, .3], [.12, .6, .28], [.55, .27, .18]))
@@ -283,7 +289,7 @@ def tower(blocks, tops, x, y, width, depth, storeys, rng, near):
         mast = rng.uniform(12, 38)
         blocks.box(x, y, z, 1.1, 1.1, mast, 0, look, (.1, .1, .1), windows=False)
         tops.append((x, y, z + mast))
-    elif storeys > 24:
+    elif storeys > 30 and rng.random() < .35:
         tops.append((x + wide * .45, y - deep * .45, z + 3))
 
 
@@ -540,7 +546,7 @@ def main():
     sprinkle("Street lamps", lamps, (.55, .55, .35), plain("Lamp", (1, .55, .22), 9))
     sprinkle("White cars", cars[0], (1.5, .5, .4), plain("Head", (1, .88, .7), 7))
     sprinkle("Red cars", cars[1], (1.5, .4, .35), plain("Tail", (1, .05, .02), 4))
-    sprinkle("Warning lights", tops, (1.3, 1.3, 1.3), plain("Warning", (1, .03, .02), 6))
+    sprinkle("Warning lights", tops, (.95, .95, .95), plain("Warning", (1, .03, .02), 6))
     ground()
     trees(rng)
     river()

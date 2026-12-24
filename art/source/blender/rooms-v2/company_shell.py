@@ -3,38 +3,38 @@ import math
 import random
 
 from architecture import casing, reveal
+import company_view as view
 from mesh import linear
 
-# The panorama of company_city.py: degrees left of the far wall, and degrees of elevation.
-CITY_LEFT, CITY_RIGHT, CITY_LOW, CITY_HIGH = 160, -70, -42, 24
-CITY_AWAY, CITY_EYE = 34, 1.6
+CITY_AWAY = 34
 STEEL = "Black metal"
+LAP = .055  # A little less than a post is wide: rails run into their posts, or light shows through the joint.
 OFFICE = (1, .89, .74)  # What the linear lights shine: warm white, never yellow.
 
 
 def city(room):
     """The panorama on a drum as far away as the room's checks allow, so it hardly moves when a visitor walks."""
-    columns, rows = 46, 16
+    turns, rises = view.stops(view.ACROSS, 7.5), view.stops(view.UP, 7)
     points, normals, uvs, faces = [], [], [], []
-    for i in range(columns + 1):
-        turn = math.radians(CITY_LEFT + (CITY_RIGHT - CITY_LEFT) * i / columns)
+    for left in turns:
+        turn = math.radians(left)
         x, y = -math.sin(turn), math.cos(turn)
-        for j in range(rows + 1):
-            up = math.radians(CITY_LOW + (CITY_HIGH - CITY_LOW) * j / rows)
-            points.append((x * CITY_AWAY, y * CITY_AWAY, CITY_EYE + math.tan(up) * CITY_AWAY))
+        for up in rises:
+            points.append((x * CITY_AWAY, y * CITY_AWAY, view.EYE + math.tan(math.radians(up)) * CITY_AWAY))
             normals.append((-x, -y, 0))
-            uvs.append((i / columns, j / rows))
-    for i in range(columns):
-        for j in range(rows):
-            k = i * (rows + 1) + j
-            faces.append((k, k + 1, k + rows + 2, k + rows + 1))
+            uvs.append((view.share(view.ACROSS, left), view.share(view.UP, up)))
+    row = len(rises)
+    for i in range(len(turns) - 1):
+        for j in range(row - 1):
+            k = i * row + j
+            faces.append((k, k + 1, k + row + 1, k + row))
     room.add("City", points, faces, normals, uvs)
 
 
-def glazing(room, left, right, top, panes, light=0.0, blinds=(), seed=1):
+def glazing(room, left, right, top, panes, light=0.0, dusk=(.5, .56, 1), blinds=(), seed=1):
     """Floor-to-ceiling windows from x = left to right of the current wall: mullions, transom, sill track and ledge.
 
-    `light` is the evening that falls in, in watts per square metre. `blinds` lists how far each pane's blind is down.
+    `light` is the evening that falls in, in watts per square metre, and `dusk` its colour. `blinds` lists how far each pane's blind is down.
     """
     width, pane = right - left, (right - left) / panes
     middle, y = (left + right) / 2, .075
@@ -46,8 +46,8 @@ def glazing(room, left, right, top, panes, light=0.0, blinds=(), seed=1):
             room.box(STEEL, (x, y, top / 2), (.07, deep, top), .006, omit="top bottom")
         for i in range(panes):
             x = left + (i + .5) * pane
-            room.box(STEEL, (x, y, .045), (pane - .07, .13, .09), .006, omit="left right bottom")
-            room.box(STEEL, (x, y, top - .04), (pane - .07, .13, .08), .006, omit="left right top")
+            room.box(STEEL, (x, y, .045), (pane - LAP, .126, .09), .006, omit="left right bottom")
+            room.box(STEEL, (x, y, top - .04), (pane - LAP, .126, .08), .006, omit="left right top")
         # The ledge outside hides the street straight below.
         room.box("Stone", (middle, .47, -.06), (width + 1.2, .6, .1), 0, omit="bottom back", tint="#8d8a86")
     room.panel("Glass", middle, .09, width, top - .17, .08)
@@ -63,7 +63,7 @@ def glazing(room, left, right, top, panes, light=0.0, blinds=(), seed=1):
             room.box("Enamel", (x, -.05, low), (wide, .014, .022), .004, tint="#8b877d")
     if light:
         area = (width * .94, top * .92)
-        room.area((middle, -.08, top / 2), (middle, -4, top / 2 - 1.3), area, light * width * top, (.40, .50, 1))
+        room.area((middle, -.08, top / 2), (middle, -4, top / 2 - 1.3), area, light * width * top, dusk)
 
 
 def corner_post(room, x, y, top):
@@ -93,8 +93,8 @@ def linear_light(room, x, y0, y1, z, power=60, avatar=False):
 def spot_can(room, x, y, power, angle, target=None, **options):
     """A small black lamp that hangs between two baffles, clear of their sides."""
     z = 3.2
-    room.lathe(STEEL, [(.036, z), (.045, z), (.045, z + .13), (0, z + .13)], (x, y, 0), segments=18)
-    room.disc("Office light", (x, y, z + .004), .036, 16, down=True)
+    room.lathe(STEEL, [(.036, z), (.045, z), (.045, z + .13), (0, z + .13)], (x, y, 0), segments=14)
+    room.disc("Office light", (x, y, z + .004), .036, 14, down=True)
     room.spotlight((x, y, z - .01), target or (x, y, 0), power, angle, .7, OFFICE, .035, **options)
 
 
@@ -107,12 +107,41 @@ def partition(room, x0, x1, top, posts, door=None):
         for a, b in zip(every, every[1:]):
             is_door = door and a < sum(door) / 2 < b
             wide, middle = b - a - .05, (a + b) / 2
-            room.box(STEEL, (middle, 0, top - .03), (wide, .07, .06), .004, omit="left right")
+            room.box(STEEL, (middle, 0, top - .03), (wide + .02, .066, .06), .004, omit="left right")
             if is_door:
-                leaf(room, middle, wide - .012, top - .07)
+                leaf(room, middle, wide + .008, top - .055)
             else:
-                room.box(STEEL, (middle, 0, .035), (wide, .07, .07), .004, omit="left right bottom")
+                room.box(STEEL, (middle, 0, .035), (wide + .02, .066, .07), .004, omit="left right bottom")
                 room.panel("Glass", middle, .07, wide, top - .13, 0)
+
+
+def safety_marks(room, x0, x1, z=1.02, pitch=.12):
+    """Two rows of small frosted squares, so that nobody walks into the glass."""
+    count = int((x1 - x0) / pitch)
+    with room.lightmap(.3):
+        for i in range(count):
+            for row in (0, .07):
+                room.panel("Paper", (x0 + x1) / 2 + (i - (count - 1) / 2) * pitch, z + row, .034, .034, -.004, tint="#c9d0cf")
+
+
+def shadow_gap(room, side, deep=.045):
+    """The dark reveal that keeps a plasterboard wall clear of the slab above it."""
+    with room.wall(side), room.lightmap(.4):
+        room.panel("Painted wood", 0, room.size[1] - deep, room.size[0 if side in ("back", "front") else 2], deep, -.003, tint="#141312")
+
+
+def cable_tray(room, x0, x1, z, y=-.16):
+    """A wire tray along a wall with the desks' cables in it."""
+    long, middle = x1 - x0, (x0 + x1) / 2
+    for out in (y - .07, y + .07):
+        room.box("Steel", (middle, out, z + .025), (long, .006, .05), 0)
+    room.box("Steel", (middle, y, z), (long, .14, .006), 0)
+    for index, tint in enumerate(("#1d1e20", "#4b5a66", "#1d1e20")):
+        at = y - .035 + index * .034
+        room.tube("Plastic", [(x0 + .04, at, z + .018), (middle, at + .012, z + .020), (x1 - .04, at, z + .018)], .013, 6, caps=False, tint=tint)
+    for i in range(round(long / 1.4) + 1):
+        at = x0 + .2 + i * (long - .4) / round(long / 1.4)
+        room.box(STEEL, (at, y / 2 - .035, z - .012), (.03, abs(y) + .07, .018), 0, omit="back")
 
 
 def leaf(room, x, width, top):
@@ -120,7 +149,7 @@ def leaf(room, x, width, top):
     for side in (-1, 1):
         room.box(STEEL, (x + side * (width - .06) / 2, -.004, top / 2), (.06, .045, top - .012), .004)
     for z, tall in ((.09, .16), (top - .05, .08)):
-        room.box(STEEL, (x, -.004, z), (width - .12, .043, tall), .004, omit="left right")
+        room.box(STEEL, (x, -.004, z), (width - .10, .041, tall), .004, omit="left right")
     room.panel("Glass", x, .17, width - .12, top - .26, 0)
     at = x - width / 2 + .03
     room.tube("Steel", [(at, -.075, .82), (at, -.075, 1.42)], .013, 10)
@@ -148,7 +177,7 @@ def way_out(room, width, height):
             room.box("Oak", ((a + b) / 2, .06, height / 2), (b - a, .045, height - .012), .003, omit="back", grain=2, tint="#c9d0da")
         for low, top in ((.006, .5), (height - .3, height - .006)):
             room.box("Oak", (slot, .06, (low + top) / 2), (.14, .045, top - low), .003, omit="back left right", grain=2, tint="#c9d0da")
-        room.panel("Ceramic", slot, .5, .14, height - .8, .055, tint="#14171c")
+        room.picture("Monitor", slot, .5, .14, height - .8, .055, cell=(1536 / 1600 + .002, 0, 1, 1))
         pull = side * .07
         room.tube(STEEL, [(pull, -.035, .75), (pull, -.035, 1.45)], .014, 10)
         for z in (.85, 1.35):
@@ -175,4 +204,4 @@ def carpet_tiles(room, x0, y0, columns, rows, tint=("#838b94", "#7a828b", "#8b93
         x1, y1 = x0 + columns * size, y0 + rows * size
         for at, long in ((((x0 + x1) / 2, y0, z / 2), (x1 - x0 + .02, .012, z + .002)), (((x0 + x1) / 2, y1, z / 2), (x1 - x0 + .02, .012, z + .002)),
                          ((x0, (y0 + y1) / 2, z / 2), (.012, y1 - y0, z + .002)), ((x1, (y0 + y1) / 2, z / 2), (.012, y1 - y0, z + .002))):
-            room.box("Steel", at, long, 0, omit="bottom")
+            room.box("Black metal", at, long, 0, omit="bottom")

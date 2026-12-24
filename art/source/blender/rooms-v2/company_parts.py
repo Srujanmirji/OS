@@ -14,8 +14,9 @@ SCREEN_GLOW = ("#1b212c", "#d9dde2", "#dfe3e6", "#5d5c5e", "#4b3d4e", "#d5d7da")
 
 
 def screen_cell(index):
-    column, row = index % 3, index // 3
-    return column / 3 + .001, 1 - (row + 1) / 2 + .002, (column + 1) / 3 - .001, 1 - row / 2 - .002
+    """One screen of company-screens-d, whose last 64 pixels hold the corridor instead."""
+    column, row, wide = index % 3, index // 3, 512 / 1600
+    return column * wide + .001, 1 - (row + 1) / 2 + .002, (column + 1) * wide - .001, 1 - row / 2 - .002
 
 
 def sketch_cell(left, top, width, height):
@@ -97,10 +98,11 @@ def task_chair(room, tint="#878e96", solid=True):
             room.lathe("Plastic", [(0, -.022), (.026, -.022), (.031, -.014), (.031, .014), (.026, .022), (0, .022)], segments=12, tint="#1b1b1c")
     room.lathe(STEEL, [(.034, .09), (.034, .22), (.024, .225), (.024, .40), (.06, .41)], segments=12)
     room.box(STEEL, (0, .02, .418), (.26, .32, .03), .006)
-    room.cushion("Fabric", (0, -.01, .458), (.50, .48, .075), .036, .012, 3, tint=tint)
+    with room.lightmap(1.5):
+        room.cushion("Fabric", (0, -.01, .458), (.50, .48, .075), .036, .012, 3, tint=tint)
     room.curve(STEEL, [(0, .14, .41), (0, .27, .42), (0, .315, .55), (0, .30, .74)], .020, 4, segments=8)
     with room.at((0, .245, .82), tilt=-.12):
-        fur._shell(room, "Fabric", .47, .60, .035, .06, tint)
+        back_rest(room, .47, .60, .035, .06, tint)
         room.box("Plastic", (0, .03, -.14), (.34, .02, .10), .008, tint="#1f1f20")
     for s in (-1, 1):
         room.tube(STEEL, [(s * .15, .06, .42), (s * .285, .06, .43), (s * .295, .03, .65)], .014, 8)
@@ -109,10 +111,55 @@ def task_chair(room, tint="#878e96", solid=True):
         room.solid((0, .02, .5), (.62, .62, 1))
 
 
-def mug(room, tint="#e2ddd2", handle=0.0, inside="#d5cfc2"):
+def back_rest(room, width, height, thick, bend, tint):
+    """A padded back with a smooth rounded outline, centred on the origin with its front towards -y."""
+    columns, rows = (12, 10) if room.high else (5, 4)
+
+    def point(a, b, side):
+        # Halfway between a square and a disc, so the corners are round however few rows there are.
+        x, z = a * math.sqrt(1 - .30 * b * b), b * math.sqrt(1 - .22 * a * a)
+        edge = math.sqrt(max(0, 1 - max(abs(a), abs(b)) ** 6))
+        lumbar = -.018 * math.exp(-((b + .35) / .4) ** 2)
+        return Vector((x * width / 2 * 1.06, -bend * a * a + lumbar + side * thick / 2 * edge, z * height / 2 * 1.04))
+
+    for side in (-1, 1):
+        points, normals, faces = [], [], []
+        for i in range(columns + 1):
+            for j in range(rows + 1):
+                # Rows crowd towards the rim, where the padding turns.
+                a, b = (math.sin((k / n * 2 - 1) * math.pi / 2 * .92) / math.sin(math.pi / 2 * .92) for k, n in ((i, columns), (j, rows)))
+                points.append(point(a, b, side))
+                a, b, e = a * .985, b * .985, .01
+                across, up = point(a + e, b, side) - point(a - e, b, side), point(a, b + e, side) - point(a, b - e, side)
+                normals.append(across.cross(up) * -side)
+        faces = [(k, k + rows + 1, k + rows + 2, k + 1) for i in range(columns) for j in range(rows) for k in (i * (rows + 1) + j,)]
+        room.add("Fabric", points, faces, normals, tint=tint)
+
+
+def loose_pillow(room, at, size=.44, yaw=0.0, tilt=-.35, tint="#a2603c", fat=.085):
+    """A feather cushion: thick in the middle, thin at the seam, its corners pulled out a little."""
+    steps, tile = 10 if room.high else 5, room.tile("Fabric")
+    with room.at(at, yaw, tilt):
+        for side in (-1, 1):
+            points, uvs = [], []
+            for i in range(steps + 1):
+                for j in range(steps + 1):
+                    a, b = (math.sin((k / steps * 2 - 1) * math.pi / 2) for k in (i, j))
+                    pull = 1 - .07 * (1 - a * a * b * b) * max(abs(a), abs(b))
+                    swell = fat * ((1 - a ** 4) * (1 - b ** 4)) ** .55 * (1 + .10 * math.sin(a * 5 + b * 3))
+                    points.append(Vector((a * size / 2 * pull, side * swell, size / 2 + b * size / 2 * pull)))
+                    uvs.append((a * size / 2 / tile, b * size / 2 / tile))
+            row = steps + 1
+            pick = lambda i, j: points[min(max(i, 0), steps) * row + min(max(j, 0), steps)]
+            normals = [(pick(i + 1, j) - pick(i - 1, j)).cross(pick(i, j + 1) - pick(i, j - 1)) * -side for i in range(row) for j in range(row)]
+            faces = [(k, k + row, k + row + 1, k + 1) for i in range(steps) for j in range(steps) for k in (i * row + j,)]
+            room.add("Fabric", points, faces, normals, uvs, tint=tint)
+
+
+def mug(room, tint="#e2ddd2", handle=0.0, inside="#2b1a10"):
     """A cup with fewer sides than the kit's, because this room has two dozen of them."""
-    room.lathe("Ceramic", [(.031, 0), (.036, .004), (.041, .09), (.038, .09), (.036, .072)], segments=16, tint=tint)
-    room.disc("Ceramic", (0, 0, .072), .0365, 12, tint=inside)
+    room.lathe("Ceramic", [(.031, 0), (.036, .004), (.041, .09), (.038, .09), (.0355, .058)], segments=18, tint=tint)
+    room.disc("Ceramic", (0, 0, .058), .0355, 12, tint=inside)
     with room.at(yaw=handle):
         room.tube("Ceramic", [(.038, 0, .076), (.064, 0, .072), (.064, 0, .032), (.037, 0, .024)], .0055, 6, caps=False, tint=tint)
 
@@ -280,16 +327,16 @@ def couch(room, seats=3, finish="Fabric", tint="#8a9197", pitch=.68, depth=.9):
     width = inner + arm * 2
     room.box(finish, (0, 0, .23), (width - .02, depth - .04, .14), .015, tint=tint)
     for sx in (-1, 1):
-        room.cushion(finish, (sx * (width - arm) / 2, 0, .38), (arm, depth, .44), .04, .004, 3, tint=tint)
+        room.cushion(finish, (sx * (width - arm) / 2, 0, .38), (arm, depth, .44), .04, .004, 3, omit="bottom", tint=tint)
         for y in (-depth / 2 + .1, depth / 2 - .1):
             room.tube("Oak", [(sx * (width / 2 - .12), y, .17), (sx * (width / 2 - .09), y * 1.04, 0)], [.018, .011], 8, tint=OAK)
     with room.at((0, depth / 2 - .09, 0), tilt=-.05):
-        room.cushion(finish, (0, 0, .48), (inner + .02, .16, .60), .05, .004, 3, tint=tint)
+        room.cushion(finish, (0, 0, .48), (inner + .02, .16, .60), .05, .004, 3, omit="bottom", tint=tint)
     for i in range(seats):
         x = -inner / 2 + (i + .5) * pitch
-        room.cushion(finish, (x, -.09, .365), (pitch - .006, depth - .20, .15), .04, .016, 3, tint=tint)
+        room.cushion(finish, (x, -.09, .365), (pitch - .006, depth - .20, .15), .04, .016, 3, omit="bottom back", tint=tint)
         with room.at((x, depth / 2 - .235, .60), tilt=-.2):
-            room.cushion(finish, (0, 0, 0), (pitch - .012, .16, .40), .06, .03, 4, tint=tint)
+            room.cushion(finish, (0, 0, 0), (pitch - .012, .16, .40), .06, .03, 4, omit="bottom back", tint=tint)
     room.solid((0, 0, .4), (width, depth, .8))
 
 
@@ -301,7 +348,7 @@ def shell_chair(room, tint="#8d8574", solid=True):
     room.box(STEEL, (0, 0, .405), (.36, .36, .02), .004)
     room.cushion("Fabric", (0, -.01, .44), (.47, .45, .06), .028, .010, 4, tint=tint)
     with room.at((0, .215, .66), tilt=-.16):
-        fur._shell(room, "Fabric", .47, .40, .045, .075, tint)
+        back_rest(room, .47, .40, .045, .075, tint)
     for side in (-1, 1):
         room.curve(STEEL, [(side * .12, .16, .40), (side * .13, .235, .43), (side * .13, .26, .56), (side * .13, .275, .66)], .010, 5, segments=6)
     if solid:
@@ -341,7 +388,7 @@ def coffee_bar(room, x=0.0, width=2.8):
             fruit_bowl(room)
         for index, (dx, dy) in enumerate(((.72, -.40), (.84, -.34), (.79, -.24))):
             with room.at((dx, dy, height)):
-                mug(room, ("#e2ddd2", "#7f8b86", "#a86f4e")[index], index * 2.0, "#3a2415" if index == 0 else "#d8d2c6")
+                mug(room, ("#e2ddd2", "#7f8b86", "#a86f4e")[index], index * 2.0, "#2b1a10" if index == 0 else "#cfc8ba")
         with room.at((1.12, -.26, height), -.2):
             fit.carton(room, .2, .14, .24, "#8a7a63")
         room.solid((0, -deep / 2, height / 2), (width, deep, height))
@@ -411,6 +458,59 @@ def fruit_bowl(room):
             room.lathe("Ceramic", [(0, 0), (r * .7, r * .25), (r * .95, r * .6), (r, r), (r * .75, r * 1.7), (r * .2, r * 1.86), (0, r * 1.75)], segments=12, tint=rng.choice(("#b3773a", "#8f3f2c", "#9a9a48")))
 
 
+# ---- on the walls ------------------------------------------------------------------
+
+def felt_tiles(room, x, z, columns, rows, tints, size=.58, seed=3):
+    """Acoustic felt in squares, a finger apart, some thicker than others."""
+    rng = random.Random(seed)
+    for i in range(columns):
+        for j in range(rows):
+            thick = rng.choice((.024, .024, .042))
+            room.box("Fabric", (x + (i - (columns - 1) / 2) * (size + .012), -thick / 2, z + (j + .5) * (size + .012)), (size, thick, size), .006,
+                     omit="back", tint=rng.choice(tints))
+
+
+def clock(room, x, z, hour, minute, radius=.17):
+    """No numerals and no maker's name. It tells the time of the clock on the plaza."""
+    with room.at((x, -.001, z), tilt=math.pi / 2):
+        room.lathe(STEEL, [(radius, 0), (radius + .008, .006), (radius + .008, .034), (radius - .004, .036), (radius - .006, .024)], segments=36)
+        room.disc("Paper", (0, 0, .022), radius - .004, 36, tint="#ece7da")
+        for mark in range(12):
+            with room.at(yaw=math.tau * mark / 12):
+                room.box("Plastic", (0, radius * .84, .0232), (.004, radius * (.12 if mark % 3 else .18), .001), omit="bottom", tint="#22201e")
+        for turn, long, wide in (((hour + minute / 60) / 12, .5, .009), (minute / 60, .76, .006)):
+            with room.at(yaw=-math.tau * turn):
+                room.box("Plastic", (0, radius * long / 2 - .01, .0245), (wide, radius * long, .0015), omit="bottom", tint="#22201e")
+
+
+def extinguisher(room, x):
+    """On its bracket, with a plain pictogram plate above."""
+    red = "#8c2a20"
+    with room.at((x, -.095, .42)):
+        room.lathe("Enamel", [(0, 0), (.066, .004), (.074, .02), (.074, .40), (.055, .455), (.026, .475), (.024, .50)], segments=20, soft=True, tint=red)
+        room.box("Plastic", (0, -.01, .525), (.045, .07, .05), .008, tint="#17181a")
+        room.bar(STEEL, (0, .01, .56), (0, -.12, .575), .022, .010, .003)
+        room.curve("Plastic", [(.02, -.02, .52), (.10, -.03, .50), (.098, -.03, .30), (.082, -.02, .12)], .009, 5, segments=7, tint="#17181a")
+        room.box(STEEL, (0, .075, .30), (.05, .03, .12), .003)
+    room.box("Plastic", (x, -.003, 1.32), (.15, .006, .15), .002, omit="back", tint=red)
+    room.box("Plastic", (x, -.007, 1.35), (.030, .002, .085), 0, omit="back", tint="#e9e4d8")
+
+
+def card_reader(room, x, z=1.12):
+    room.box("Plastic", (x, -.011, z), (.075, .022, .12), .006, omit="back", tint="#1a1b1d")
+    room.panel("Plastic", x, z + .036, .03, .005, -.0226, tint="#7fd08e")
+
+
+def bench(room, x, width=1.5):
+    """A slim oak bench against the wall, where people drop their things."""
+    room.box("Oak", (x, -.21, .435), (width, .36, .035), .005, tint=OAK)
+    for side in (-1, 1):
+        for y in (-.36, -.06):
+            room.box(STEEL, (x + side * (width / 2 - .12), y, .21), (.025, .025, .42), .003, omit="top bottom")
+        room.box(STEEL, (x + side * (width / 2 - .12), -.21, .405), (.025, .30, .025), .003, omit="front back")
+    room.solid((x, -.21, .225), (width, .36, .45))
+
+
 # ---- odds and ends -----------------------------------------------------------------
 
 def open_shelf(room, x, width=1.8, height=2.1, seed=4):
@@ -461,6 +561,7 @@ def backpack(room, tint="#3d4650"):
 def waste_bin(room, tint="#5c605f"):
     room.lathe("Enamel", [(.11, 0), (.115, .004), (.14, .32), (.143, .325), (.137, .325), (.108, .01), (0, .01)], segments=28, tint=tint)
     room.box("Paper", (.02, .01, .2), (.12, .09, .1), .02, tint="#e4dfd2")
+    room.solid((0, 0, .1625), (.27, .27, .325))
 
 
 def coats(room, x, z=1.72, width=1.3):

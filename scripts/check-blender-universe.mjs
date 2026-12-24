@@ -3,10 +3,11 @@ import console from 'node:console';
 import { readFile, readdir } from 'node:fs/promises';
 import process from 'node:process';
 import { URL } from 'node:url';
-import { Box3, Raycaster, Vector3 } from 'three';
+import { Box3, Raycaster, Triangle, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { buildings, doorstep, lamps } from '../src/universe/buildings.ts';
+import { doors, handleAt } from '../src/universe/entrance.ts';
 import { makeHeightAt } from '../src/universe/ground.ts';
 
 const root = new URL('../', import.meta.url);
@@ -36,7 +37,9 @@ scene.traverse((node) => {
   for (const attribute of [normal, uv, color]) assert.equal(attribute.count, position.count, `${node.name} has an incomplete vertex stream.`);
   for (const attribute of [position, normal, uv]) assert.ok(attribute.array.every(Number.isFinite), `${node.name} has an invalid vertex.`);
   assert.ok(materials[node.material.name], `Unknown finish ${node.material.name}.`);
-  assert.ok(Object.values(TIERS).flat().includes(node.parent.name), `${node.name} belongs to no quality tier.`);
+  let tier = node.parent;
+  while (tier && !Object.values(TIERS).flat().includes(tier.name)) tier = tier.parent;
+  assert.ok(tier, `${node.name} belongs to no quality tier.`);
   used.add(node.material.name);
   // Bounds declared in the file drive culling. Wrong ones make whole finishes vanish at close range.
   const drawn = new Box3().setFromBufferAttribute(position);
@@ -95,6 +98,36 @@ for (const building of buildings) {
   const [x, , z] = doorstep(building, 0.324);
   checkAnchor(`${building.title}_Door`, door);
   checkAnchor(`${building.title}_Sign`, [x, 3.39, z]);
+}
+
+// The doors open about the hinges in entrance.ts, and his hand goes to the handles there. Both must be on the art.
+const pull = new Vector3();
+for (const { id, position: [x, , z], facing } of buildings) {
+  const door = doors[id];
+  const toWorld = (localX, y, localZ) => new Vector3(localX, y, localZ).applyAxisAngle(new Vector3(0, 1, 0), facing).add(new Vector3(x, 0, z));
+  for (const { name, hinge } of door.leaves) {
+    for (const quality of ['High', 'Low']) {
+      const leaf = scene.getObjectByName(`${name}_${quality}`);
+      assert.equal(leaf?.parent.name, `${quality}Only`, `${name} is missing from ${quality}.`);
+      const at = leaf.getWorldPosition(new Vector3());
+      assert.ok(at.setY(0).distanceTo(toWorld(hinge[0], 0, hinge[1])) < 0.002, `${name}_${quality} does not hang on its hinge.`);
+      if (door.kind !== 'swing') continue;
+      const handle = handleAt(door, 0);
+      const grip = toWorld(handle.x, handle.y, handle.z);
+      let nearest = Infinity;
+      leaf.traverse((node) => {
+        if (!node.isMesh) return;
+        const { position } = node.geometry.attributes;
+        const { index } = node.geometry;
+        const corner = (order) => new Vector3().fromBufferAttribute(position, index.getX(order)).applyMatrix4(node.matrixWorld);
+        for (let order = 0; order < index.count; order += 3) {
+          const face = new Triangle(corner(order), corner(order + 1), corner(order + 2));
+          nearest = Math.min(nearest, face.closestPointToPoint(grip, pull).distanceTo(grip));
+        }
+      });
+      assert.ok(nearest < 0.035, `The hand would hold the air ${(nearest * 1000).toFixed(0)} mm from the handle of ${name}_${quality}.`);
+    }
+  }
 }
 
 // A player capsule must fit at the spawn, on every doorstep and all along each path.

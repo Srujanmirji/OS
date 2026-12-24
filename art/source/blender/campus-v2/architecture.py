@@ -4,6 +4,7 @@ Every method works in the current elevation frame (see Geometry.face): x runs ri
 as seen from outside, z up, y = 0 is the wall plane, negative y projects out and
 positive y goes into the building. An opening is (centre x, bottom z, width, height).
 """
+from contextlib import nullcontext
 import math
 import random
 
@@ -230,10 +231,11 @@ class Module(Geometry):
             self.box(finish, (x, 0.05 - (fin + 0.05) / 2, z0 + height / 2), (0.055, fin + 0.05, height), 0.008, "back")
 
     def door(self, x=0.0, z=0.0, width=2.2, height=2.6, y=0.25, leaves=2, transom=0.45, finish="Blackened steel",
-             handle="Bronze", solid=False, room="lobby", room_width=None, depth=3.4):
+             handle="Bronze", solid=False, room="lobby", room_width=None, depth=3.4, opens=None):
         """Glazed or solid door set: frame, leaves, pull bars, kick plates, closers, hinges and a threshold.
 
         The set fills an opening of width x (height + transom). Cut that opening in the wall first.
+        `opens` names the leaves the game may move, by index from the left. The rest stay part of the wall.
         """
         total, edge = height + transom, 0.07
         self.frame_bars(finish, (x, z, width, total), y, edge, 0.12)
@@ -247,7 +249,9 @@ class Module(Geometry):
             inner = 1 if index < leaves / 2 else -1
             if leaves == 1:
                 inner = 1
-            self._leaf(centre, z + 0.03, leaf - 0.012, height - 0.07, y + 0.03, inner, finish, handle, solid)
+            hinge = centre - inner * (leaf - 0.012) / 2
+            with self.leaf(opens[index], (hinge, y + 0.03, z)) if opens and index in opens else nullcontext():
+                self._leaf(centre, z + 0.03, leaf - 0.012, height - 0.07, y + 0.03, inner, finish, handle, solid)
         if room is not None:
             self.room((x, z, width, total), y + 0.14, depth, room, True, 0, margin=((room_width or width) - width) / 2, rise=0.1, props=False)
 

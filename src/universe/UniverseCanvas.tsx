@@ -1,7 +1,7 @@
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
 import { CapsuleCollider, CuboidCollider, Physics, RigidBody, useBeforePhysicsStep, useRapier } from '@react-three/rapier';
 import type { RapierCollider, RapierRigidBody } from '@react-three/rapier';
-import { Suspense, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { Suspense, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { Box3, CanvasTexture, Raycaster, TextureLoader, Vector2, Vector3 } from 'three';
 import type { Group, PerspectiveCamera } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -29,6 +29,10 @@ import { breeze, campusMapUrls, applyFinishes } from './campusTextures';
 import { wetStone } from './campusMaterials';
 import { Dusk, WetStoneMirror } from './Dusk';
 import { arrivalPoint, interiors, Room, ROOM_FLOOR, RoomFloor, spotAt } from './interiors';
+import { doors, handleAt, handOf, momentOf, startEntering, startLeaving, treadAt, WALK_IN_TIME, walkInLeft } from './entrance';
+import type { Passage, Phase, SwingDoor } from './entrance';
+import { hangDoors, hasDoor, makeEntranceCamera, makeSpill, setDoor, setGlow, toLocal, toWorld } from './entranceStage';
+import { preloadRoom } from './interiors/shellFiles';
 import { PlazaLife } from './PlazaLife';
 import { makeSign } from './sign';
 
@@ -54,6 +58,10 @@ const SLIM = 0.2;
 const GLANCE_RANGE = 7;
 // A wall stops the camera backing off indoors, so tall screens widen the lens instead.
 const PORTRAIT_ROOM_FOV = 70;
+/** Longest step a walk through a door takes in one frame. Slow machines skip ahead instead of dragging it out. */
+const LONGEST_FRAME = 0.25;
+/** This far out from a front, he stands outside its collider. */
+const CLEAR_OF_WALL = 0.45;
 const SPAWN: Point = [0, 0, 4];
 const SIGNPOST: Point = [-6.9, 0, -3.6];
 // The camera's sphere cast starts 1.45 m up. Boxes that end below it stop the visitor but never jerk the view in.
@@ -189,6 +197,7 @@ function CampusArt({ high, reducedMotion }: { high: boolean; reducedMotion: () =
   const maps = useLoader(TextureLoader, urls);
   const anisotropy = useThree(({ gl }) => gl.capabilities.getMaxAnisotropy());
   useLayoutEffect(() => applyFinishes(scene, maps, tier, anisotropy), [scene, maps, tier, anisotropy]);
+  useLayoutEffect(() => hangDoors(scene), [scene]);
   useFrame((_, delta) => {
     if (!reducedMotion()) breeze.value += Math.min(delta, 0.05);
   });
@@ -397,12 +406,23 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
   const spot = useRef<string | null>(null);
   const snapCamera = useRef(true);
   const pose = useRef(createAvatarSample('explore'));
+  /** A walk through a door that is under way. It moves the body, so the controls and the physics stand aside until `isFree`. */
+  const passage = useRef<{ plan: Passage; time: number; told: Phase; isFree: boolean } | null>(null);
+  /** Seconds into the last steps after arriving in a room, or null. */
+  const walkIn = useRef<number | null>(null);
+  const stage = useMemo(() => ({ camera: makeEntranceCamera(), spill: makeSpill(), at: new Vector3(), grip: new Vector3(),
+    /** World position of the handle on a door that is `open`. */
+    hold(id: BuildingId, door: SwingDoor, open: number) {
+      const { x, y, z } = handleAt(door, open);
+      return toWorld(id, x, y, z, this.grip);
+    },
+  }), []);
   const { world, rapier } = useRapier();
   const controller = useRef<ReturnType<typeof world.createCharacterController> | null>(null);
   const view = useMemo(() => {
     const still = { value: 0, speed: 0 };
     return {
-      target: new Vector3(), direction: new Vector3(), look: new Vector3(), sphere: new rapier.Ball(CAMERA_RADIUS),
+      target: new Vector3(), goal: new Vector3(), direction: new Vector3(), look: new Vector3(), sphere: new rapier.Ball(CAMERA_RADIUS),
       x: still, y: still, z: still, boom: CAMERA_DISTANCE, fov: FOV, swing: 0, recentre: { yaw: 0, wait: 0 },
     };
   }, [rapier]);
@@ -413,6 +433,25 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
     view.recentre = { ...view.recentre, yaw: input.yaw };
     view.swing = 0;
   }
+
+  /** Shuts the door behind him, whatever became of the walk. */
+  const endPassage = useCallback(() => {
+    if (!passage.current) return;
+    const { id } = passage.current.plan;
+    passage.current = null;
+    setDoor(id, 0);
+    setGlow(id, 0);
+    stage.spill.set(id, 0);
+    pose.current.grip = pose.current.groundAt = null;
+  }, [stage]);
+  const beginPassage = useCallback((plan: Passage) => {
+    passage.current = { plan, time: 0, told: 'approach', isFree: false };
+    pose.current.groundAt = (x, z) => treadAt(doors[plan.id], toLocal(plan.id, x, z).z, wetStone.heightAt(x, z));
+  }, []);
+  useEffect(() => () => {
+    endPassage();
+    stage.spill.dispose();
+  }, [endPassage, stage]);
 
   useEffect(() => {
     const next = world.createCharacterController(CONTROLLER_GAP);
@@ -431,11 +470,20 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
     if (!player || !collider || !motor) return;
 
     if (link.destination) {
-      const { id, inside } = link.destination;
+      const { id, inside, walk } = link.destination;
       const building = buildingById[id];
-      link.destination = null;
+      link.destination = link.entrance = null;
+      endPassage();
+      walkIn.current = inside && walk ? 0 : null;
       const [x, floor, z] = inside ? arrivalPoint(interiors[id]) : doorstep(building);
-      player.setNextKinematicTranslation({ x, y: floor + CAPSULE_CENTER + CONTROLLER_GAP, z });
+      const y = floor + CAPSULE_CENTER + CONTROLLER_GAP;
+      stage.at.set(x, y, walkIn.current === null ? z : z + walkInLeft(0));
+      if (!inside && walk && hasDoor(id)) {
+        const plan = startLeaving(id, building.size[2] / 2, toLocal(id, x, z));
+        beginPassage(plan);
+        toWorld(id, plan.from.x, y, plan.from.z, stage.at);
+      }
+      player.setNextKinematicTranslation(stage.at);
       motion.current = createMotionState();
       effort.current = { striding: 0, sprint: 0 };
       input.yaw = inside ? 0 : building.facing;
@@ -448,6 +496,10 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
       near.current = building.id;
       link.near(building.id);
       link.arrived(building.id);
+      return;
+    }
+    if ((passage.current && !passage.current.isFree) || walkIn.current !== null) {
+      player.setNextKinematicTranslation(stage.at);
       return;
     }
 
@@ -478,39 +530,19 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
     }
   });
 
-  useFrame(({ camera }, frameDelta) => {
+  /** Keeps the camera over his shoulder, looking at `goal`. */
+  function follow(camera: PerspectiveCamera, goal: Vector3, dt: number, reduced: boolean) {
     const player = body.current;
-    const avatar = visual.current;
-    if (!player || !avatar?.parent) return;
-    const dt = Math.min(frameDelta, 0.05);
-    // Turning keeps pace with the physics on slow frames, since it governs the walking speed.
-    const turnDelta = Math.min(frameDelta, 0.5);
-    const reduced = reducedMotion();
+    if (!player) return;
     const { vx, vz } = motion.current;
     const speed = Math.hypot(vx, vz);
-    // The drawn body, which glides between physics steps. The raw one jumps.
-    const p = avatar.parent.position;
-    // Physics also glides the drawn body across a teleport, so put it where it is going until it lands.
-    const lands = player.translation();
-    const inTransit = p.distanceTo(lands) > TELEPORT_GAP;
-    if (snapCamera.current) p.copy(lands);
-
-    const way = input.active ? movementInput(input) : { x: 0, z: 0 };
-    facing.current = stepFacing(facing.current, facingGoal(facing.current.yaw, vx, vz, way.x, way.z), speed, turnDelta);
-    avatar.rotation.y = facing.current.yaw;
-    // The body drifts a centimetre within its gap as it walks, so stand him on the ground itself.
-    const ground = room.current ? ROOM_FLOOR : wetStone.heightAt(p.x, p.z);
-    footing.current = snapCamera.current || Math.abs(ground - footing.current) > 1 ? ground : damp(footing.current, ground, 16, dt);
-    avatar.position.y = footing.current - p.y;
-
-    const [goalX, goalY, goalZ] = [p.x, p.y + 0.55, p.z];
     if (snapCamera.current || reduced) {
-      [view.x, view.y, view.z] = [goalX, goalY, goalZ].map((value) => ({ value, speed: 0 })) as [typeof view.x, typeof view.y, typeof view.z];
+      [view.x, view.y, view.z] = [goal.x, goal.y + 0.55, goal.z].map((value) => ({ value, speed: 0 })) as [typeof view.x, typeof view.y, typeof view.z];
       view.recentre = { yaw: input.yaw, wait: 1 };
     } else {
-      view.x = stepSpring(view.x, goalX, 0.17, dt);
-      view.y = stepSpring(view.y, goalY, 0.24, dt);
-      view.z = stepSpring(view.z, goalZ, 0.17, dt);
+      view.x = stepSpring(view.x, goal.x, 0.17, dt);
+      view.y = stepSpring(view.y, goal.y + 0.55, 0.24, dt);
+      view.z = stepSpring(view.z, goal.z, 0.17, dt);
     }
     view.target.set(view.x.value, view.y.value, view.z.value);
     // A drag turns the view the visitor sees, so it starts from there too.
@@ -524,15 +556,14 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
 
     // Sit over the right shoulder so the avatar never hides the way ahead.
     // Narrow screens centre the avatar and the door signs outdoors, and keep a smaller offset in the rooms.
-    const lens = camera as PerspectiveCamera;
-    const { aspect } = lens;
+    const { aspect } = camera;
     const portrait = aspect < 0.8;
     const rush = reduced || room.current ? 0 : runningFov(speed, 2, PLAZA_SPEED) + 0.8 * runningFov(speed, PLAZA_SPEED, SPRINT_SPEED);
     view.fov = snapCamera.current ? FOV : damp(view.fov, FOV + rush, 3, dt);
     const fov = room.current && portrait ? PORTRAIT_ROOM_FOV : view.fov;
-    if (Math.abs(lens.fov - fov) > 0.01) {
-      lens.fov = fov;
-      lens.updateProjectionMatrix();
+    if (Math.abs(camera.fov - fov) > 0.01) {
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
     }
     const shoulder = portrait && !room.current ? 0 : CAMERA_SHOULDER * Math.min(1, aspect);
     const back = room.current ? ROOM_CAMERA_DISTANCE : portrait ? PORTRAIT_DISTANCE : CAMERA_DISTANCE;
@@ -561,7 +592,6 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
       // Once it has moved aside there is always a wall next to it, which is no reason to creep closer.
       : stepBoom(view.boom, clear, swing ? clear : Math.min(clearance(0.3), clearance(-0.3)), dt);
     view.direction.applyAxisAngle(UP, view.swing);
-    if (!inTransit) snapCamera.current = false;
     const lift = boomLift(view.boom);
     camera.position.copy(view.target).addScaledVector(view.direction, view.boom);
     camera.position.y += lift * 0.62;
@@ -574,6 +604,98 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
       view.target.y + 0.5 - drop + lift * 0.35,
       view.target.z - Math.sin(azimuth) * aside - cos * lift * 2,
     );
+  }
+
+  useFrame(({ camera }, frameDelta) => {
+    const player = body.current;
+    const avatar = visual.current;
+    if (!player || !avatar?.parent) return;
+    const dt = Math.min(frameDelta, 0.05);
+    // Turning keeps pace with the physics on slow frames, since it governs the walking speed.
+    const turnDelta = Math.min(frameDelta, 0.5);
+    const reduced = reducedMotion();
+    const { vx, vz } = motion.current;
+    const speed = Math.hypot(vx, vz);
+    // The drawn body, which glides between physics steps. The raw one jumps.
+    const p = avatar.parent.position;
+    // A press while he still comes out waits until he is outside.
+    if (link.entrance && passage.current?.plan.kind !== 'leave') {
+      const id = link.entrance;
+      link.entrance = null;
+      void preloadRoom(id, !softShadow);
+      if (hasDoor(id)) {
+        endPassage();
+        const plan = startEntering(id, buildingById[id].size[2] / 2, {
+          ...toLocal(id, p.x, p.z), yaw: facing.current.yaw - buildingById[id].facing, speed: Math.min(speed, PLAZA_SPEED),
+        });
+        beginPassage(plan);
+        stage.at.copy(p);
+        stage.camera.begin(camera as PerspectiveCamera, id, momentOf(plan, 0, footing.current));
+      } else link.entered(false);
+    }
+    // Physics also glides the drawn body across a teleport, so put it where it is going until it lands.
+    const lands = player.translation();
+    const inTransit = p.distanceTo(lands) > TELEPORT_GAP;
+    if (snapCamera.current) p.copy(lands);
+
+    const way = input.active ? movementInput(input) : { x: 0, z: 0 };
+    const isPushing = Math.hypot(way.x, way.z) > 0.05;
+    // The camera waits where a scripted walk will end, and lets him come into the picture.
+    const goal = view.goal.copy(p);
+    const run = passage.current;
+    if (walkIn.current !== null && room.current) {
+      const [x, , z] = arrivalPoint(interiors[room.current]);
+      const before = walkInLeft(walkIn.current);
+      walkIn.current += dt;
+      const left = walkInLeft(walkIn.current);
+      goal.set(x, p.y, z);
+      stage.at.set(x, p.y, z + left);
+      p.copy(stage.at);
+      // The controls take over in his stride.
+      if (isPushing) motion.current = { ...motion.current, vx: 0, vz: (left - before) / dt };
+      if (isPushing || walkIn.current >= WALK_IN_TIME) walkIn.current = null;
+    }
+    if (run) {
+      const { plan } = run;
+      const { id, kind, marks } = plan;
+      run.time = Math.min(run.time + Math.min(frameDelta, LONGEST_FRAME), marks.done);
+      const now = momentOf(plan, run.time, wetStone.heightAt(p.x, p.z));
+      if (!run.isFree) {
+        p.copy(toWorld(id, now.x, p.y, now.z, stage.at));
+        facing.current = { yaw: buildingById[id].facing + now.yaw, rate: 0 };
+        footing.current = now.y;
+        if (kind === 'leave') toWorld(id, plan.to.x, p.y, plan.to.z, goal);
+      }
+      setDoor(id, now.open);
+      setGlow(id, now.glow);
+      stage.spill.set(id, now.glow);
+      const door = doors[id];
+      pose.current.grip = door.kind === 'swing' && now.hand > 0 ? { hand: handOf(door), ...stage.hold(id, door, now.open), amount: now.hand } : null;
+      if (kind === 'enter') stage.camera.step(camera as PerspectiveCamera, plan, now, run.time, dt);
+      if (run.told !== now.phase) {
+        run.told = now.phase;
+        if (now.phase === 'cover') link.covering();
+        if (now.phase === 'done' && kind === 'enter') link.entered(true);
+      }
+      if (kind === 'leave') {
+        // Outside the building's collider the visitor may take over, while the door still closes.
+        if (isPushing && now.z > plan.front + CLEAR_OF_WALL) run.isFree = true;
+        if (now.phase === 'done') endPassage();
+      }
+    }
+    if (!run || run.isFree) {
+      facing.current = stepFacing(facing.current, facingGoal(facing.current.yaw, vx, vz, way.x, way.z), speed, turnDelta);
+      // The body drifts a centimetre within its gap as it walks, so stand him on the ground itself.
+      const ground = room.current ? ROOM_FLOOR : wetStone.heightAt(p.x, p.z);
+      footing.current = snapCamera.current || Math.abs(ground - footing.current) > 1 ? ground : damp(footing.current, ground, 16, dt);
+    }
+    avatar.rotation.y = facing.current.yaw;
+    avatar.position.y = footing.current - p.y;
+    if (run?.plan.kind !== 'enter') {
+      follow(camera as PerspectiveCamera, goal, dt, reduced);
+      if (!inTransit) snapCamera.current = false;
+    }
+    const [sin, cos] = [Math.sin(input.yaw), Math.cos(input.yaw)];
 
     const sample = pose.current;
     sample.reduced = reduced;
@@ -587,6 +709,8 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
   }, AVATAR_FRAME.body);
 
   return (
+    <>
+    <primitive object={stage.spill.mesh} />
     <RigidBody ref={body} type="kinematicPosition" colliders={false} position={[SPAWN[0], CAPSULE_CENTER + CONTROLLER_GAP, SPAWN[2]]}>
       <CapsuleCollider ref={capsule} args={[CAPSULE_HALF_SEGMENT, CAPSULE_RADIUS]} />
       <group ref={visual} position={[0, -CAPSULE_CENTER, 0]}>
@@ -599,6 +723,7 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
         </StudioAsset>
       </group>
     </RigidBody>
+    </>
   );
 }
 

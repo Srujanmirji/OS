@@ -22,11 +22,11 @@ ANCHORS = {"Spawn_Plaza", "Plaza_Signpost"}
 
 def main():
     kit = Kit()
-    merged, anchors, lights = collect(kit, (*BUILDINGS, *LANDSCAPE))
+    merged, leaves, anchors, lights = collect(kit, (*BUILDINGS, *LANDSCAPE))
     expected = ANCHORS | {f"{item['title']}_{part}" for item in kit.buildings.values() for part in ("Door", "Sign")}
     if set(anchors) != expected:
         raise SystemExit(f"Anchors differ from the game's: {sorted(set(anchors) ^ expected)}")
-    write_glb(RAW, merged, anchors, lights)
+    write_glb(RAW, merged, leaves, anchors, lights)
     boxes = ",\n  ".join(json.dumps(box) for box in colliders(kit))
     (ROOT / "art/exports/universe/campus-colliders.json").write_text(f"[\n  {boxes}\n]\n")
     subprocess.run(["node", "scripts/pack-campus.mjs"], cwd=ROOT, check=True)

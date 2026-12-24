@@ -5,12 +5,13 @@ import {
   InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, NoBlending, PerspectiveCamera,
   PlaneGeometry, PMREMGenerator, Scene, ShaderMaterial, SphereGeometry, Vector3, WebGLRenderTarget,
 } from 'three';
-import type { DirectionalLight, Texture, WebGLRenderer } from 'three';
+import type { DirectionalLight, PointLight, Texture, WebGLRenderer } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { AFTERGLOW, air, makeNoise, MOON, SKY } from './atmosphere';
 import { drawsInSoftware } from '../world/gpu';
-import { buildings, doorstep, lamps } from './buildings';
+import { buildings, lamps } from './buildings';
 import { wetStone } from './campusMaterials';
+import { doorLights, placeDoorLight } from './entranceStage';
 import { StillShadows } from './StillShadows';
 
 const SKY_RADIUS = 130;
@@ -163,10 +164,13 @@ export function Dusk({ high, reducedMotion }: { high: boolean; reducedMotion: ()
       {high && <StillShadows light={moon} />}
       {!plain && <directionalLight position={[AFTERGLOW.x * 30, 7, AFTERGLOW.z * 30]} color="#ffab8a" intensity={0.55} />}
       <Lamps lit={high} plain={plain} />
-      {high && buildings.map((building) => {
-        const [x, , z] = doorstep(building, 1.5);
-        return <pointLight key={building.id} position={[x, 3.1, z]} color="#ffd0a3" intensity={22} distance={11} />;
-      })}
+      {high && buildings.map(({ id }) => (
+        <pointLight key={id} color="#ffd0a3" distance={11} ref={(light: PointLight) => {
+          placeDoorLight(id, light);
+          doorLights.set(id, light);
+          return () => { doorLights.delete(id); };
+        }} />
+      ))}
     </>
   );
 }

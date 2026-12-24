@@ -724,6 +724,8 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
 
 @media (prefers-reduced-motion: no-preference) {
   .universe-fade { animation: universe-fade 500ms ease-out; }
+  /* He is through the door. Matches COVER_TIME in entrance.ts. */
+  .universe-fade[data-covering] { opacity: 1; animation: none; transition: opacity 260ms ease-in; }
 }
 
 @keyframes universe-fade { 0%, 30% { opacity: 1; } }

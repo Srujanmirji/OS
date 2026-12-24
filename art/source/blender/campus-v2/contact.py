@@ -200,20 +200,22 @@ def entrance(m):
     for side in (-1, 1):
         m.box("Blackened steel", (side * (leaf / 2 + 0.025), y + 0.03, z + tall / 2), (0.05, 0.10, tall - 0.1), omit="back top bottom")
         m.panel("Clear glass", side * (wide / 2 + leaf / 2) / 2, z + 0.05, (wide - leaf) / 2 - 0.09, tall - 0.1, y + 0.05)
-    # Leaf: four pieces around the slit.
+    # Leaf: four pieces around the slit. It turns about the pivots, 140 mm in from its left edge.
     height, slit, low, high = tall - 0.09, 0.11, 0.55, 2.2
-    centre = 0.27
-    a, b, c, d = -leaf / 2 + 0.006, centre - slit / 2, centre + slit / 2, leaf / 2 - 0.006
-    for x0, x1, z0, z1 in ((a, b, 0, height), (c, d, 0, height), (b, c, 0, low), (b, c, high, height)):
-        m.box("Walnut", ((x0 + x1) / 2, y + 0.02, foot + (z0 + z1) / 2), (x1 - x0, 0.06, z1 - z0), omit="back top bottom", tint=(0.86, 0.8, 0.78))
-    m.panel("Clear glass", centre, foot + low, slit, high - low, y + 0.02)
-    m.box("Bronze", (0, y - 0.014, foot + 0.10), (leaf - 0.03, 0.008, 0.2), omit="back")
-    # Full-height pull on stand-offs.
-    pull = 0.45
-    m.box("Bronze", (pull, y - 0.075, foot + 1.25), (0.035, 0.022, 1.9), 0.004)
+    with m.leaf("Contact_Leaf", (0.14 - leaf / 2, y + 0.02, z)):
+        centre = 0.27
+        a, b, c, d = -leaf / 2 + 0.006, centre - slit / 2, centre + slit / 2, leaf / 2 - 0.006
+        for x0, x1, z0, z1 in ((a, b, 0, height), (c, d, 0, height), (b, c, 0, low), (b, c, high, height)):
+            m.box("Walnut", ((x0 + x1) / 2, y + 0.02, foot + (z0 + z1) / 2), (x1 - x0, 0.06, z1 - z0), omit="back top bottom", tint=(0.86, 0.8, 0.78))
+        m.panel("Clear glass", centre, foot + low, slit, high - low, y + 0.02)
+        m.box("Bronze", (0, y - 0.014, foot + 0.10), (leaf - 0.03, 0.008, 0.2), omit="back")
+        # Full-height pull on stand-offs.
+        pull = 0.45
+        m.box("Bronze", (pull, y - 0.075, foot + 1.25), (0.035, 0.022, 1.9), 0.004)
+        with m.high():
+            for up in (0.45, 1.25, 2.05):
+                m.tube("Bronze", [(pull, y - 0.01, foot + up), (pull, y - 0.066, foot + up)], 0.011, 8, caps=False)
     with m.high():
-        for up in (0.45, 1.25, 2.05):
-            m.tube("Bronze", [(pull, y - 0.01, foot + up), (pull, y - 0.066, foot + up)], 0.011, 8, caps=False)
         for at in (0.0, height):
             m.box("Brushed steel", (-leaf / 2 + 0.14, y - 0.012, foot + abs(at - 0.03)), (0.16, 0.012, 0.05), 0.003, "back")
     m.box("Brushed steel", (0, y - 0.02, z + 0.014), (wide - 0.1, 0.2, 0.024), omit="bottom back left right")

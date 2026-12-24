@@ -59,7 +59,13 @@ export function nearestDoor(x: number, z: number): BuildingId | null {
 
 /** Commands and proximity updates shared by the canvas and its DOM controls. */
 export type UniverseLink = {
-  destination: { id: BuildingId; inside: boolean } | null;
+  destination: { id: BuildingId; inside: boolean; walk?: boolean } | null;
+  /** A building whose door he should walk up to and open. The canvas answers with `covering` and then `entered`. */
+  entrance: BuildingId | null;
+  /** He is through the door, so the picture may darken. */
+  covering: () => void;
+  /** Time to cut to the room. `walk` is false if there was no door to go through. */
+  entered: (walk: boolean) => void;
   /** What the visitor can use inside a room: an exhibit title, the exit, or nothing. */
   spot: (spot: string | null) => void;
   near: (id: BuildingId | null) => void;

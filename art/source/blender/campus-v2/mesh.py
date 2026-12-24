@@ -30,6 +30,7 @@ def newell(points):
 class Group:
     def __init__(self):
         self.points, self.normals, self.uvs, self.tints, self.hints, self.faces = [], [], [], [], [], []
+        self.movers = []  # Per point: the door leaf it belongs to, or None.
 
     def triangles(self):
         return sum(len(face) - 2 for face in self.faces)
@@ -43,6 +44,7 @@ class Geometry:
         self.groups = defaultdict(Group)
         self.frame = Matrix.Identity(4)
         self.tier = CORE
+        self.mover, self.leaves = None, {}
         self.anchors, self.lights = [], []
 
     # ---- placement and level of detail ----
@@ -71,6 +73,15 @@ class Geometry:
             yield self
         finally:
             self.tier = before
+
+    @contextmanager
+    def leaf(self, name, hinge):
+        """Parts of a door leaf that the game swings or slides. It is shaded in place, closed, and exported as its own node."""
+        self.mover, self.leaves[name] = name, self.frame @ Vector(hinge)
+        try:
+            yield self
+        finally:
+            self.mover = None
 
     def high(self):
         """Parts that only the High tier draws."""
@@ -118,6 +129,7 @@ class Geometry:
         group = self.groups[self.tier, finish]
         start = len(group.points)
         group.points += placed
+        group.movers += [self.mover] * len(placed)
         group.normals += aimed
         group.uvs += uvs or [self.project(finish, p, n, turn) for p, n in zip(placed, aimed)]
         group.tints += list(tint) if isinstance(tint, list) else [tint] * len(placed)

@@ -31,6 +31,9 @@ export type AvatarSample = {
   /** World point worth a glance, or null to look ahead. */
   look: AvatarPose['look'];
   reduced: boolean;
+  /** A handle in his right hand, and uneven ground, while he walks through a door. */
+  grip?: AvatarPose['grip'];
+  groundAt?: AvatarPose['groundAt'];
   /** Sits down from, and stands up to, the left of the chair. */
   left?: boolean;
 };
@@ -84,7 +87,7 @@ export function AnimatedAvatar({ pose }: { pose: AvatarSample }) {
 
   // Runs once the canvas has placed the body for this frame, so planted feet can be held still.
   useFrame(({ camera }, dt) => {
-    animator.current?.update({ ...stageClip(pose), turn: pose.turn, look: pose.look, reduced: pose.reduced }, Math.min(dt, 0.25));
+    animator.current?.update({ ...stageClip(pose), turn: pose.turn, look: pose.look, reduced: pose.reduced, grip: pose.grip, groundAt: pose.groundAt }, Math.min(dt, 0.25));
     // The camera flies through his head on its way to and from the monitor. Never show the hollow inside.
     avatar.visible = !(avatar.getObjectByName('head')!.getWorldPosition(headPosition).distanceTo(camera.position) < 0.45);
   }, AVATAR_FRAME.pose);

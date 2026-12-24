@@ -29,6 +29,8 @@ BUILDINGS = {"institute": "institute", "company": "company", "workshop": "worksh
 LANDSCAPE = ("grounds",)
 TIERS = ("Core", "HighOnly", "LowOnly")
 RAW = ROOT / "art/exports/universe/campus-raw.glb"
+# A finish with this few shared triangles is stored once per quality instead, which saves that quality a draw.
+FOLD_BELOW = 750
 BUDGET = {"institute": 25000, "company": 25000, "workshop": 25000, "contact": 25000, "grounds": 110000}
 
 
@@ -75,7 +77,7 @@ def place(module, item):
 
 def collect(kit, names):
     """Merge every module by tier and finish: one mesh per finish across the whole campus."""
-    merged, anchors, lights = {}, {}, []
+    merged, leaves, anchors, lights = {}, {}, {}, []
     for name in names:
         before = set(kit.modules)
         build(kit, name)
@@ -83,12 +85,26 @@ def collect(kit, names):
         for title in [title for title in kit.modules if title not in before]:
             module = kit.modules[title]
             rotate, shift = place(module, item)
+            c, s = (math.cos(item["facing"]), math.sin(item["facing"])) if item else (1, 0)
+            turn = np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]])
             for key, group in module.groups.items():
                 rows = np.concatenate((np.array(group.points) @ rotate.T + shift, np.array(group.normals) @ rotate.T,
                                        np.array(group.uvs), np.array(group.tints)), 1)
                 triangles = np.array([(face[0], face[i], face[i + 1]) for face in group.faces for i in range(1, len(face) - 1)])
-                parts = merged.setdefault(key, [])
-                parts.append((rows, triangles))
+                movers = np.array(group.movers, dtype=object)[triangles[:, 0]]
+                for mover in sorted(set(movers), key=str):
+                    used, lookup = np.unique(triangles[movers == mover], return_inverse=True)
+                    part = rows[used]
+                    if mover is None:
+                        merged.setdefault(key, []).append((part, lookup.reshape(-1, 3)))
+                        continue
+                    # Leaves keep the door's own axes, with their origin on the hinge.
+                    hinge = rotate @ np.array(module.leaves[mover]) + shift
+                    part[:, :3] = (part[:, :3] - hinge) @ turn
+                    part[:, 3:6] = part[:, 3:6] @ turn
+                    leaf = leaves.setdefault(mover, {"hinge": hinge.round(5).tolist(), "facing": item["facing"], "parts": {}})
+                    for tier in {"Core": ("High", "Low"), "HighOnly": ("High",), "LowOnly": ("Low",)}[key[0]]:
+                        leaf["parts"].setdefault((tier, key[1]), []).append((part, lookup.reshape(-1, 3)))
             for anchor, position in module.anchors:
                 if anchor in anchors:
                     raise ValueError(f"Two modules define the anchor {anchor}")
@@ -99,10 +115,22 @@ def collect(kit, names):
             high, budget = module.triangles("High"), BUDGET.get(name)
             if budget and high > budget:
                 print(f"[campus] WARNING {title} draws {high} triangles; its budget is {budget}")
-    return merged, anchors, lights
+    return fold(merged), leaves, anchors, lights
 
 
-def write_glb(path, merged, anchors, lights):
+def fold(merged):
+    """Give each quality its own copy of small shared finishes that it draws more of anyway."""
+    merged = dict(merged)
+    for finish in {finish for _, finish in merged}:
+        shared = merged.get(("Core", finish), [])
+        if shared and sum(len(faces) for _, faces in shared) < FOLD_BELOW and any((tier, finish) in merged for tier in TIERS[1:]):
+            del merged["Core", finish]
+            for tier in TIERS[1:]:
+                merged[tier, finish] = shared + merged.get((tier, finish), [])
+    return merged
+
+
+def write_glb(path, merged, leaves, anchors, lights):
     """Quantised GLB: int16 positions, int8 normals, float UVs, uint8 colour. No images or textures."""
     blob, views, accessors, meshes, nodes, finishes = bytearray(), [], [], [], [], []
     children = {tier: [] for tier in TIERS}
@@ -120,7 +148,8 @@ def write_glb(path, merged, anchors, lights):
         accessors.append({"bufferView": store(array, target, stride), "componentType": component, "count": count, "type": kind, **extra})
         return len(accessors) - 1
 
-    for (tier, finish), parts in sorted(merged.items()):
+    def add_mesh(label, finish, parts):
+        """Append one mesh with its node, and return the node's index."""
         offset, rows, triangles = 0, [], []
         for part, faces in parts:
             rows.append(part)
@@ -153,9 +182,19 @@ def write_glb(path, merged, anchors, lights):
         indices = accessor(triangles.astype(np.uint32), 5125, "SCALAR", triangles.size, 34963)
         if finish not in finishes:
             finishes.append(finish)
-        meshes.append({"name": f"{finish} - {tier}", "primitives": [{"attributes": attributes, "indices": indices, "material": finishes.index(finish)}]})
-        nodes.append({"name": f"{finish} - {tier}", "mesh": len(meshes) - 1, "translation": centre.tolist(), "scale": [scale] * 3})
-        children[tier].append(len(nodes) - 1)
+        meshes.append({"name": f"{finish} - {label}", "primitives": [{"attributes": attributes, "indices": indices, "material": finishes.index(finish)}]})
+        nodes.append({"name": f"{finish} - {label}", "mesh": len(meshes) - 1, "translation": centre.tolist(), "scale": [scale] * 3})
+        return len(nodes) - 1
+
+    for (tier, finish), parts in sorted(merged.items()):
+        children[tier].append(add_mesh(tier, finish, parts))
+    for name, leaf in sorted(leaves.items()):
+        for tier in ("High", "Low"):
+            label = f"{name}_{tier}"
+            pieces = [add_mesh(label, finish, parts) for (level, finish), parts in sorted(leaf["parts"].items()) if level == tier]
+            half = leaf["facing"] / 2
+            nodes.append({"name": label, "translation": leaf["hinge"], "rotation": [0, math.sin(half), 0, math.cos(half)], "children": pieces})
+            children[f"{tier}Only"].append(len(nodes) - 1)
     roots = []
     for tier in TIERS:
         if children[tier]:
@@ -184,8 +223,8 @@ def export(options):
     if not names:
         raise SystemExit("No modules to export yet.")
     kit = Kit()
-    merged, anchors, lights = collect(kit, names)
-    write_glb(options.out, merged, anchors, lights)
+    merged, leaves, anchors, lights = collect(kit, names)
+    write_glb(options.out, merged, leaves, anchors, lights)
     count = lambda *tiers: sum(len(t) for (tier, _), parts in merged.items() if tier in tiers for _, t in parts)
     draws = lambda *tiers: sum(1 for tier, _ in merged if tier in tiers)
     print(f"[campus] {options.out}: High {count('Core', 'HighOnly')} triangles in {draws('Core', 'HighOnly')} draws, "

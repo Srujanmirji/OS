@@ -5,8 +5,13 @@ import { portfolio } from '../content/portfolio';
 import { resolveRoute } from './routes';
 import type { Route } from './routes';
 import { Arrow } from './Arrow';
+import figureTall from './hero/figure-tall.webp';
+import figureWide from './hero/figure-wide.webp';
 import plazaTall from './hero/plaza-tall.webp';
 import plazaWide from './hero/plaza-wide.webp';
+
+/** Where the first screen changes from the upright picture to the wide one. Matches shell.css. */
+const WIDE = '(min-aspect-ratio: 1/1)';
 
 const destinations = [
   { href: '/about', label: 'About', page: 'about' },
@@ -48,13 +53,15 @@ function Page({ route }: { route: Route }) {
   switch (route.page) {
     case 'landing':
       return (
-        <div className="landing-description">
-          {portfolio.photo && <img className="landing-portrait" src={portfolio.photo} alt="" />}
-          <h1>{portfolio.name.split(/\s+/).map((part) => <span key={part}>{part} </span>)}</h1>
-          {portfolio.role && <p className="nameplate">{portfolio.role}</p>}
-          {portfolio.bio && <p>{portfolio.bio}</p>}
-          <a className="landing-scroll" href="#studio">Scroll to know more about me <Arrow down /></a>
-        </div>
+        <>
+          <h1 className="landing-name">{portfolio.name.split(/\s+/).map((part) => <span key={part}>{part} </span>)}</h1>
+          <div className="landing-description">
+            {portfolio.photo && <img className="landing-portrait" src={portfolio.photo} alt="" />}
+            {portfolio.role && <p className="nameplate">{portfolio.role}</p>}
+            {portfolio.bio && <p>{portfolio.bio}</p>}
+            <a className="landing-scroll" href="#studio">Scroll to know more about me <Arrow down /></a>
+          </div>
+        </>
       );
     case 'about':
     case 'resume':
@@ -84,10 +91,17 @@ export function PortfolioApp({ route = resolveRoute(window.location.pathname) }:
     <>
       <div className={landing ? 'site-frame landing-frame' : 'site-frame'}>
         {landing && (
-          <picture className="landing-scene">
-            <source media="(min-width: 64rem)" srcSet={plazaWide} />
-            <img src={plazaTall} alt="" fetchPriority="high" />
-          </picture>
+          <>
+            <picture className="landing-scene">
+              <source media={WIDE} srcSet={plazaWide} />
+              <img src={plazaTall} alt="" fetchPriority="high" />
+            </picture>
+            {/* The same picture cut out around him, drawn over the name so that he stands in front of it. */}
+            <picture className="landing-scene landing-figure">
+              <source media={WIDE} srcSet={figureWide} />
+              <img src={figureTall} alt="" />
+            </picture>
+          </>
         )}
         {route.page !== 'landing' && <title>{`${pageTitle(route)} | SRUJAN OS`}</title>}
         <a className="skip-link" href="#main-content">Skip to content</a>

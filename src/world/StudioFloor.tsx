@@ -1,6 +1,8 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
-import type { Mesh } from 'three';
+import { MathUtils, Vector3 } from 'three';
+import type { Group, Mesh, MeshBasicMaterial, PlaneGeometry } from 'three';
+import { findBones } from '../character/bones';
 import { surfaceMap } from './studioMaterials';
 
 function loom() {
@@ -27,23 +29,54 @@ export function StudioRug() {
   );
 }
 
+/** Above the rugs, which are 5 mm high (flat_rug in rooms-v2/studio_parts.py), and still under the edge of a sole. */
+const SHADOW_HEIGHT = 0.007;
+/** Ankle height of a planted foot, and how far it lifts before its contact shadow is gone. */
+const ANKLE = 0.1;
+const LIFT = 0.16;
+/** The middle of a shoe lies this far ahead of the ankle. He faces -Z. */
+const INSTEP = 0.07;
+const FEET = ['footL', 'footR'] as const;
+
+const blob = (sharpness: number) => surfaceMap(64, 64, (x, y) =>
+  255 * Math.max(0, 1 - ((x - 31.5) ** 2 + (y - 31.5) ** 2) / 992) ** sharpness);
+
+/** What the lightmap cannot hold: the soft shade under the visitor, and a dark patch where each shoe meets the floor. */
 export function FootShadow() {
-  const shadow = useRef<Mesh>(null);
-  const map = useMemo(() => surfaceMap(64, 64, (x, y) => {
-    const radius = ((x - 31.5) ** 2 + (y - 31.5) ** 2) / 992;
-    return 255 * Math.max(0, 1 - radius) ** 3;
-  }), []);
-  useEffect(() => () => map.dispose(), [map]);
+  const group = useRef<Group>(null);
+  const bones = useRef<ReturnType<typeof findBones>>({});
+  const maps = useMemo(() => ({ body: blob(2.4), sole: blob(0.9) }), []);
+  const ankle = useMemo(() => new Vector3(), []);
+  useEffect(() => () => Object.values(maps).forEach((map) => map.dispose()), [maps]);
   useFrame(() => {
-    const mesh = shadow.current;
-    const avatar = mesh?.parent;
-    if (!mesh || !avatar?.parent) return;
-    mesh.position.y = 0.003 - avatar.position.y - avatar.parent.position.y;
+    const shade = group.current;
+    const avatar = shade?.parent;
+    if (!shade || !avatar?.parent) return;
+    shade.position.y = SHADOW_HEIGHT - avatar.position.y - avatar.parent.position.y;
+    if (!bones.current.footL) bones.current = findBones(avatar);
+    FEET.forEach((name, side) => {
+      const sole = shade.children[side + 1] as Mesh<PlaneGeometry, MeshBasicMaterial>;
+      const foot = bones.current[name];
+      sole.visible = Boolean(foot);
+      if (!foot) return;
+      foot.getWorldPosition(ankle);
+      sole.material.opacity = 0.9 * MathUtils.clamp(1 - (ankle.y - ANKLE) / LIFT, 0, 1);
+      avatar.worldToLocal(ankle);
+      sole.position.set(ankle.x, 0, ankle.z - INSTEP);
+    });
   });
   return (
-    <mesh ref={shadow} rotation={[-Math.PI / 2, 0, 0]}>
-      <planeGeometry args={[0.93, 1.02]} />
-      <meshBasicMaterial color="#130f0d" alphaMap={map} transparent opacity={0.65} depthWrite={false} />
-    </mesh>
+    <group ref={group}>
+      <mesh rotation-x={-Math.PI / 2}>
+        <planeGeometry args={[0.95, 1]} />
+        <meshBasicMaterial color="#130f0d" alphaMap={maps.body} transparent opacity={0.55} depthWrite={false} />
+      </mesh>
+      {FEET.map((name) => (
+        <mesh key={name} rotation-x={-Math.PI / 2} visible={false}>
+          <planeGeometry args={[0.27, 0.48]} />
+          <meshBasicMaterial color="#0d0a09" alphaMap={maps.sole} transparent depthWrite={false} />
+        </mesh>
+      ))}
+    </group>
   );
 }

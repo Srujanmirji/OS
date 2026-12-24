@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { adaptQuality, parseQuality, QUALITY_STORAGE_KEY } from './quality';
 import type { Adaptation, Quality, QualityMode } from './quality';
 
-function dataSaving() {
+export function dataSaving() {
   return (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
 }
 

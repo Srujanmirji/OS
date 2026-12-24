@@ -1,0 +1,597 @@
+{
+ "id": "studio",
+ "size": [
+  6,
+  3,
+  8
+ ],
+ "solids": [
+  {
+   "half": [
+    0.7,
+    0.35,
+    0.22
+   ],
+   "position": [
+    -2.22,
+    0.35,
+    -3.78
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    0.7,
+    1.16,
+    0.16
+   ],
+   "position": [
+    2.22,
+    1.16,
+    -3.84
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    0.75,
+    0.23,
+    0.19
+   ],
+   "position": [
+    -2.81,
+    0.23,
+    -1.62
+   ],
+   "turn": 1.5708
+  },
+  {
+   "half": [
+    0.25,
+    0.5,
+    0.25
+   ],
+   "position": [
+    -2.66,
+    0.5,
+    -2.98
+   ],
+   "turn": 1.5708
+  },
+  {
+   "half": [
+    0.8,
+    0.375,
+    0.375
+   ],
+   "position": [
+    0,
+    0.375,
+    -3.1
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    0.24,
+    0.45,
+    0.275
+   ],
+   "position": [
+    0,
+    0.45,
+    -2.16
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    0.18,
+    0.81,
+    0.18
+   ],
+   "position": [
+    2.66,
+    0.81,
+    -3.28
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    0.62,
+    1.025,
+    0.16
+   ],
+   "position": [
+    -2.05,
+    1.025,
+    3.84
+   ],
+   "turn": 3.14159
+  },
+  {
+   "half": [
+    1.15,
+    0.4,
+    0.43
+   ],
+   "position": [
+    0.42,
+    0.4,
+    3.5
+   ],
+   "turn": 3.14159
+  },
+  {
+   "half": [
+    0.55,
+    0.19,
+    0.3
+   ],
+   "position": [
+    0.35,
+    0.19,
+    2.2
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    0.14,
+    0.81,
+    0.14
+   ],
+   "position": [
+    1.78,
+    0.81,
+    3.66
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    0.42,
+    0.4,
+    0.43
+   ],
+   "position": [
+    -1.95,
+    0.4,
+    1.95
+   ],
+   "turn": 2.26195
+  },
+  {
+   "half": [
+    0.18,
+    0.75,
+    0.18
+   ],
+   "position": [
+    2.62,
+    0.75,
+    3.6
+   ],
+   "turn": 0
+  }
+ ],
+ "spots": {},
+ "prints": {},
+ "anchors": {
+  "Spawn_Player": {
+   "position": [
+    0,
+    0,
+    0.5
+   ],
+   "yaw": 0
+  },
+  "PC_Interact": {
+   "position": [
+    0.62,
+    1.05,
+    -3.05
+   ],
+   "yaw": 0
+  },
+  "Seat_Approach": {
+   "position": [
+    0.64,
+    0,
+    -1.38
+   ],
+   "yaw": 0
+  },
+  "Seat_Root": {
+   "position": [
+    0,
+    0.46,
+    -2.16
+   ],
+   "yaw": 0
+  },
+  "Seat_Exit": {
+   "position": [
+    0.64,
+    0,
+    -2.16
+   ],
+   "yaw": 0
+  },
+  "Monitor_Surface": {
+   "position": [
+    0,
+    1.11,
+    -3.03
+   ],
+   "yaw": 0
+  },
+  "Camera_Desktop": {
+   "position": [
+    0,
+    1.11,
+    -2.3
+   ],
+   "yaw": 0
+  },
+  "Power_Button": {
+   "position": [
+    0.68,
+    0.95,
+    -2.75
+   ],
+   "yaw": 0
+  }
+ },
+ "lights": [
+  {
+   "kind": "point",
+   "position": [
+    1.78,
+    1.46,
+    3.66
+   ],
+   "color": [
+    1,
+    0.74,
+    0.48
+   ],
+   "candela": 3.661
+  },
+  {
+   "kind": "spot",
+   "position": [
+    5.4,
+    2.9,
+    -1.15
+   ],
+   "color": [
+    0.46,
+    0.6,
+    1
+   ],
+   "candela": 36.606,
+   "target": [
+    0,
+    0.3,
+    -1.15
+   ],
+   "angle": 1.309,
+   "penumbra": 1,
+   "key": false
+  },
+  {
+   "kind": "spot",
+   "position": [
+    0,
+    2.98,
+    -1
+   ],
+   "color": [
+    1,
+    0.81,
+    0.6
+   ],
+   "candela": 8.594,
+   "target": [
+    0,
+    0,
+    -1
+   ],
+   "angle": 0.9774,
+   "penumbra": 0.7,
+   "key": true
+  }
+ ],
+ "finishes": {
+  "Walnut": {
+   "color": "#ffffff",
+   "roughness": 0.62,
+   "map": "walnut-d",
+   "normalMap": "walnut-n",
+   "armMap": "wood-arm"
+  },
+  "Dark walnut": {
+   "color": "#8a7a72",
+   "roughness": 0.6,
+   "map": "walnut-d",
+   "normalMap": "walnut-n",
+   "armMap": "wood-arm"
+  },
+  "Oak": {
+   "color": "#ffffff",
+   "roughness": 0.72,
+   "map": "oak-d",
+   "normalMap": "walnut-n",
+   "armMap": "wood-arm"
+  },
+  "Painted wood": {
+   "color": "#ffffff",
+   "roughness": 0.55,
+   "normalMap": "walnut-n",
+   "normalScale": 0.35,
+   "armMap": "wood-arm"
+  },
+  "Carpet": {
+   "color": "#ffffff",
+   "roughness": 1,
+   "map": "carpet-d",
+   "normalMap": "carpet-n"
+  },
+  "Plaster": {
+   "color": "#ffffff",
+   "roughness": 0.93,
+   "map": "plaster-d",
+   "normalMap": "plaster-n",
+   "normalScale": 0.45
+  },
+  "Stone": {
+   "color": "#ffffff",
+   "roughness": 0.5,
+   "map": "stone-d",
+   "normalMap": "stone-n"
+  },
+  "Leather": {
+   "color": "#ffffff",
+   "roughness": 0.72,
+   "map": "leather-d",
+   "normalMap": "leather-n",
+   "normalScale": 0.7,
+   "armMap": "leather-arm"
+  },
+  "Fabric": {
+   "color": "#ffffff",
+   "roughness": 0.95,
+   "map": "fabric-d",
+   "normalMap": "fabric-n",
+   "normalScale": 0.8
+  },
+  "Brass": {
+   "color": "#b08a4e",
+   "roughness": 0.42,
+   "metalness": 0.9,
+   "armMap": "metal-arm"
+  },
+  "Steel": {
+   "color": "#a9abad",
+   "roughness": 0.45,
+   "metalness": 0.9,
+   "armMap": "metal-arm"
+  },
+  "Black metal": {
+   "color": "#1d1c1c",
+   "roughness": 0.62,
+   "metalness": 0.35,
+   "armMap": "metal-arm"
+  },
+  "Enamel": {
+   "color": "#ffffff",
+   "roughness": 0.42,
+   "armMap": "metal-arm"
+  },
+  "Plastic": {
+   "color": "#ffffff",
+   "roughness": 0.55
+  },
+  "Ceramic": {
+   "color": "#ffffff",
+   "roughness": 0.28
+  },
+  "Paper": {
+   "color": "#ffffff",
+   "roughness": 0.95
+  },
+  "Books": {
+   "color": "#ffffff",
+   "roughness": 0.82,
+   "map": "books-d"
+  },
+  "Leaf": {
+   "color": "#ffffff",
+   "roughness": 0.55,
+   "map": "leaf-d",
+   "doubleSided": true
+  },
+  "Bulb": {
+   "color": "#ffd9a6",
+   "glow": 5
+  },
+  "Lamp shade": {
+   "color": "#ffc987",
+   "glow": 1.25,
+   "map": "fabric-d"
+  },
+  "Glass": {
+   "color": "#9fb4bf",
+   "roughness": 0.05,
+   "opacity": 0.12
+  },
+  "Oak boards": {
+   "color": "#ffffff",
+   "roughness": 0.62,
+   "map": "oakfloor-d",
+   "normalMap": "oakfloor-n",
+   "armMap": "oakfloor-arm"
+  },
+  "Loom rug": {
+   "color": "#ffffff",
+   "roughness": 0.97,
+   "map": "loomrug-d",
+   "normalMap": "carpet-n",
+   "normalScale": 0.5
+  },
+  "Wall art": {
+   "color": "#ffffff",
+   "roughness": 0.85,
+   "map": "prints-d"
+  },
+  "Linen": {
+   "color": "#ffffff",
+   "roughness": 0.97,
+   "map": "fabric-d",
+   "normalMap": "fabric-n",
+   "normalScale": 0.5,
+   "doubleSided": true
+  },
+  "Wall paint": {
+   "color": "#c6bdad",
+   "roughness": 0.94,
+   "map": "limewash-d",
+   "normalMap": "limewash-n",
+   "normalScale": 0.55
+  },
+  "Wool": {
+   "color": "#ffffff",
+   "roughness": 1,
+   "map": "carpet-d",
+   "normalMap": "carpet-n",
+   "normalScale": 0.3
+  },
+  "Shelf light": {
+   "color": "#ffd9a6",
+   "glow": 2.2
+  },
+  "City": {
+   "color": "#ffffff",
+   "glow": 1.3,
+   "map": "nightcity-d"
+  }
+ },
+ "tiers": {
+  "high": {
+   "lightmap": 2048,
+   "texelsPerMetre": 82.8
+  },
+  "low": {
+   "lightmap": 1024,
+   "texelsPerMetre": 39.1
+  }
+ },
+ "licences": {
+  "books-d": {
+   "licence": "project",
+   "source": "Generated by art/source/blender/rooms-v2/textures.py"
+  },
+  "carpet-d": {
+   "licence": "project",
+   "source": "Generated by art/source/blender/rooms-v2/textures.py"
+  },
+  "carpet-n": {
+   "licence": "project",
+   "source": "Generated by art/source/blender/rooms-v2/textures.py"
+  },
+  "fabric-d": {
+   "licence": "CC0-1.0",
+   "source": "https://polyhaven.com/a/terlenka"
+  },
+  "fabric-n": {
+   "licence": "project",
+   "source": "Generated by art/source/blender/rooms-v2/textures.py"
+  },
+  "leaf-d": {
+   "licence": "project",
+   "source": "Generated by art/source/blender/rooms-v2/textures.py"
+  },
+  "leather-arm": {
+   "licence": "CC0-1.0",
+   "source": "https://polyhaven.com/a/brown_leather"
+  },
+  "leather-d": {
+   "licence": "CC0-1.0",
+   "source": "https://polyhaven.com/a/brown_leather"
+  },
+  "leather-n": {
+   "licence": "CC0-1.0",
+   "source": "https://polyhaven.com/a/brown_leather"
+  },
+  "limewash-d": {
+   "licence": "CC0-1.0",
+   "source": "https://polyhaven.com/a/brushed_concrete"
+  },
+  "limewash-n": {
+   "licence": "project",
+   "source": "Generated by art/source/blender/rooms-v2/studio_textures.py"
+  },
+  "loomrug-d": {
+   "licence": "project",
+   "source": "Generated by art/source/blender/rooms-v2/studio_textures.py"
+  },
+  "metal-arm": {
+   "licence": "project",
+   "source": "Generated by art/source/blender/rooms-v2/textures.py"
+  },
+  "nightcity-d": {
+   "licence": "project",
+   "source": "Rendered by art/source/blender/rooms-v2/studio_city.py"
+  },
+  "oak-d": {
+   "licence": "CC0-1.0",
+   "source": "https://polyhaven.com/a/american_walnut_veneer"
+  },
+  "oakfloor-arm": {
+   "licence": "project",
+   "source": "Generated by art/source/blender/rooms-v2/studio_textures.py"
+  },
+  "oakfloor-d": {
+   "licence": "CC0-1.0",
+   "source": "https://polyhaven.com/a/american_walnut_veneer"
+  },
+  "oakfloor-n": {
+   "licence": "CC0-1.0",
+   "source": "https://polyhaven.com/a/american_walnut_veneer"
+  },
+  "plaster-d": {
+   "licence": "project",
+   "source": "Generated by art/source/blender/rooms-v2/textures.py"
+  },
+  "plaster-n": {
+   "licence": "project",
+   "source": "Generated by art/source/blender/rooms-v2/textures.py"
+  },
+  "prints-d": {
+   "licence": "project",
+   "source": "Generated by art/source/blender/rooms-v2/studio_textures.py"
+  },
+  "stone-d": {
+   "licence": "CC0-1.0",
+   "source": "https://polyhaven.com/a/granite_tile"
+  },
+  "stone-n": {
+   "licence": "CC0-1.0",
+   "source": "https://polyhaven.com/a/granite_tile"
+  },
+  "walnut-d": {
+   "licence": "CC0-1.0",
+   "source": "https://polyhaven.com/a/american_walnut_veneer"
+  },
+  "walnut-n": {
+   "licence": "CC0-1.0",
+   "source": "https://polyhaven.com/a/american_walnut_veneer"
+  },
+  "wood-arm": {
+   "licence": "project",
+   "source": "Generated by art/source/blender/rooms-v2/textures.py"
+  }
+ }
+}

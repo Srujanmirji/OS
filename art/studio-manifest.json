@@ -4,20 +4,39 @@
   "upAxis": "Y",
   "producer": "Blender 5.2.5 LTS",
   "sourcePath": "art/source/blender/studio.blend",
-  "provenance": "Original SRUJAN OS room, character design, rig, and animation. No likeness references or third-party models.",
+  "provenance": "The room and the first avatar listed under assets are original SRUJAN OS work without likeness references or third-party models. activeAvatar states its own sources.",
   "assets": [
     {
       "id": "studio-room",
-      "glbPath": "art/exports/studio/room.glb",
-      "previewPath": "docs/reviews/visual-overhaul/display/desk.jpg",
-      "sourcePath": "art/source/blender/studio-room.blend",
+      "glbPath": "art/exports/rooms/studio/high.glb",
+      "previewPath": "docs/reviews/rooms-v2/studio-spawn.jpg",
+      "sourcePath": "art/source/blender/rooms-v2/studio.py",
       "anchors": ["Spawn_Player", "PC_Interact", "Seat_Approach", "Seat_Root", "Seat_Exit", "Monitor_Surface", "Camera_Desktop", "Power_Button"],
       "clips": [],
-      "origin": "Studio floor centre, Y=0",
-      "dimensions": [6.28, 3.1, 7.34],
-      "bytes": 1273540,
-      "triangles": 38404,
-      "meshDraws": 54,
+      "origin": "Centre of the whole room, 1.5 m behind the origin of src/world/room.ts, Y=0",
+      "dimensions": [6, 3, 8],
+      "bytes": 901316,
+      "triangles": 64464,
+      "meshDraws": 29,
+      "textureMaxPx": 2560,
+      "low": {
+        "glbPath": "art/exports/rooms/studio/low.glb",
+        "bytes": 437988,
+        "triangles": 20814,
+        "meshDraws": 29
+      }
+    },
+    {
+      "id": "studio-computer",
+      "glbPath": "art/exports/studio/pc.glb",
+      "previewPath": "docs/reviews/rooms-v2/studio-desk.jpg",
+      "sourcePath": "art/source/blender/rooms-v2/studio_pc.py",
+      "anchors": ["Power_Button"],
+      "clips": [],
+      "origin": "Middle of the computer case's foot",
+      "bytes": 117652,
+      "triangles": 3826,
+      "meshDraws": 6,
       "textureMaxPx": 0
     },
     {
@@ -36,15 +55,27 @@
     }
   ],
   "activeAvatar": {
-    "glbPath": "art/exports/studio/avatar-production.glb",
-    "sourcePath": "art/source/blender/character-production/character-production.blend",
-    "previewPath": "docs/reviews/visual-overhaul/production/front.jpg",
-    "provenance": "Anatomical base and eyes from Blender Studio Human Base Meshes v1.4.1, CC0. Original SRUJAN OS clothing and accessories, generic face.",
-    "bytes": 2002856,
-    "triangles": 46190,
-    "meshDraws": 18,
-    "textureMaxPx": 0,
+    "glbPath": "art/exports/studio/avatar-v2.glb",
+    "texturePath": "art/exports/studio/avatar-v2/",
+    "motionPath": "art/exports/studio/avatar-motion.json",
+    "sourcePath": "art/source/blender/character-v2/character-v2.blend",
+    "animatedSourcePath": "art/source/blender/character-v2/character-v2-animated.blend",
+    "previewPath": "docs/reviews/realism/character/studio-stand.jpg",
+    "provenance": "Built by the scripts in art/source/blender/character-v2. Face proportions, hair and outfit were matched by eye to a photo the owner supplied; the photo is not in this repository and no texture comes from it. His eyes are hidden in it, so the face behind the sunglasses is generic. Hair, belt, buttons, collar, glasses, laces and soles are original.",
+    "thirdParty": [
+      { "use": "Body, face sliders, rig and skin weights", "name": "MPFB 2.0.18 / MakeHuman base mesh and targets", "source": "http://static.makehumancommunity.org/mpfb.html", "license": "CC0-1.0 (assets; the add-on itself is GPL-3.0 and is not shipped)" },
+      { "use": "Eyes, shirt block, shoe block and base skin (low-poly, brown_eye, male_casualsuit01, shoes06, young_asian_male)", "name": "MakeHuman system assets", "source": "http://www.makehumancommunity.org", "license": "CC0-1.0" },
+      { "use": "Trouser block (toigo_wool_pants)", "name": "MakeHuman asset pack pants01, Margaret Toigo", "source": "http://www.makehumancommunity.org/node/1194", "license": "CC0-1.0" },
+      { "use": "Skin detail and relief (skin_male_african_middleage)", "name": "MakeHuman asset pack skins02, Mindfront", "source": "http://www.makehumancommunity.org/node/526", "license": "CC0-1.0" },
+      { "use": "Weave and leather relief (stretch_poplin, terlenka, brown_leather)", "name": "Poly Haven", "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/", "license": "CC0-1.0" },
+      { "use": "Upper-body motion the clips are solved from", "name": "Mesh2Motion animation library", "source": "https://mesh2motion.org", "license": "CC0-1.0" }
+    ],
+    "bytes": 2085536,
+    "textureBytes": 1043230,
+    "triangles": 44958,
+    "meshDraws": 5,
+    "textureMaxPx": 2048,
     "standingHeight": 1.725,
-    "clips": ["Idle", "Walk", "SitDown", "SeatedIdle", "PowerOn", "StandUp", "Run", "TurnLeft", "TurnRight", "Typing", "Mouse"]
+    "clips": ["Idle", "IdleB", "Walk", "WalkBack", "StrafeLeft", "StrafeRight", "Run", "Sprint", "TurnLeft", "TurnRight", "SitDown", "SitDownLeft", "PowerOn", "Typing", "Mouse", "SeatedIdle", "StandUp", "StandUpLeft"]
   }
 }

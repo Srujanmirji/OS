@@ -384,3 +384,81 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - RESOLVED — GitHub's check on the rooms failed once on a 15-second click limit and was cancelled once at its 15-minute cap. On the software renderer the 20-cycle plaza test took 59 s before the rooms and 71 s after. The job limit is now 30 minutes and that test allows 30 seconds a step on the runner. The new limits are untested on GitHub.
 - OPEN — Owner review, GitHub's software-rendering run, physical phone, Safari and Firefox. The owner's photo is still missing; the avatar stands in on the first screen.
 - RESOLVED — GitHub's first run with the 30-minute limit finished in 20 minutes with 40 passed, 3 failed and 2 skipped. The three failures were timeouts in two four-room tests and one studio movement check. All three passed on a local software renderer in 27 s, 17 s and 7 s. Their limits on the runner are now 180 s per test and 45 s for the movement check. Untested on GitHub until this change runs there.
+
+### Realistic avatar
+- PASS — New clothed avatar with 18 clips in the studio and plaza: 44,960 triangles, 5 draws, 3.1 MB with maps, no CSP error under the production headers. `check-character-production.mjs`, `check-blender-studio.mjs`, TypeScript, lint and the production build pass. [Captures](docs/reviews/realism/character).
+- PASS — The camera no longer shows the inside of his head on its way to and from the monitor.
+- PASS — Walk, run and chair sequence measured in the running game at 60 and 120 Hz: planted shoes slide 0 to 2 mm in most steps and up to 22 mm in steps that start, turn or change speed, and the soles stand within 0.1 mm of the drawn ground in the studio, the four rooms, the plaza slabs and the asphalt. The plaza walks at 132 steps a minute (it was 283) and then plays the run. Sitting takes 1.6 s, the power button 1.2 s, typing 1.5 s and standing 1.4 s.
+- OPEN — For about 0.1 to 0.2 s a sole can dip 6 to 9 mm into the ground in the first step of the entry walk or when he spins round at speed. When he runs into a wall, a hand and a knee can pass through it.
+- OPEN — Owner approval of the likeness. All 31 movement, interaction and contact Playwright tests pass on a hardware GPU. On the software renderer only six browser tests were run: the chair, walk-in, context-loss and return tests pass, and the 20-cycle plaza test times out locally both before and after this change. The other spec files, Safari, Firefox and a physical phone were not run.
+
+### Avatar hair, arms and face pass
+
+- [x] Rebuild the hair as locks that fall away from a crown whorl, with strand relief and per-strand roughness, so the back of the head no longer reads as a polished cap with a bald spot.
+- [x] Hang the arms closer with relaxed elbows, thumbs forward and gathered, curled fingers, in every standing and moving clip.
+- [x] Narrow the lips, shape the upper lip, soften the parting line, and feather the hairline. Run the pinstripes over the yoke.
+- PASS — 44,992 triangles, 5 draws, 3.1 MB with maps, 1.725 m. `check_motion.py`, `check_deform.py`, the three avatar and studio check scripts, TypeScript, lint and build pass. [Before and after](docs/reviews/realism/character/hair-arms-before-after.jpg), [close-ups](docs/reviews/realism/character/close-ups.jpg).
+- [x] Second review of the hair and hands: remove the crown whorl that looked like a scar under the door lamps, curl the hanging hands with the fingers together, bring idle wrists from 128 mm to about 75 mm ahead of the hips, and narrow the jog's elbows from 31 to about 25 degrees. PASS — 44,958 triangles, clipping, motion and locomotion checks. [Four doors, before above after](docs/reviews/realism/character/door-hair-before-after.jpg), [hands close up](docs/reviews/realism/character/hands-close.jpg), [hands and stride](docs/reviews/realism/character/hands-and-stride.jpg). Still open: the nape is near black under the lamps, the avatar is flat on Low quality at the doors, and the shoulder pinstripes curve.
+- PASS — `check_clipping.py` now tests sleeves against the torso with a 12 mm limit. The previous export failed it in Mouse, PowerOn, Typing, Run and Sprint (13 to 41 mm); all 18 clips pass now. Idle sits at the limit, inside the soft cloth under the arm.
+- PASS — `check-character-production.mjs` now fails when a sleeve ends before the wrist. An intermediate export had lost its cuffs and passed every older check.
+- PASS — Movement, contact, interaction and studio Playwright files in hardware Chrome with longer limits: 35 passed, 1 skipped, 1 failed. The failure is the 20-cycle focus test, which ran out of time on a busy Mac (load 14), as the build from before this pass also does. With the limits CI uses it passes in 5.2 minutes. The other spec files were not run.
+- OPEN — Owner review. The chair strips in the captures folder were taken before this pass.
+
+### Srujan Universe U8 contact, prompts and hints
+
+- [x] Make Contact work: copy the email with a spoken and visible confirmation, a selection fallback, a mail link, and GitHub and LinkedIn in new tabs. The same actions are on a console with an email screen, a desk phone and two lit signs in the room, on its reading panel, and on `/contact`.
+- [x] Show a keycap prompt only beside a door or object. E presses the control that is on screen.
+- [x] Show movement hints once a session. They fade after the visitor moves or after 9 seconds, and return with the ? button or key.
+- [x] Name each place on arrival with a sign card, still under reduced motion.
+- [x] Keep the studio's entry text off the avatar on phones, and frame every Institute and Company board from the door down to 16:10.
+- PASS — TypeScript, lint and build. The five contact tests passed in Chrome. A scripted walk checked every contact action, both clipboard refusals, focus return, 320 to 390px overflow and reduced motion on the served build with the production headers.
+- NOT RUN — The full Playwright suite, Safari, Firefox and physical phones.
+- RESOLVED — An independent review found the camera pressed against the avatar at the LinkedIn sign, a title card that replayed after closing a board, and a phone arrival with no whole contact object. Email and both signs now share the centre of the Contact room, inside the view of a 375px screen, and no reading spot there has furniture between the avatar and the camera.
+- OPEN — A 375x812 screen sees about 36 degrees across, so Institute and Company still arrive with only the boards nearest the centre in view.
+
+### Srujan Universe U12 walking through the door
+
+- [x] Split the door leaves into their own hinged nodes in both qualities, with the closed look unchanged.
+- [x] Walk, reach, open and step through at all four buildings, with a skip, and a shorter walk out. See [ADR 0014](docs/decisions/0014-walking-through-the-door.md).
+- PASS — High 177,861 triangles in 58 draws, Low 56,864 in 55, 6.68 MB. The avatar file is unchanged.
+- PASS — `scripts/check-entrance.mjs`: planned time from the usual spot is 2.7 s at the Institute, 2.0 s at the Company and 2.2 s at the Workshop and Contact. He keeps at least 0.25 m from the leaf, measured from his centre line, and the handle stays within reach while he holds it.
+- PASS — `tests/entrance.spec.ts` in Chrome: all four doors, four ways to skip, reduced motion, travelling away, a hidden page, leaving halfway, and room files that fail or arrive late.
+- OPEN — Owner review, physical phone, Safari and Firefox.
+
+### Srujan Universe U9 textured campus
+
+- [x] Rebuild the four buildings, the plaza and the surrounding city in Blender with tiled textures. See the [style guide](art/source/blender/campus-v2/STYLE.md) and [captures](docs/reviews/campus-v2/).
+- [x] Load a High and a Low version from one file, and start the download during the walk to the computer.
+- [x] Match colliders to benches, planters, lamps, bollards and the signpost.
+- PASS — `scripts/check-blender-universe.mjs` checks geometry, bounds, anchors, building heights, clear paths, textures and budgets. It now also runs on GitHub. It was confirmed to fail on a file with wrong bounds.
+- PASS — High 177,861 triangles in 46 draws, Low 56,864 in 44. Total art 6.57 MB.
+- PASS — Frame time with vsync off, hardware Chrome on the development Mac at 1280 x 720: High 3.8 to 4.7 ms median (old campus 2.6 to 4.1), Low 1.5 to 2.4 ms (old 1.2 to 1.8). Other work was running on the Mac at the time.
+- PASS — Review fixes: matt leaves, sharper signs centred on phones, a signpost clear of the Workshop path and the camera, colliders that follow the planters, shrubs and bikes, relief on the nearest city block, a varied lawn, and no thin light strips in the puddle mirror.
+- PASS — Second review: the signpost no longer covers the Workshop sign, leaves and trunks no longer block or pull in the camera, hedges are solid, and the lawn has mowing stripes and planted beds. The street has sixteen illustrated shops and fuller trees, and the second line on the signs is larger. The check script now fails on low leaves and on a signpost plate in front of a door sign; both checks failed on the previous campus.
+- PASS — All four doors reached with real key presses. A missing campus file or texture falls back to the plain plaza with a message.
+- RESOLVED — The first-screen stills in `src/app/hero/` were recaptured with the new plaza and character. See U10.
+- PASS — Wet stone reflects lamps as smooth streaks. While walking, speckled ground pixels fell from 5.4% to 2.1%, against 1.5% with no reflections at all.
+- PASS — High plaza view: 159 to 131 draws and 619,044 to 361,057 triangles per frame, by drawing still shadows once and mirroring the Low campus. Frame times were not measurable on the busy Mac.
+- PASS — Holding Shift sprints in the plaza at 4.7 m/s, tested in `tests/movement.spec.ts`. There is no touch sprint.
+- PASS — The skyline's lit bands sit in their parapets.
+- OPEN — Playwright suite not run on this branch. Owner review, physical phone, Safari and Firefox are pending.
+
+### Srujan Universe U10 homepage title card
+
+- [x] Replace the first screen, which still showed the old character and building. The name stands in the dusk sky and the avatar stands in front of it, as a cut-out of the same in-engine render. Key lights were added for the picture only; they are not in the live plaza.
+- PASS — Checked at nine sizes from 320x568 to 2560x1080 with no sideways overflow. [Captures](docs/reviews/homepage/title-card.jpg).
+- PASS — Small text measures at least 4.8:1 on the rendered picture. At most 1.2% of the name's edge falls under 3:1, where it crosses lamps. Every keyboard stop shows a 3px ring and is at least 44px high. Reduced motion removes the opening move.
+- PASS — Full Playwright suite in hardware Chrome: 56 passed. Four outdated expectations were corrected first: the studio's front limit now comes from the wall itself, and the studio loads three models, not seven.
+- PASS — The SRUJAN OS project pictures were retaken from the running site. The walking hint is narrower, so it no longer covers the name over a door, and it hides while he walks in.
+- PASS — Full Playwright suite in hardware Chrome with the door entrance merged: 68 passed. All eight asset checks used for this work pass.
+- OPEN — Safari, Firefox and a physical phone.
+
+### Srujan Universe U13 shorter waits
+
+- Decision and reasons: [ADR 0015](docs/decisions/0015-shorter-waits.md). The door times listed under U12 are now 2.4 s at the Institute, 1.8 s at the Company and 2.0 s at the Workshop and Contact, and 0.9 s on later visits.
+- PASS — Measured in Chrome on an Apple M5: "Enter Srujan Universe" to the plaza takes 5.9 to 6.1 s (8.4 s before), and 0.8 s with Skip once the files are in. The Institute door takes 2.9 s on the first visit and 1.8 s later (3.4 s before on every visit).
+- PASS — On a 20 Mbit/s line, Skip reaches a finished plaza in 2.6 s, with no plain blocks shown.
+- PASS — Full Playwright suite: 69 passed and 2 failed. Both failures expected the campus to load only after the handoff, which 0015 changes. They were updated, and the three affected files then passed, 39 of 39. The full suite was not repeated.
+- OPEN — A pause remains behind the fade at each change of place. The final repeat of the pause measurements and the picture tour was stopped at the owner's request.
+- OPEN — Downloads were not reduced: about 17 MB on High and 12 MB on a phone.
+- OPEN — Safari, Firefox and a physical phone.

@@ -1,0 +1,33 @@
+{
+  "note": "Read by kit.py for previews and meant for the runtime. Colours are sRGB hex factors multiplied by the map and by COLOR_0 (baked occlusion and tint). TEXCOORD_0 is already divided by the tile size and has V pointing up, so textures loaded with TextureLoader defaults (flipY = true) and RepeatWrapping need no transform and no normal flip. Map names are files in art/exports/universe/textures/*.webp; `map` and `emissiveMap` are sRGB, the rest linear. armMap: R occlusion, G roughness. `low` overrides apply when the scene has no environment map, where full metals would turn black.",
+  "materials": {
+    "Limestone": {"tile": 2.4, "color": "#ffffff", "roughness": 0.82, "metalness": 0, "map": "ashlar-d", "normalMap": "ashlar-n", "use": "Coursed 1.2 x 0.6 m blocks. Flat walls only."},
+    "Limestone trim": {"tile": 1.2, "color": "#ffffff", "roughness": 0.78, "metalness": 0, "map": "stone-d", "normalMap": "stone-n", "use": "Unjointed limestone: columns, cornices, sills, surrounds, steps."},
+    "Granite": {"tile": 3.0, "color": "#ffffff", "roughness": 1, "metalness": 0, "map": "granite-d", "normalMap": "granite-n", "armMap": "granite-arm", "use": "Dark 0.6 m granite: plinths, treads, bollards, planter walls."},
+    "Concrete": {"tile": 3.0, "color": "#ffffff", "roughness": 0.86, "metalness": 0, "map": "concrete-d", "normalMap": "concrete-n", "use": "Smooth in-situ concrete."},
+    "Board concrete": {"tile": 3.0, "color": "#e2ddd5", "roughness": 0.9, "metalness": 0, "map": "board-concrete-d", "normalMap": "board-concrete-n", "use": "Horizontal board-marked concrete."},
+    "Brick": {"tile": 1.8, "color": "#ffffff", "roughness": 0.92, "metalness": 0, "map": "brick-d", "normalMap": "brick-n", "use": "225 x 75 mm coursing. Keep openings on that module."},
+    "Blackened steel": {"tile": 1.0, "color": "#31343b", "roughness": 1, "metalness": 0.55, "low": {"metalness": 0}, "armMap": "metal-arm", "use": "Painted dark metal: frames, mullions, rails, sign plates."},
+    "Brushed steel": {"tile": 1.0, "color": "#8d8f91", "roughness": 0.8, "metalness": 1, "low": {"metalness": 0.2}, "armMap": "metal-arm", "use": "Stainless: handles, closers, kick plates."},
+    "Bronze": {"tile": 1.0, "color": "#8f6238", "roughness": 0.85, "metalness": 0.9, "low": {"metalness": 0.2}, "armMap": "metal-arm", "use": "Warm metal accents: door pulls, lights, nosings, inlays."},
+    "Corten": {"tile": 2.0, "color": "#ffffff", "roughness": 0.93, "metalness": 0, "map": "corten-d", "normalMap": "corten-n", "use": "Weathered steel sheet."},
+    "Walnut": {"tile": 1.2, "color": "#ffffff", "roughness": 0.55, "metalness": 0, "map": "walnut-d", "normalMap": "walnut-n", "use": "Vertical 150 mm boards. turn=True lays them flat."},
+    "Roof": {"tile": 1.5, "color": "#ffffff", "roughness": 0.95, "metalness": 0, "map": "roof-d", "normalMap": "roof-n", "use": "Ballasted membrane roof."},
+    "Paving": {"tile": 2.4, "color": "#ffffff", "roughness": 1, "metalness": 0, "ground": true, "map": "paving-d", "normalMap": "paving-n", "armMap": "paving-arm", "use": "Main plaza slabs, 1.2 x 0.6 m. Wet shader."},
+    "Light paving": {"tile": 2.4, "color": "#d8d2ca", "roughness": 0.75, "metalness": 0, "ground": true, "map": "herringbone-d", "normalMap": "herringbone-n", "use": "Herringbone brick for paths and bands. Wet shader."},
+    "Asphalt": {"tile": 1.5, "color": "#ffffff", "roughness": 0.9, "metalness": 0, "ground": true, "map": "asphalt-d", "normalMap": "asphalt-n", "use": "Outer ground and service road. Wet shader."},
+    "Kerb": {"tile": 3.0, "color": "#b9b6b0", "roughness": 0.85, "metalness": 0, "ground": true, "map": "concrete-d", "normalMap": "concrete-n", "use": "Kerbs and flush edging."},
+    "Planting soil": {"tile": 1.5, "color": "#ffffff", "roughness": 1, "metalness": 0, "ground": true, "map": "soil-d", "use": "Bark mulch in planters."},
+    "Bark": {"tile": 0.9, "color": "#ffffff", "roughness": 0.95, "metalness": 0, "map": "bark-d", "normalMap": "bark-n", "use": "Trunks and branches, UV V along the limb."},
+    "Leaves": {"tile": null, "color": "#ffffff", "roughness": 0.75, "metalness": 0, "alphaTest": 0.45, "doubleSided": true, "map": "leaves-d", "use": "Cut-out cards from Module.leaf_cards."},
+    "Blue glass": {"tile": null, "color": "#3d4b59", "roughness": 0.08, "metalness": 0.75, "low": {"metalness": 0.2}, "use": "Opaque reflective glass: spandrels and unlit side windows."},
+    "Clear glass": {"tile": null, "color": "#1a2024", "roughness": 0.05, "metalness": 0, "opacity": 0.16, "fresnelOpacity": 0.75, "use": "Transparent pane in front of a room. Opacity rises to fresnelOpacity at grazing angles."},
+    "Rooms": {"tile": null, "color": "#ffffff", "roughness": 1, "metalness": 0, "map": "rooms", "unlit": true, "intensity": 1.2, "use": "Interior boxes and blinds. Vertex colour sets each room's brightness."},
+    "Amber light": {"tile": null, "color": "#ffb060", "roughness": 0.5, "metalness": 0, "emissive": "#ffab5e", "emissiveIntensity": 3.2, "use": "Lamp lenses. Keep them small."},
+    "Strip light": {"tile": null, "color": "#ffb060", "roughness": 0.5, "metalness": 0, "ground": true, "emissive": "#ffab5e", "emissiveIntensity": 2.8, "use": "Every linear light. The puddle mirror skips them, because lines that thin break into speckle."},
+    "Light wash": {"tile": null, "color": "#ffffff", "roughness": 1, "metalness": 0, "map": "wash-d", "unlit": true, "additive": true, "intensity": 0.55, "use": "Additive lamplight decals on walls and ground."},
+    "Foliage": {"tile": null, "color": "#f3f7cf", "roughness": 0.95, "metalness": 0, "alphaTest": 0.42, "doubleSided": true, "map": "foliage-d", "emissiveMap": "foliage-d", "emissive": "#b9c08a", "emissiveIntensity": 0.07, "use": "Trees, hedges, shrubs and grasses. Whole-number UV offsets hold the wind weight."},
+    "Lawn": {"tile": 2.0, "color": "#aef7ba", "roughness": 1, "metalness": 0, "ground": true, "map": "lawn-d", "emissiveMap": "lawn-d", "emissive": "#a9c47c", "emissiveIntensity": 0.07, "low": {"color": "#d2f2d0", "emissiveIntensity": 0}, "use": "Mown turf."},
+    "Distant city": {"tile": null, "color": "#8d919b", "roughness": 0.5, "metalness": 0, "low": {"map": "city-low-d", "emissiveMap": "city-low-e"}, "map": "city-d", "emissiveMap": "city-e", "emissive": "#ffffff", "emissiveIntensity": 1.9, "use": "Skyline atlas: four facades, shopfronts, swatches."}
+  }
+}

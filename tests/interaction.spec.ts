@@ -121,8 +121,12 @@ test('every room keeps its arrival point, exit and displays clear of furniture',
   const bodyRadius = 0.3;
   for (const [id, interior] of Object.entries(interiors)) {
     const [width, height, depth] = interior.size;
-    const blocked = (x: number, z: number) => interior.solids.some(({ half, position }) => position[1] - half[1] < 1.8
-      && Math.abs(x - position[0]) < half[0] + bodyRadius && Math.abs(z - position[2]) < half[2] + bodyRadius);
+    const blocked = (x: number, z: number) => interior.solids.some(({ half, position, turn = 0 }) => {
+      const [dx, dz] = [x - position[0], z - position[2]];
+      return position[1] - half[1] < 1.8
+        && Math.abs(dx * Math.cos(turn) - dz * Math.sin(turn)) < half[0] + bodyRadius
+        && Math.abs(dx * Math.sin(turn) + dz * Math.cos(turn)) < half[2] + bodyRadius;
+    });
     const [x, floor, z] = arrivalPoint(interior);
     expect(floor).toBe(ROOM_FLOOR);
     expect(blocked(x, z), `${id} arrival`).toBe(false);
@@ -137,6 +141,26 @@ test('every room keeps its arrival point, exit and displays clear of furniture',
     }
     expect(height).toBeGreaterThan(3);
   }
+});
+
+test('a Workshop panel stays selected from its face out to reading distance', () => {
+  const panels = interiors.workshop.solids.filter(({ turn }) => turn);
+  expect(panels).toHaveLength(3);
+  panels.forEach(({ position: [x, , z], turn = 0 }, index) => {
+    const title = ['Vision3D', 'Trust Analyzer', 'Tanvo'][index];
+    for (const [out, asides] of [[0.4, [-1.9, 0, 1.9]], [1.5, [-1.4, 0, 1.4]], [3, [0, -Math.sign(x)]]] as const) {
+      for (const aside of asides) for (const glance of out < 1 ? [-0.6, 0, 0.6] : [0]) {
+        const at = [x + Math.sin(turn) * out + Math.cos(turn) * aside, z + Math.cos(turn) * out - Math.sin(turn) * aside] as const;
+        expect(spotAt(interiors.workshop, ...at, turn + glance), `${title}, ${out} m out, ${aside} m aside, looking ${glance}`).toBe(title);
+      }
+    }
+  });
+  // Walking the aisle offers each project once, in order.
+  const aisle = Array.from({ length: 200 }, (_, step) => spotAt(interiors.workshop, 0, 5.1 - step * 0.05, 0));
+  expect(aisle.filter((title, step) => title !== aisle[step - 1])).toEqual(['Vision3D', 'Trust Analyzer', 'Tanvo', 'SRUJAN OS']);
+  // Between two panels, the one being looked at wins.
+  expect(spotAt(interiors.workshop, 0, 0, 0.5)).toBe('Tanvo');
+  expect(spotAt(interiors.workshop, 0, 0, -0.5)).toBe('Trust Analyzer');
 });
 
 test('far use gives guidance and E runs the animated loop after a safe approach', async ({ page }) => {
@@ -154,8 +178,8 @@ test('far use gives guidance and E runs the animated loop after a safe approach'
   await expect(studio.getByRole('button', { name: 'Use computer' })).toHaveAttribute('data-available', 'true');
   await page.keyboard.press('e');
   await expect(studio.getByRole('status')).toContainText('Taking a seat');
-  await expect(studio.getByRole('status')).toContainText('Starting SRUJAN OS');
-  await expect(studio.getByRole('status')).toContainText('Opening Srujan Universe');
+  await expect(studio.getByRole('status')).toContainText('Starting SRUJAN OS', { timeout: limit(15000) });
+  await expect(studio.getByRole('status')).toContainText('Opening Srujan Universe', { timeout: limit(15000) });
   await page.setViewportSize({ width: 375, height: 820 });
   const exit = studio.getByRole('button', { name: 'Leave' });
   await expect(exit).toBeVisible();
@@ -189,7 +213,7 @@ test('20 reduced-motion computer cycles preserve plaza and studio focus', async 
 test('context loss during a handoff returns to the accessible fallback', async ({ page }) => {
   const { studio } = await approachComputer(page);
   await page.keyboard.press('e');
-  await expect(studio.getByRole('status')).toContainText('Starting SRUJAN OS');
+  await expect(studio.getByRole('status')).toContainText('Starting SRUJAN OS', { timeout: limit(15000) });
   await studio.locator('canvas').evaluate((canvas: HTMLCanvasElement) => {
     const extension = canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context');
     if (!extension) throw new Error('The test browser cannot simulate WebGL loss.');
@@ -206,7 +230,8 @@ test('Escape cancels seating, startup, and the monitor transition in the live sc
   for (const label of ['Taking a seat', 'Starting SRUJAN OS', 'Opening Srujan Universe']) {
     await expect(studio.getByRole('button', { name: 'Use computer' })).toHaveAttribute('data-available', 'true');
     await page.keyboard.press('e');
-    await expect(studio.getByRole('status')).toContainText(label);
+    // He walks to the chair, settles, sits and presses the button at a person's pace.
+    await expect(studio.getByRole('status')).toContainText(label, { timeout: limit(15000) });
     await page.keyboard.press('Escape');
     await expect(viewport).toBeFocused();
     await expect(studio.getByRole('button', { name: 'Leave' })).toHaveCount(0);
@@ -230,7 +255,7 @@ test('the plaza supports walking, fast travel, four building panels, and Escape 
   const movement = studio.getByRole('group', { name: 'Plaza movement area' });
   const map = studio.getByRole('navigation', { name: 'Plaza map' });
   await expect(movement).toBeFocused();
-  await expect(studio.getByText('WASD or arrows to walk. Drag to look. Press E at a door.')).toBeVisible({ timeout: limit(15000) });
+  await expect(studio.getByText('WASD or arrows to walk. Shift to sprint. Drag to look. Press E at a door.')).toBeVisible({ timeout: limit(15000) });
   await page.keyboard.down('w');
   try {
     await expect(studio.getByRole('button', { name: 'Enter Institute' })).toBeVisible({ timeout: limit(12000) });
@@ -420,7 +445,8 @@ test('at a room door the E key is shown on the button it presses', async ({ page
   await expect(plaza.getByRole('button', { name: 'Enter Workshop' })).toBeVisible();
 });
 
-test('campus art loads after the handoff and a failed GLB leaves the plaza playable', async ({ page }) => {
+test('a data-saving visitor fetches the campus only on the way in, and a failed GLB leaves the plaza playable', async ({ page }) => {
+  await page.addInitScript(() => { Object.defineProperty(navigator, 'connection', { value: { saveData: true } }); });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   let requests = 0;
   await page.route('**/assets/campus-*.glb', (route) => {
@@ -475,7 +501,7 @@ test('clicking the 3D computer initiates the handoff', async ({ page }) => {
     }
     throw new Error('No interior point on the computer was under the pointer.');
   }).toPass({ timeout: limit(25000) });
-  await expect(studio.getByRole('group', { name: 'Plaza movement area' })).toBeFocused();
+  await expect(studio.getByRole('group', { name: 'Plaza movement area' })).toBeFocused({ timeout: limit(20000) });
 });
 
 test('opting in to sound plays the startup cue and stays muted after reload', async ({ page }) => {
@@ -545,7 +571,7 @@ test('the high quality plaza compiles its shaders and reflects again on a second
   const enter = studio.getByRole('button', { name: 'Enter Srujan Universe' });
   const plaza = studio.getByRole('region', { name: 'Plaza', exact: true });
 
-  // The stone ahead of the avatar mirrors lit windows, so it holds bright warm pixels.
+  // The stone ahead of the avatar mirrors lit windows. About 15% of it is this bright, and under 1% without the mirror.
   const brightStone = async () => {
     const png = await plaza.locator('canvas').screenshot({ scale: 'css' });
     return page.evaluate(async (base64) => {
@@ -556,15 +582,30 @@ test('the high quality plaza compiles its shaders and reflects again on a second
       context.drawImage(image, 0, 0);
       const { data } = context.getImageData(image.width * 0.42, image.height * 0.54, image.width * 0.2, image.height * 0.12);
       let bright = 0;
-      for (let i = 0; i < data.length; i += 4) if ((data[i] ?? 0) > 200) bright++;
+      for (let i = 0; i < data.length; i += 4) if ((data[i] ?? 0) > 140) bright++;
       return bright / (data.length / 4);
     }, png.toString('base64'));
   };
 
+  // Largest change in average brightness between frames drawn one after another. A still view changes by about 0.01 of 255.
+  const flicker = () => plaza.locator('canvas').evaluate(async (canvas) => {
+    const frame = () => new Promise<number>((resolve) => { requestAnimationFrame(() => {
+      const context = new OffscreenCanvas(320, 180).getContext('2d');
+      if (!context) throw new Error('Unable to sample the plaza.');
+      context.drawImage(canvas as HTMLCanvasElement, 0, 0, 320, 180);
+      const { data } = context.getImageData(0, 0, 320, 180);
+      resolve(data.reduce((sum, value) => sum + value, 0) / data.length);
+    }); });
+    const levels: number[] = [];
+    while (levels.length < 6) levels.push(await frame());
+    return Math.max(...levels.slice(1).map((level, index) => Math.abs(level - levels[index]!)));
+  });
+
   for (const visit of [1, 2]) {
     await enter.click({ timeout: limit(15000) });
-    await expect(plaza.getByText('WASD or arrows to walk. Drag to look. Press E at a door.')).toBeVisible({ timeout: limit(15000) });
-    await expect.poll(brightStone, { message: `reflections on visit ${visit}`, timeout: limit(10000) }).toBeGreaterThan(0.02);
+    await expect(plaza.getByText('WASD or arrows to walk. Shift to sprint. Drag to look. Press E at a door.')).toBeVisible({ timeout: limit(15000) });
+    await expect.poll(brightStone, { message: `reflections on visit ${visit}`, timeout: limit(10000) }).toBeGreaterThan(0.05);
+    await expect.poll(flicker, { message: `steady shadows on visit ${visit}`, timeout: limit(10000) }).toBeLessThan(0.1);
     await studio.getByRole('button', { name: 'Leave' }).click();
     await studio.getByRole('button', { name: 'Release movement' }).click();
   }

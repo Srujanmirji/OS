@@ -1,14 +1,15 @@
 import { Component, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent, ReactNode } from 'react';
 import type { Input } from '../character/movement';
-import { transition } from '../interactions/sequence';
+import { isArriving, transition } from '../interactions/sequence';
 import type { Advance, Phase, Sequence } from '../interactions/sequence';
 import type { Interaction } from '../world/StudioCanvas';
-import { SrujanUniverse } from '../universe/SrujanUniverse';
-import { useStudioQuality } from '../preferences/useStudioQuality';
+import { prepareUniverse, SrujanUniverse } from '../universe/SrujanUniverse';
+import { dataSaving, useStudioQuality } from '../preferences/useStudioQuality';
 import { parseQuality } from '../preferences/quality';
 import { useStudioSound } from './useStudioSound';
 import { portfolio } from '../content/portfolio';
+import { ControlsHint, useControlsHint } from './ControlsHint';
 
 const StudioCanvas = lazy(() => import('../world/StudioCanvas'));
 const moveKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'KeyQ', 'KeyR']);
@@ -20,8 +21,8 @@ class StudioBoundary extends Component<{ onFailure: () => void; children: ReactN
   render() { return this.state.failed ? null : this.props.children; }
 }
 
-// Real-time limits for a stalled phase. The one-click walk can cross the whole room.
-const WATCHDOG_MS: Partial<Record<Phase, number>> = { loading: 12000, align: 12000 };
+// Real-time limit for a stalled phase. A slow renderer needs several seconds for each clip and for the walk across the room.
+const WATCHDOG_MS = 12000;
 
 const phaseMessages: Partial<Record<Phase, string>> = {
   align: 'Moving to the chair…',
@@ -54,6 +55,7 @@ export function StudioEntry() {
   const returnToEntry = useRef(false);
   const reducedMotion = useRef(false);
   const [active, setActive] = useState(false);
+  const help = useControlsHint('studio', active && stage === 'explore');
 
   const release = useCallback(() => {
     const controls = input.current;
@@ -184,13 +186,13 @@ export function StudioEntry() {
     const { token } = sequence.current;
     // The render loop normally completes the return. A suspended canvas
     // must still release the transition and give control back to the page.
-    const timeout = window.setTimeout(() => advance({ type: 'complete', phase: 'exit', token }), 3000);
+    const timeout = window.setTimeout(() => advance({ type: 'complete', phase: 'exit', token }), 4000);
     return () => window.clearTimeout(timeout);
   }, [stage, advance]);
 
   useEffect(() => {
     if (hidden || !inView || stage === 'waiting' || stage === 'explore' || stage === 'fallback' || stage === 'universe' || stage === 'exit') return;
-    const timeout = window.setTimeout(fail, WATCHDOG_MS[stage] ?? 6000);
+    const timeout = window.setTimeout(fail, WATCHDOG_MS);
     return () => window.clearTimeout(timeout);
   }, [stage, fail, hidden, inView]);
 
@@ -219,6 +221,7 @@ export function StudioEntry() {
     }
     if (!moveKeys.has(event.code) || event.altKey || event.metaKey || event.ctrlKey) return;
     event.preventDefault();
+    help.moved();
     input.current.keys.add(event.code);
   }
 
@@ -255,7 +258,18 @@ export function StudioEntry() {
     input.current.stickX = input.current.stickY = 0;
   }
 
-  function handleEscape(event: KeyboardEvent<HTMLElement>) {
+  function skip() {
+    restoreControls.current = false;
+    advance({ type: 'skip' });
+  }
+
+  function handleShortcut(event: KeyboardEvent<HTMLElement>) {
+    if (isArriving(stage) && event.code === 'KeyE' && !event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey) {
+      event.preventDefault();
+      skip();
+      return;
+    }
+    if (active && stage === 'explore' && help.onKey(event)) return;
     if (event.key !== 'Escape') return;
     if (stage === 'universe') advance({ type: 'exit' });
     else if (stage === 'explore' && input.current.active) stopWalking();
@@ -271,10 +285,15 @@ export function StudioEntry() {
   // Phones keep the lighter plaza unless the visitor asks for High.
   const plazaQuality = mode === 'auto' && window.matchMedia('(pointer: coarse)').matches ? 'low' : quality;
 
+  // Fetched once the studio stands, so the plaza opens finished however quickly the visitor goes. On a metered line it waits for the click.
+  useEffect(() => {
+    if (stage === 'align' || (stage === 'explore' && !dataSaving())) prepareUniverse(plazaQuality);
+  }, [stage, plazaQuality]);
+
   return (
     <section
       ref={section} id="studio" className="studio" aria-labelledby="studio-title" tabIndex={-1}
-      data-entry={atEntry || undefined} onKeyDown={handleEscape}
+      data-entry={atEntry || undefined} onKeyDown={handleShortcut}
     >
       <header className="studio-bar">
         <h2 id="studio-title">Srujan Universe</h2>
@@ -354,6 +373,9 @@ export function StudioEntry() {
         <p className="studio-phase" role="status">The 3D studio is unavailable. <a href="#quick-access">Skip to info</a>.</p>
       )}
       {phaseMessages[stage] && <p className="studio-phase" role="status">{phaseMessages[stage]}</p>}
+      {isArriving(stage) && (
+        <button type="button" className="studio-button studio-skip" onClick={skip}><kbd aria-hidden="true">E</kbd>Skip</button>
+      )}
       {atEntry && (
         <div className="studio-entry">
           <p className="studio-entry-name">{portfolio.name}</p>
@@ -385,6 +407,7 @@ export function StudioEntry() {
           onPointerDown={(event) => {
             if (joystick.current) return;
             event.preventDefault();
+            help.moved();
             event.currentTarget.setPointerCapture(event.pointerId);
             joystick.current = { id: event.pointerId, owner: event.currentTarget };
             steer(event);
@@ -400,14 +423,7 @@ export function StudioEntry() {
       {stage === 'explore' && (
         <div className="studio-hud">
           <p className="studio-feedback" role="status">{hint || (active && eligible ? 'Computer in reach.' : '')}</p>
-          <p id="studio-controls" className="world-hint">
-            {active ? (
-              <>
-                <span className="studio-keyboard-hint">WASD or arrows to walk. Hold Shift to run. Q/R to turn in place. Drag to look. E to use the computer. Esc to release.</span>
-                <span className="studio-touch-hint">Drag the movement pad to walk. Drag the view to look.</span>
-              </>
-            ) : propFallback ? 'Some studio art could not load. Using greybox pieces.' : ''}
-          </p>
+          {!active && propFallback && <p className="world-hint">Some studio art could not load. Using greybox pieces.</p>}
           {active && (
             <div ref={actions} className="studio-actions">
               <button
@@ -428,6 +444,12 @@ export function StudioEntry() {
             </div>
           )}
         </div>
+      )}
+      {active && stage === 'explore' && (
+        <ControlsHint id="studio-controls" shown={help.shown} onToggle={help.toggle}>
+          <span className="studio-keyboard-hint">WASD or arrows to walk. Hold Shift to run. Q/R to turn in place. Drag to look. E to use the computer. Esc to release.</span>
+          <span className="studio-touch-hint">Drag the movement pad to walk. Drag the view to look.</span>
+        </ControlsHint>
       )}
     </section>
   );

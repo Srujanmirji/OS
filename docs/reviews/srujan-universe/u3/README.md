@@ -1,5 +1,7 @@
 # U3 campus art review
 
+> Replaced by the textured campus in `art/source/blender/campus-v2/`. The figures below describe the old `campus.glb`. `scripts/export-blender-universe.sh` and the manifest now build and describe the new campus.
+
 The After Hours campus uses a basalt plaza with bronze inlays and a lit path to each entrance. Institute has a limestone colonnade, Company a graphite and glass tower, Workshop a brick frontage with broad illuminated bays, and Contact a compact pavilion with a beacon. Planting and a distant skyline frame the routes without crossing the paths.
 
 [Blender overview](overview.jpg) · [1280 px plaza](plaza-1280.jpg) · [375 px plaza](plaza-375.jpg) · [Compact project panel](panel-375.jpg)

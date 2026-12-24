@@ -1,0 +1,975 @@
+{
+ "id": "institute",
+ "size": [
+  9.6,
+  4.1,
+  9.6
+ ],
+ "solids": [
+  {
+   "half": [
+    0.33,
+    0.41,
+    0.17
+   ],
+   "position": [
+    -4.47,
+    0.41,
+    -4.63
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    0.33,
+    1.19,
+    0.17
+   ],
+   "position": [
+    -4.47,
+    2.01,
+    -4.63
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    0.33,
+    0.41,
+    0.17
+   ],
+   "position": [
+    -1.49,
+    0.41,
+    -4.63
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    0.33,
+    1.19,
+    0.17
+   ],
+   "position": [
+    -1.49,
+    2.01,
+    -4.63
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    0.33,
+    0.41,
+    0.17
+   ],
+   "position": [
+    1.49,
+    0.41,
+    -4.63
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    0.33,
+    1.19,
+    0.17
+   ],
+   "position": [
+    1.49,
+    2.01,
+    -4.63
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    0.33,
+    0.41,
+    0.17
+   ],
+   "position": [
+    4.47,
+    0.41,
+    -4.63
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    0.33,
+    1.19,
+    0.17
+   ],
+   "position": [
+    4.47,
+    2.01,
+    -4.63
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    1.16,
+    0.41,
+    0.17
+   ],
+   "position": [
+    -2.98,
+    0.41,
+    -4.63
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    1.16,
+    0.41,
+    0.17
+   ],
+   "position": [
+    0,
+    0.41,
+    -4.63
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    1.16,
+    0.41,
+    0.17
+   ],
+   "position": [
+    2.98,
+    0.41,
+    -4.63
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    0.2,
+    0.47,
+    0.2
+   ],
+   "position": [
+    1.49,
+    0.47,
+    -4.02
+   ],
+   "turn": 0.16
+  },
+  {
+   "half": [
+    0.81,
+    0.41,
+    0.17
+   ],
+   "position": [
+    4.63,
+    0.41,
+    -3.62
+   ],
+   "turn": -1.5708
+  },
+  {
+   "half": [
+    0.81,
+    1.19,
+    0.17
+   ],
+   "position": [
+    4.63,
+    2.01,
+    -3.62
+   ],
+   "turn": -1.5708
+  },
+  {
+   "half": [
+    0.81,
+    0.41,
+    0.17
+   ],
+   "position": [
+    4.63,
+    0.41,
+    -2
+   ],
+   "turn": -1.5708
+  },
+  {
+   "half": [
+    0.81,
+    1.19,
+    0.17
+   ],
+   "position": [
+    4.63,
+    2.01,
+    -2
+   ],
+   "turn": -1.5708
+  },
+  {
+   "half": [
+    0.81,
+    0.41,
+    0.17
+   ],
+   "position": [
+    4.63,
+    0.41,
+    -0.38
+   ],
+   "turn": -1.5708
+  },
+  {
+   "half": [
+    0.81,
+    1.19,
+    0.17
+   ],
+   "position": [
+    4.63,
+    2.01,
+    -0.38
+   ],
+   "turn": -1.5708
+  },
+  {
+   "half": [
+    0.81,
+    0.41,
+    0.17
+   ],
+   "position": [
+    4.63,
+    0.41,
+    1.24
+   ],
+   "turn": -1.5708
+  },
+  {
+   "half": [
+    0.81,
+    1.19,
+    0.17
+   ],
+   "position": [
+    4.63,
+    2.01,
+    1.24
+   ],
+   "turn": -1.5708
+  },
+  {
+   "half": [
+    0.176,
+    1.56,
+    0.013
+   ],
+   "position": [
+    4.624,
+    1.56,
+    2.063
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    0.25,
+    0.65,
+    0.195
+   ],
+   "position": [
+    3.8122,
+    0.65,
+    -2.2
+   ],
+   "turn": -1.5708
+  },
+  {
+   "half": [
+    0.25,
+    1.4,
+    0.234
+   ],
+   "position": [
+    4.171,
+    1.4,
+    -2.2
+   ],
+   "turn": -1.5708
+  },
+  {
+   "half": [
+    0.81,
+    0.59,
+    0.23
+   ],
+   "position": [
+    4.57,
+    0.59,
+    3.55
+   ],
+   "turn": -1.5708
+  },
+  {
+   "half": [
+    0.1292,
+    0.081,
+    0.09
+   ],
+   "position": [
+    4.26,
+    0.897,
+    3.6792
+   ],
+   "turn": -1.5708
+  },
+  {
+   "half": [
+    1.1,
+    0.38,
+    0.1
+   ],
+   "position": [
+    -4.7,
+    0.38,
+    1.35
+   ],
+   "turn": 1.5708
+  },
+  {
+   "half": [
+    1.1,
+    0.38,
+    0.1
+   ],
+   "position": [
+    -4.7,
+    0.38,
+    -2.35
+   ],
+   "turn": 1.5708
+  },
+  {
+   "half": [
+    0.68,
+    1.5,
+    0.17
+   ],
+   "position": [
+    -4.63,
+    1.5,
+    -0.5
+   ],
+   "turn": 1.5708
+  },
+  {
+   "half": [
+    0.95,
+    0.56,
+    0.16
+   ],
+   "position": [
+    -3.3,
+    0.56,
+    4.64
+   ],
+   "turn": 3.14159
+  },
+  {
+   "half": [
+    0.12,
+    0.4,
+    0.12
+   ],
+   "position": [
+    1.28,
+    0.4,
+    4.52
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    1.25,
+    0.37,
+    0.5
+   ],
+   "position": [
+    -2.4,
+    0.37,
+    -0.25
+   ],
+   "turn": 1.5708
+  },
+  {
+   "half": [
+    1.25,
+    0.37,
+    0.5
+   ],
+   "position": [
+    2.4,
+    0.37,
+    -0.25
+   ],
+   "turn": 1.5708
+  },
+  {
+   "half": [
+    0.23,
+    0.45,
+    0.25
+   ],
+   "position": [
+    3.12,
+    0.45,
+    0.3788
+   ],
+   "turn": -1.5108
+  },
+  {
+   "half": [
+    0.23,
+    0.45,
+    0.25
+   ],
+   "position": [
+    3.06,
+    0.45,
+    -0.919
+   ],
+   "turn": -1.6208
+  },
+  {
+   "half": [
+    0.23,
+    0.45,
+    0.25
+   ],
+   "position": [
+    1.5805,
+    0.45,
+    -0.2956
+   ],
+   "turn": 1.7908
+  },
+  {
+   "half": [
+    0.23,
+    0.45,
+    0.25
+   ],
+   "position": [
+    -3.0799,
+    0.45,
+    0.3184
+   ],
+   "turn": 1.4908
+  },
+  {
+   "half": [
+    0.23,
+    0.45,
+    0.25
+   ],
+   "position": [
+    -3.1799,
+    0.45,
+    -0.8576
+   ],
+   "turn": 1.6908
+  },
+  {
+   "half": [
+    0.23,
+    0.45,
+    0.25
+   ],
+   "position": [
+    -1.74,
+    0.45,
+    -0.28
+   ],
+   "turn": -1.5708
+  },
+  {
+   "half": [
+    0.42,
+    0.4,
+    0.43
+   ],
+   "position": [
+    -4.05,
+    0.4,
+    3.05
+   ],
+   "turn": 1.7908
+  },
+  {
+   "half": [
+    0.42,
+    0.4,
+    0.43
+   ],
+   "position": [
+    -2.85,
+    0.4,
+    3.78
+   ],
+   "turn": 2.79159
+  },
+  {
+   "half": [
+    0.243,
+    0.25,
+    0.243
+   ],
+   "position": [
+    -3.85,
+    0.25,
+    3.95
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    0.14,
+    0.81,
+    0.14
+   ],
+   "position": [
+    -4.45,
+    0.81,
+    4.1
+   ],
+   "turn": 0
+  }
+ ],
+ "spots": {
+  "Panel 1": {
+   "position": [
+    -2.98,
+    0,
+    -2.89
+   ],
+   "radius": 1.3,
+   "yaw": 0
+  },
+  "Panel 2": {
+   "position": [
+    0,
+    0,
+    -2.89
+   ],
+   "radius": 1.3,
+   "yaw": 0
+  },
+  "Panel 3": {
+   "position": [
+    2.98,
+    0,
+    -2.89
+   ],
+   "radius": 1.3,
+   "yaw": 0
+  }
+ },
+ "prints": {
+  "Exit": {
+   "position": [
+    0,
+    2.8075,
+    4.789
+   ],
+   "yaw": 3.14159,
+   "width": 1.2,
+   "height": 0.375
+  },
+  "Panel 1": {
+   "position": [
+    -2.98,
+    2.135,
+    -4.634
+   ],
+   "yaw": 0,
+   "width": 1.508,
+   "height": 0.948
+  },
+  "Panel 2": {
+   "position": [
+    0,
+    2.135,
+    -4.634
+   ],
+   "yaw": 0,
+   "width": 1.508,
+   "height": 0.948
+  },
+  "Panel 3": {
+   "position": [
+    2.98,
+    2.135,
+    -4.634
+   ],
+   "yaw": 0,
+   "width": 1.508,
+   "height": 0.948
+  },
+  "Blackboard": {
+   "position": [
+    2.9,
+    1.68,
+    4.789
+   ],
+   "yaw": 3.14159,
+   "width": 2.3,
+   "height": 1.2
+  },
+  "Drawing": {
+   "position": [
+    -3.05,
+    2,
+    4.789
+   ],
+   "yaw": 3.14159,
+   "width": 1.2,
+   "height": 0.8
+  }
+ },
+ "anchors": {
+  "Pane -1": {
+   "position": [
+    -5.02,
+    2.04,
+    1.35
+   ],
+   "yaw": 1.5708
+  },
+  "Pane +2": {
+   "position": [
+    -5.02,
+    2.04,
+    -2.35
+   ],
+   "yaw": 1.5708
+  }
+ },
+ "lights": [
+  {
+   "kind": "point",
+   "position": [
+    2.4,
+    3.19,
+    2.2
+   ],
+   "color": [
+    1,
+    0.84,
+    0.66
+   ],
+   "candela": 7.162
+  },
+  {
+   "kind": "point",
+   "position": [
+    -2.4,
+    3.19,
+    -2.4
+   ],
+   "color": [
+    1,
+    0.84,
+    0.66
+   ],
+   "candela": 7.162
+  },
+  {
+   "kind": "point",
+   "position": [
+    2.4,
+    3.19,
+    -2.4
+   ],
+   "color": [
+    1,
+    0.84,
+    0.66
+   ],
+   "candela": 7.162
+  },
+  {
+   "kind": "spot",
+   "position": [
+    0,
+    3.08,
+    -0.2
+   ],
+   "color": [
+    1,
+    0.84,
+    0.66
+   ],
+   "candela": 31.831,
+   "target": [
+    0,
+    0.86,
+    -0.2
+   ],
+   "angle": 1.2741,
+   "penumbra": 0.35,
+   "key": true
+  }
+ ],
+ "finishes": {
+  "Plaster": {
+   "color": "#ffffff",
+   "roughness": 0.93,
+   "map": "plaster-d",
+   "normalMap": "plaster-n",
+   "normalScale": 0.45
+  },
+  "Brass": {
+   "color": "#b08a4e",
+   "roughness": 0.42,
+   "metalness": 0.9,
+   "armMap": "metal-arm"
+  },
+  "Black metal": {
+   "color": "#1d1c1c",
+   "roughness": 0.62,
+   "metalness": 0.35,
+   "armMap": "metal-arm"
+  },
+  "Enamel": {
+   "color": "#ffffff",
+   "roughness": 0.42,
+   "armMap": "metal-arm"
+  },
+  "Plastic": {
+   "color": "#ffffff",
+   "roughness": 0.55
+  },
+  "Ceramic": {
+   "color": "#ffffff",
+   "roughness": 0.28
+  },
+  "Paper": {
+   "color": "#ffffff",
+   "roughness": 0.95
+  },
+  "Books": {
+   "color": "#ffffff",
+   "roughness": 0.82,
+   "map": "books-d"
+  },
+  "Leaf": {
+   "color": "#ffffff",
+   "roughness": 0.55,
+   "map": "leaf-d",
+   "doubleSided": true
+  },
+  "Print": {
+   "color": "#ffffff",
+   "roughness": 0.9
+  },
+  "Bulb": {
+   "color": "#ffd9a6",
+   "glow": 5
+  },
+  "Lamp shade": {
+   "color": "#ffc987",
+   "glow": 1.25,
+   "map": "fabric-d"
+  },
+  "Sign": {
+   "color": "#ffffff",
+   "glow": 1,
+   "exact": true
+  },
+  "Glass": {
+   "color": "#9fb4bf",
+   "roughness": 0.05,
+   "opacity": 0.12
+  },
+  "Smoked oak": {
+   "color": "#ffffff",
+   "roughness": 0.96,
+   "map": "institute-wood-d",
+   "normalMap": "institute-wood-n",
+   "normalScale": 0.6,
+   "armMap": "institute-wood-arm"
+  },
+  "Dry oak": {
+   "color": "#ffffff",
+   "roughness": 1.4,
+   "map": "institute-wood-d",
+   "normalMap": "institute-wood-n",
+   "normalScale": 0.7,
+   "armMap": "institute-wood-arm"
+  },
+  "Shelf back": {
+   "color": "#ffffff",
+   "roughness": 0.95,
+   "map": "institute-wood-d"
+  },
+  "Page": {
+   "color": "#ffffff",
+   "roughness": 1,
+   "map": "institute-page-d"
+  },
+  "Old walnut": {
+   "color": "#94797a",
+   "roughness": 0.62,
+   "map": "institute-wood-d",
+   "normalMap": "institute-wood-n",
+   "normalScale": 0.4,
+   "armMap": "institute-wood-arm"
+  },
+  "Waxed parquet": {
+   "color": "#ffffff",
+   "roughness": 1,
+   "map": "parquet-d",
+   "normalMap": "parquet-n",
+   "normalScale": 0.6,
+   "armMap": "institute-parquet-arm"
+  },
+  "Old paint": {
+   "color": "#ffffff",
+   "roughness": 1,
+   "normalMap": "institute-wood-n",
+   "normalScale": 0.2,
+   "armMap": "institute-wood-arm"
+  },
+  "Tan hide": {
+   "color": "#ffffff",
+   "roughness": 1,
+   "map": "institute-leather-d",
+   "normalMap": "institute-leather-n",
+   "normalScale": 0.8,
+   "armMap": "institute-leather-arm"
+  },
+  "Distemper": {
+   "color": "#ffffff",
+   "roughness": 0.95,
+   "map": "institute-wall-d",
+   "normalMap": "plaster-n",
+   "normalScale": 0.3
+  },
+  "Street": {
+   "color": "#ffffff",
+   "glow": 1.25,
+   "exact": true,
+   "map": "institute-outlook-d"
+  },
+  "Old carpet": {
+   "color": "#ffffff",
+   "roughness": 1,
+   "map": "institute-rug-d"
+  },
+  "Wool": {
+   "color": "#ffffff",
+   "roughness": 1,
+   "map": "fabric-d"
+  },
+  "Opal glass": {
+   "color": "#ffdcae",
+   "glow": 1.7
+  }
+ },
+ "tiers": {
+  "high": {
+   "lightmap": 2048,
+   "texelsPerMetre": 57.8
+  },
+  "low": {
+   "lightmap": 1024,
+   "texelsPerMetre": 24.1
+  }
+ },
+ "licences": {
+  "books-d": {
+   "licence": "project",
+   "source": "Generated by art/source/blender/rooms-v2/textures.py"
+  },
+  "fabric-d": {
+   "licence": "CC0-1.0",
+   "source": "https://polyhaven.com/a/terlenka"
+  },
+  "institute-leather-arm": {
+   "licence": "CC0-1.0",
+   "source": "https://polyhaven.com/a/brown_leather"
+  },
+  "institute-leather-d": {
+   "licence": "CC0-1.0",
+   "source": "https://polyhaven.com/a/brown_leather"
+  },
+  "institute-leather-n": {
+   "licence": "CC0-1.0",
+   "source": "https://polyhaven.com/a/brown_leather"
+  },
+  "institute-outlook-d": {
+   "licence": "project",
+   "source": "This project's own plaza, photographed in the game by institute_outlook.mjs"
+  },
+  "institute-page-d": {
+   "licence": "project",
+   "source": "Generated by art/source/blender/rooms-v2/institute_textures.py"
+  },
+  "institute-parquet-arm": {
+   "licence": "project",
+   "source": "Generated by art/source/blender/rooms-v2/institute_textures.py"
+  },
+  "institute-rug-d": {
+   "licence": "project",
+   "source": "Generated by art/source/blender/rooms-v2/institute_textures.py"
+  },
+  "institute-wall-d": {
+   "licence": "project",
+   "source": "Generated by art/source/blender/rooms-v2/institute_textures.py"
+  },
+  "institute-wood-arm": {
+   "licence": "project",
+   "source": "Generated by art/source/blender/rooms-v2/institute_textures.py"
+  },
+  "institute-wood-d": {
+   "licence": "CC0-1.0",
+   "source": "https://polyhaven.com/a/american_walnut_veneer, redrawn by art/source/blender/rooms-v2/institute_textures.py"
+  },
+  "institute-wood-n": {
+   "licence": "CC0-1.0",
+   "source": "https://polyhaven.com/a/american_walnut_veneer, redrawn by art/source/blender/rooms-v2/institute_textures.py"
+  },
+  "leaf-d": {
+   "licence": "project",
+   "source": "Generated by art/source/blender/rooms-v2/textures.py"
+  },
+  "metal-arm": {
+   "licence": "project",
+   "source": "Generated by art/source/blender/rooms-v2/textures.py"
+  },
+  "parquet-d": {
+   "licence": "CC0-1.0",
+   "source": "https://polyhaven.com/a/american_walnut_veneer"
+  },
+  "parquet-n": {
+   "licence": "CC0-1.0",
+   "source": "https://polyhaven.com/a/american_walnut_veneer"
+  },
+  "plaster-d": {
+   "licence": "project",
+   "source": "Generated by art/source/blender/rooms-v2/textures.py"
+  },
+  "plaster-n": {
+   "licence": "project",
+   "source": "Generated by art/source/blender/rooms-v2/textures.py"
+  }
+ }
+}

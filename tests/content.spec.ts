@@ -30,6 +30,9 @@ test('case study metadata validates readable sections, safe links, and accessibl
   const withProject = (value: unknown) => parsePortfolio({ schemaVersion: 1, name: 'Example Author', projects: [value] });
   expect(withProject(project).projects[0]).toMatchObject({ image, stack: ['TypeScript'] });
   expect(() => withProject({ ...project, image: { ...image, src: '/projects/../resume.png' } })).toThrow(/local PNG/);
+  const screen = { ...image, src: '/projects/example.webp' };
+  expect(withProject({ ...project, gallery: [screen], highlights: ['One fact.'] }).projects[0]).toMatchObject({ gallery: [screen], highlights: ['One fact.'] });
+  expect(() => withProject({ ...project, gallery: [{ ...screen, src: 'https://example.org/screen.webp' }] })).toThrow(/local PNG/);
   expect(() => withProject({ ...project, image: { ...image, alt: '' } })).toThrow(/description/);
   expect(() => withProject({ ...project, links: [{ label: 'Repo', href: 'https://name:secret@example.org' }] })).toThrow(/credentials/);
 });

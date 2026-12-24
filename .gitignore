@@ -10,3 +10,7 @@ test-results/
 .DS_Store
 
 .vercel/
+
+# Unpacked campus export; scripts/pack-campus.mjs writes the shipped file
+art/exports/universe/campus-raw.glb
+__pycache__/

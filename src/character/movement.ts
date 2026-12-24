@@ -1,16 +1,26 @@
 import type { useRapier } from '@react-three/rapier';
 import { STEP } from '../world/room';
+import { INDOOR_WEIGHT, stepVelocity, WALK_SPEED } from './locomotion';
+import type { Weight } from './locomotion';
 
 type World = ReturnType<typeof useRapier>['world'];
 type Body = ReturnType<World['createRigidBody']>;
 type Collider = ReturnType<World['createCollider']>;
 type Controller = ReturnType<World['createCharacterController']>;
 
-export const WALK_SPEED = 1.7;
-export const RUN_SPEED = 2.65;
+export { RUN_SPEED, WALK_SPEED } from './locomotion';
 
 export function wantsRun(input: Input) {
   return input.active && (input.keys.has('ShiftLeft') || input.keys.has('ShiftRight'));
+}
+
+/**
+ * Browsers can lose a key-up, most often when both Shift keys are down. Every key event
+ * says whether Shift is held, so listen to that instead and he can never be stuck running.
+ */
+export function noteShift(keys: Set<string>, held: boolean) {
+  if (held) keys.add('ShiftLeft');
+  else keys.delete('ShiftLeft');
 }
 
 export function turnDirection(input: Input) {
@@ -49,11 +59,12 @@ export function stepCapsule(
   state: ReturnType<typeof createMotionState>,
   input: Input,
   speed = WALK_SPEED,
+  weight: Weight = INDOOR_WEIGHT,
 ) {
   const direction = movementInput(input);
-  const acceleration = 1 - Math.exp(-14 * STEP);
-  state.vx = input.active ? state.vx + (direction.x * speed - state.vx) * acceleration : 0;
-  state.vz = input.active ? state.vz + (direction.z * speed - state.vz) * acceleration : 0;
+  [state.vx, state.vz] = input.active
+    ? stepVelocity(state.vx, state.vz, direction.x * speed, direction.z * speed, weight, STEP)
+    : [0, 0];
   state.vy = controller.computedGrounded() ? -0.7 : Math.max(-12, state.vy - 9.81 * STEP);
 
   controller.computeColliderMovement(collider, {

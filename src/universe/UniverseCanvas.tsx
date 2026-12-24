@@ -1,43 +1,79 @@
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
 import { CapsuleCollider, CuboidCollider, Physics, RigidBody, useBeforePhysicsStep, useRapier } from '@react-three/rapier';
 import type { RapierCollider, RapierRigidBody } from '@react-three/rapier';
-import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { Box3, CanvasTexture, MathUtils, Raycaster, Vector2, Vector3 } from 'three';
+import { Suspense, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Box3, CanvasTexture, Raycaster, Vector2, Vector3 } from 'three';
 import type { Group, PerspectiveCamera } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import campusUrl from '../../art/exports/universe/campus.glb?url';
-import { createMotionState, stepCapsule } from '../character/movement';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import campusUrl from '../../art/exports/universe/campus-v2.glb?url';
+import colliderBoxes from '../../art/exports/universe/campus-colliders.json';
+import { boomLift, ROOMY, runningFov, stepBoom, stepRecentre, swingAside } from '../character/followCamera';
+import {
+  damp, facingGoal, INDOOR_WEIGHT, PLAZA_SPEED, PLAZA_WEIGHT, plazaPace, SPRINT_SPEED, STROLL_SPEED, stepFacing, stepPace, stepSpring, turnThrottle, isNewCommand,
+} from '../character/locomotion';
+import { createMotionState, movementInput, stepCapsule, wantsRun } from '../character/movement';
 import type { Input } from '../character/movement';
-import { AnimatedAvatar } from '../world/AnimatedAvatar';
-import type { AvatarSample } from '../world/AnimatedAvatar';
-import { StudioAsset } from '../world/StudioAsset';
+import { AnimatedAvatar, AvatarArrival, createAvatarSample } from '../world/AnimatedAvatar';
+import { PictureLoader } from '../world/PictureLoader';
+import { HoldScene, StudioAsset, usePatience } from '../world/StudioAsset';
+import { usePrecompile } from '../world/usePrecompile';
+import { Effects, PLAZA_LOOK, ROOM_LOOK } from '../world/Effects';
+import { Grade } from '../world/grade';
 import { StudioQuality } from '../world/StudioQuality';
 import type { Quality } from '../preferences/quality';
-import { STRIDE_LENGTH } from '../world/avatar-fit';
+import { AVATAR_FRAME } from '../world/avatar-fit';
 import { CAPSULE_CENTER, CAPSULE_HALF_SEGMENT, CAPSULE_RADIUS, STEP } from '../world/room';
 import type { Point } from '../world/room';
 import { buildingById, buildings, doorstep, lamps, nearestDoor, planting } from './buildings';
 import type { Building, BuildingId, UniverseLink } from './buildings';
-import { dressCampus } from './campusMaterials';
+import { breeze, campusMapUrls, applyFinishes } from './campusTextures';
+import { wetStone } from './campusMaterials';
 import { Dusk, WetStoneMirror } from './Dusk';
-import { arrivalPoint, interiors, Room, RoomFloor, spotAt } from './interiors';
+import { arrivalPoint, interiors, Room, ROOM_FLOOR, RoomFloor, spotAt } from './interiors';
+import { doors, handleAt, handOf, momentOf, returningAt, startEntering, startLeaving, treadAt, WALK_IN_TIME, walkInLeft } from './entrance';
+import type { Passage, Phase, SwingDoor } from './entrance';
+import { hangDoors, hasDoor, makeEntranceCamera, makeSpill, setDoor, setGlow, toLocal, toWorld } from './entranceStage';
+import { preloadRoom } from './interiors/shellFiles';
 import { PlazaLife } from './PlazaLife';
 import { makeSign } from './sign';
 
-const PLAZA_SPEED = 3.2;
+/** Buildings he has been in since the page opened. */
+const visited = new Set<BuildingId>();
 const WORLD_EDGE = 40;
 const CAMERA_DISTANCE = 4.9;
-const CAMERA_SHOULDER = 0.5;
-// Portrait screens stand further back and look lower, lifting the avatar above the controls.
-const PORTRAIT_DISTANCE = 6;
+const CAMERA_SHOULDER = 0.62;
+// Portrait screens stand far enough back to fit a whole sign, and look lower, lifting the avatar above the controls.
+const PORTRAIT_DISTANCE = 7.1;
 const PORTRAIT_AIM_DROP = 0.6;
 const ROOM_CAMERA_DISTANCE = 3.4;
-const ROOM_AIM_DROP = 0.25;
+const ROOM_AIM_DROP = 0.42;
+// Keeps the feet above the plaza map.
+const AIM_DROP = 0.18;
 const FOV = 52;
+const UP = new Vector3(0, 1, 0);
+/** The controller keeps the body about this far off its colliders. */
+const CONTROLLER_GAP = 0.02;
+// The drawn body never trails the physics by more than a step, which is well under this.
+const TELEPORT_GAP = 0.25;
+const CAMERA_RADIUS = 0.2;
+// Lamp posts and saplings are too thin to pull the camera in for.
+const SLIM = 0.2;
+const GLANCE_RANGE = 7;
 // A wall stops the camera backing off indoors, so tall screens widen the lens instead.
 const PORTRAIT_ROOM_FOV = 70;
+/** Longest step a walk through a door takes in one frame. Slow machines skip ahead instead of dragging it out. */
+const LONGEST_FRAME = 0.25;
+/** This far out from a front, he stands outside its collider. */
+const CLEAR_OF_WALL = 0.45;
 const SPAWN: Point = [0, 0, 4];
-const SIGNPOST: Point = [-2.6, 0, 0];
+const SIGNPOST: Point = [-6.9, 0, -3.6];
+// The camera's sphere cast starts 1.45 m up. Boxes that end below it stop the visitor but never jerk the view in.
+const SLIM_HALF_HEIGHT = 0.6;
+/** Planters, benches, bollards, bins, trees, shrubs, the signpost and the bike rack, written by the campus build. */
+const obstacles = colliderBoxes as unknown as { position: Point; half: Point; yaw: number }[];
+// Finger plates on the post, in the order of the buildings. The lowest hangs above the follow camera.
+const BOARD_HEIGHTS = [3.93, 3.52, 3.11, 2.7];
 const palette = { ground: '#323f35', plaza: '#4a4740', path: '#3f3c38', door: '#ff6a00', glass: '#ffd29a' };
 
 function Roof({ building }: { building: Building }) {
@@ -122,9 +158,9 @@ function BuildingSign({ building }: { building: Building }) {
   useEffect(() => () => sign.dispose(), [sign]);
   return (
     <group position={building.position} rotation={[0, building.facing, 0]}>
-      <mesh position={[0, 3.39, building.size[2] / 2 + 0.328]}>
+      <mesh position={[0, 3.39, building.size[2] / 2 + 0.37]}>
         <planeGeometry args={[3.2, 1]} />
-        <meshBasicMaterial map={sign} toneMapped={false} />
+        <meshBasicMaterial map={sign} toneMapped={false} fog={false} />
       </mesh>
     </group>
   );
@@ -148,9 +184,38 @@ function GreyboxBuilding({ building }: { building: Building }) {
   );
 }
 
-function CampusArt() {
-  const { scene } = useLoader(GLTFLoader, campusUrl);
-  useLayoutEffect(() => dressCampus(scene), [scene]);
+const readMeshopt = (loader: GLTFLoader) => { loader.setMeshoptDecoder(MeshoptDecoder); };
+
+/** Starts the campus download, or does nothing if it has begun already. */
+export function preloadCampus(high: boolean) {
+  useLoader.preload(GLTFLoader, campusUrl, readMeshopt);
+  useLoader.preload(PictureLoader, campusMapUrls(high));
+}
+
+function useCampus(high: boolean) {
+  const urls = useMemo(() => campusMapUrls(high), [high]);
+  preloadCampus(high);
+  return { scene: useLoader(GLTFLoader, campusUrl, readMeshopt).scene, maps: useLoader(PictureLoader, urls) };
+}
+
+/** Goes in a `HoldScene`. A later change of quality loads behind the campus on screen instead. */
+function CampusArrival({ high }: { high: boolean }) {
+  const [first] = useState(high);
+  useCampus(first);
+  return null;
+}
+
+function CampusArt({ high, reducedMotion }: { high: boolean; reducedMotion: () => boolean }) {
+  // A new quality loads behind the current one, so the campus never drops back to its greybox.
+  const tier = useDeferredValue(high);
+  const { scene, maps } = useCampus(tier);
+  const anisotropy = useThree(({ gl }) => gl.capabilities.getMaxAnisotropy());
+  useLayoutEffect(() => applyFinishes(scene, maps, tier, anisotropy), [scene, maps, tier, anisotropy]);
+  useLayoutEffect(() => hangDoors(scene), [scene]);
+  usePrecompile(scene, tier, maps);
+  useFrame((_, delta) => {
+    if (!reducedMotion()) breeze.value += Math.min(delta, 0.05);
+  });
   return <primitive object={scene} />;
 }
 
@@ -165,6 +230,18 @@ function GreyboxCampus() {
           <meshStandardMaterial color={palette.path} />
         </mesh>
       ))}
+      {obstacles.map(({ position, half, yaw }, index) => (
+        <mesh key={`obstacle ${index}`} position={position} rotation={[0, yaw, 0]} scale={2}>
+          <boxGeometry args={half} />
+          <meshStandardMaterial color={palette.path} />
+        </mesh>
+      ))}
+      {[SIGNPOST, ...lamps.map(([x, z]): Point => [x, 0, z])].map(([x, y, z]) => (
+        <mesh key={`${x},${z}`} position={[x, y + 1.75, z]}>
+          <cylinderGeometry args={[0.06, 0.08, 3.5, 10]} />
+          <meshStandardMaterial color="#2b2b2f" />
+        </mesh>
+      ))}
     </>
   );
 }
@@ -174,25 +251,14 @@ function Signpost() {
   useEffect(() => () => boards.forEach(({ texture }) => texture.dispose()), [boards]);
   return (
     <group name="Plaza_Signpost" position={SIGNPOST}>
-      <RigidBody type="fixed" colliders={false}>
-        <CuboidCollider args={[0.14, 1.6, 0.14]} position={[0, 1.6, 0]} />
-      </RigidBody>
-      <mesh position={[0, 1.6, 0]}>
-        <cylinderGeometry args={[0.07, 0.09, 3.2, 10]} />
-        <meshStandardMaterial color="#6b6158" />
-      </mesh>
       {boards.map(({ building, texture }, index) => {
         const [x, , z] = building.position;
         return (
-          <group key={building.id} position={[0, 2.8 - index * 0.34, 0]} rotation={[0, Math.atan2(x, z) - Math.PI / 2, 0]}>
-            <mesh position={[0.6, 0, 0]}>
-              <boxGeometry args={[1.3, 0.3, 0.04]} />
-              <meshStandardMaterial color="#2b2b2f" />
-            </mesh>
+          <group key={building.id} position={[0, BOARD_HEIGHTS[index] ?? 0, 0]} rotation={[0, Math.atan2(x, z) - Math.PI / 2, 0]}>
             {[0, Math.PI].map((turn) => (
-              <mesh key={turn} position={[0.6, 0, turn ? -0.021 : 0.021]} rotation={[0, turn, 0]}>
-                <planeGeometry args={[1.26, 0.27]} />
-                <meshBasicMaterial map={texture} toneMapped={false} />
+              <mesh key={turn} position={[0.72, 0, turn ? -0.028 : 0.028]} rotation={[0, turn, 0]}>
+                <planeGeometry args={[1.2, 0.375]} />
+                <meshBasicMaterial map={texture} toneMapped={false} fog={false} />
               </mesh>
             ))}
           </group>
@@ -210,10 +276,13 @@ function GroundColliders() {
         <CuboidCollider key={`${x},${z}`} args={[x ? 0.2 : WORLD_EDGE, 3, z ? 0.2 : WORLD_EDGE]} position={[x, 3, z]} />
       ))}
       {planting.map(([x, z]) => (
-        <CuboidCollider key={`${x},${z}`} args={[0.17, 0.8, 0.17]} position={[x, 0.8, z]} />
+        <CuboidCollider key={`${x},${z}`} args={[0.17, SLIM_HALF_HEIGHT, 0.17]} position={[x, SLIM_HALF_HEIGHT, z]} />
       ))}
       {lamps.map(([x, z]) => (
-        <CuboidCollider key={`lamp ${x},${z}`} args={[0.09, 1.7, 0.09]} position={[x, 1.7, z]} />
+        <CuboidCollider key={`lamp ${x},${z}`} args={[0.09, SLIM_HALF_HEIGHT, 0.09]} position={[x, SLIM_HALF_HEIGHT, z]} />
+      ))}
+      {obstacles.map(({ position, half, yaw }, index) => (
+        <CuboidCollider key={`obstacle ${index}`} args={half} position={position} rotation={[0, yaw, 0]} />
       ))}
     </RigidBody>
   );
@@ -311,6 +380,29 @@ function PlayerShadow() {
   );
 }
 
+function isWide(collider: { halfExtents(): { x: number; z: number } | undefined }) {
+  const half = collider.halfExtents();
+  return !half || Math.max(half.x, half.z) >= SLIM;
+}
+
+/** Puts the nearest thing worth a look in `into`: a door sign outside, a display inside. */
+function glance(into: Vector3, near: BuildingId | null, room: BuildingId | null, spot: string | null) {
+  if (room) {
+    const exhibit = interiors[room].exhibits.find(({ title }) => title === spot);
+    if (!exhibit) return false;
+    // Displays stand between the reading spot and the wall behind it.
+    const [x, , z] = exhibit.position;
+    const outward = Math.hypot(x, z);
+    if (outward < 0.5) return false;
+    into.set(x + x / outward * 1.4, arrivalPoint(interiors[room])[1] + 1.5, z + z / outward * 1.4);
+    return true;
+  }
+  if (!near) return false;
+  const [x, , z] = doorstep(buildingById[near], 0);
+  into.set(x, 3, z);
+  return true;
+}
+
 function Player({ input, link, softShadow, reducedMotion, onReady }: {
   input: Input; link: UniverseLink; softShadow: boolean; reducedMotion: () => boolean; onReady: () => void;
 }) {
@@ -318,19 +410,66 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
   const capsule = useRef<RapierCollider>(null);
   const visual = useRef<Group>(null);
   const motion = useRef(createMotionState());
+  const effort = useRef({ striding: 0, sprint: 0 });
+  const isBlocked = useRef(false);
+  const footing = useRef(0);
+  const command = useRef({ x: 0, z: 0 });
   const ready = useRef(false);
-  const facing = useRef(0);
+  const facing = useRef({ yaw: 0, rate: 0 });
   const near = useRef<BuildingId | null>(null);
   const room = useRef<BuildingId | null>(null);
   const spot = useRef<string | null>(null);
   const snapCamera = useRef(true);
-  const pose = useRef<AvatarSample>({ stage: 'explore', time: 0, gaitPhase: 0, walking: false, running: false, turn: 0, turnProgress: 0, reduced: false });
+  const pose = useRef(createAvatarSample('explore'));
+  /** A walk through a door that is under way. It moves the body, so the controls and the physics stand aside until `isFree`. */
+  const passage = useRef<{ plan: Passage; time: number; told: Phase; isFree: boolean } | null>(null);
+  /** Seconds into the last steps after arriving in a room, or null. */
+  const walkIn = useRef<number | null>(null);
+  const stage = useMemo(() => ({ camera: makeEntranceCamera(), spill: makeSpill(), at: new Vector3(), grip: new Vector3(),
+    /** World position of the handle on a door that is `open`. */
+    hold(id: BuildingId, door: SwingDoor, open: number) {
+      const { x, y, z } = handleAt(door, open);
+      return toWorld(id, x, y, z, this.grip);
+    },
+  }), []);
   const { world, rapier } = useRapier();
   const controller = useRef<ReturnType<typeof world.createCharacterController> | null>(null);
-  const view = useMemo(() => ({ target: new Vector3(), goal: new Vector3(), direction: new Vector3(), sphere: new rapier.Ball(0.2) }), [rapier]);
+  const view = useMemo(() => {
+    const still = { value: 0, speed: 0 };
+    return {
+      target: new Vector3(), goal: new Vector3(), direction: new Vector3(), look: new Vector3(), sphere: new rapier.Ball(CAMERA_RADIUS),
+      x: still, y: still, z: still, boom: CAMERA_DISTANCE, fov: FOV, swing: 0, recentre: { yaw: 0, wait: 0 },
+    };
+  }, [rapier]);
+
+  /** Makes the direction on screen the one the controls use, without moving the camera. */
+  function faceView() {
+    input.yaw += view.swing;
+    view.recentre = { ...view.recentre, yaw: input.yaw };
+    view.swing = 0;
+  }
+
+  /** Shuts the door behind him, whatever became of the walk. */
+  const endPassage = useCallback(() => {
+    if (!passage.current) return;
+    const { id } = passage.current.plan;
+    passage.current = null;
+    setDoor(id, 0);
+    setGlow(id, 0);
+    stage.spill.set(id, 0);
+    pose.current.grip = pose.current.groundAt = null;
+  }, [stage]);
+  const beginPassage = useCallback((plan: Passage, time = 0) => {
+    passage.current = { plan, time, told: 'approach', isFree: false };
+    pose.current.groundAt = (x, z) => treadAt(doors[plan.id], toLocal(plan.id, x, z).z, wetStone.heightAt(x, z));
+  }, []);
+  useEffect(() => () => {
+    endPassage();
+    stage.spill.dispose();
+  }, [endPassage, stage]);
 
   useEffect(() => {
-    const next = world.createCharacterController(0.02);
+    const next = world.createCharacterController(CONTROLLER_GAP);
     next.enableSnapToGround(0.3);
     controller.current = next;
     return () => {
@@ -346,16 +485,28 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
     if (!player || !collider || !motor) return;
 
     if (link.destination) {
-      const { id, inside } = link.destination;
+      const { id, inside, walk } = link.destination;
       const building = buildingById[id];
-      link.destination = null;
+      link.destination = link.entrance = null;
+      endPassage();
+      walkIn.current = inside && walk ? 0 : null;
       const [x, floor, z] = inside ? arrivalPoint(interiors[id]) : doorstep(building);
-      player.setNextKinematicTranslation({ x, y: floor + CAPSULE_CENTER + 0.02, z });
+      const y = floor + CAPSULE_CENTER + CONTROLLER_GAP;
+      stage.at.set(x, y, walkIn.current === null ? z : z + walkInLeft(0));
+      if (!inside && walk && hasDoor(id)) {
+        const plan = startLeaving(id, building.size[2] / 2, toLocal(id, x, z));
+        beginPassage(plan);
+        toWorld(id, plan.from.x, y, plan.from.z, stage.at);
+      }
+      player.setNextKinematicTranslation(stage.at);
       motion.current = createMotionState();
-      facing.current = input.yaw = inside ? 0 : building.facing;
+      effort.current = { striding: 0, sprint: 0 };
+      input.yaw = inside ? 0 : building.facing;
+      facing.current = { yaw: input.yaw, rate: 0 };
       snapCamera.current = true;
-      pose.current.walking = false;
+      view.swing = 0;
       room.current = inside ? id : null;
+      if (inside) visited.add(id);
       spot.current = null;
       link.spot(null);
       near.current = building.id;
@@ -363,18 +514,25 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
       link.arrived(building.id);
       return;
     }
-
-    const delta = stepCapsule(player, collider, motor, motion.current, input, PLAZA_SPEED);
-    const distance = Math.hypot(delta.x, delta.z);
-    pose.current.walking = distance > 0.15 * STEP;
-    if (pose.current.walking) {
-      facing.current = Math.atan2(-delta.x, -delta.z);
-      pose.current.gaitPhase = (pose.current.gaitPhase + distance / STRIDE_LENGTH) % 1;
+    if ((passage.current && !passage.current.isFree) || walkIn.current !== null) {
+      player.setNextKinematicTranslation(stage.at);
+      return;
     }
+
+    // With the view swung aside, a new command means what is on screen. A held key keeps its heading.
+    const asked = movementInput({ ...input, yaw: 0 });
+    if (input.active && isNewCommand(command.current, asked)) faceView();
+    command.current = asked;
+    const way = movementInput(input);
+    effort.current = stepPace(effort.current, Math.hypot(way.x, way.z) > 0.05 && input.active, wantsRun(input) && !isBlocked.current, STEP);
+    const pace = room.current ? STROLL_SPEED : plazaPace(effort.current);
+    const throttle = input.active ? turnThrottle(facing.current.yaw, way.x, way.z, 0.4) : 1;
+    const moved = stepCapsule(player, collider, motor, motion.current, input, pace * throttle, room.current ? INDOOR_WEIGHT : PLAZA_WEIGHT);
+    isBlocked.current = Math.hypot(moved.x, moved.z) < 0.5 * STEP * Math.hypot(motion.current.vx, motion.current.vz);
 
     const { x, z } = player.translation();
     if (room.current) {
-      const next = spotAt(interiors[room.current], x, z);
+      const next = spotAt(interiors[room.current], x, z, input.yaw);
       if (next !== spot.current) {
         spot.current = next;
         link.spot(next);
@@ -388,56 +546,188 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
     }
   });
 
-  useFrame(({ camera }, frameDelta) => {
+  /** Keeps the camera over his shoulder, looking at `goal`. */
+  function follow(camera: PerspectiveCamera, goal: Vector3, dt: number, reduced: boolean) {
     const player = body.current;
-    const avatar = visual.current;
-    if (!player || !avatar) return;
-    const dt = Math.min(frameDelta, 0.05);
-    const p = player.translation();
-    view.goal.set(p.x, p.y + 0.55, p.z);
-    if (snapCamera.current || reducedMotion()) {
-      view.target.copy(view.goal);
-      snapCamera.current = false;
-    } else view.target.lerp(view.goal, 1 - Math.exp(-10 * dt));
-    // Sit over the right shoulder so the avatar never hides the way ahead.
-    // Narrow screens have less room beside the avatar, so the offset shrinks.
-    const lens = camera as PerspectiveCamera;
-    const { aspect } = lens;
-    const portrait = aspect < 0.8;
-    const fov = room.current && portrait ? PORTRAIT_ROOM_FOV : FOV;
-    if (lens.fov !== fov) {
-      lens.fov = fov;
-      lens.updateProjectionMatrix();
+    if (!player) return;
+    const { vx, vz } = motion.current;
+    const speed = Math.hypot(vx, vz);
+    if (snapCamera.current || reduced) {
+      [view.x, view.y, view.z] = [goal.x, goal.y + 0.55, goal.z].map((value) => ({ value, speed: 0 })) as [typeof view.x, typeof view.y, typeof view.z];
+      view.recentre = { yaw: input.yaw, wait: 1 };
+    } else {
+      view.x = stepSpring(view.x, goal.x, 0.17, dt);
+      view.y = stepSpring(view.y, goal.y + 0.55, 0.24, dt);
+      view.z = stepSpring(view.z, goal.z, 0.17, dt);
     }
-    const shoulder = CAMERA_SHOULDER * Math.min(1, aspect);
+    view.target.set(view.x.value, view.y.value, view.z.value);
+    // A drag turns the view the visitor sees, so it starts from there too.
+    if (input.yaw !== view.recentre.yaw) {
+      const dragged = input.yaw - view.recentre.yaw;
+      faceView();
+      view.recentre = { ...view.recentre, yaw: input.yaw - dragged };
+    }
+    view.recentre = stepRecentre(view.recentre, input.yaw, vx, vz, dt, !reduced);
+    input.yaw = view.recentre.yaw;
+
+    // Sit over the right shoulder so the avatar never hides the way ahead.
+    // Narrow screens centre the avatar and the door signs outdoors, and keep a smaller offset in the rooms.
+    const { aspect } = camera;
+    const portrait = aspect < 0.8;
+    const rush = reduced || room.current ? 0 : runningFov(speed, 2, PLAZA_SPEED) + 0.8 * runningFov(speed, PLAZA_SPEED, SPRINT_SPEED);
+    view.fov = snapCamera.current ? FOV : damp(view.fov, FOV + rush, 3, dt);
+    const fov = room.current && portrait ? PORTRAIT_ROOM_FOV : view.fov;
+    if (Math.abs(camera.fov - fov) > 0.01) {
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    }
+    const shoulder = portrait && !room.current ? 0 : CAMERA_SHOULDER * Math.min(1, aspect);
     const back = room.current ? ROOM_CAMERA_DISTANCE : portrait ? PORTRAIT_DISTANCE : CAMERA_DISTANCE;
     const sin = Math.sin(input.yaw);
     const cos = Math.cos(input.yaw);
     view.direction.set(sin * back + cos * shoulder, 0.8, cos * back - sin * shoulder);
     const reach = view.direction.length();
     view.direction.divideScalar(reach);
-    const hit = world.castShape(
-      view.target, { x: 0, y: 0, z: 0, w: 1 }, view.direction, view.sphere,
-      0, reach, true, undefined, undefined, capsule.current ?? undefined, player,
+    const clearance = (turn: number) => {
+      const { x, y, z } = view.direction;
+      const [c, s] = [Math.cos(turn), Math.sin(turn)];
+      const hit = world.castShape(
+        view.target, { x: 0, y: 0, z: 0, w: 1 }, { x: x * c + z * s, y, z: z * c - x * s }, view.sphere,
+        0, reach, true, undefined, undefined, capsule.current ?? undefined, player, isWide,
+      );
+      return hit ? Math.max(0.1, hit.time_of_impact - 0.04) : reach;
+    };
+    // With a wall close behind, or beside the shoulder the view hangs over, slide along it but keep the controls as they were.
+    const swing = swingAside(clearance, view.swing);
+    const eased = damp(view.swing, swing, 10, dt);
+    // Something thin can cross the view faster than it turns. Step past it instead of closing in on the head.
+    const isHidden = clearance(eased) < Math.min(ROOMY, clearance(swing));
+    view.swing = snapCamera.current || reduced || isHidden ? swing : eased;
+    const clear = clearance(view.swing);
+    view.boom = snapCamera.current || reduced ? clear
+      // Once it has moved aside there is always a wall next to it, which is no reason to creep closer.
+      : stepBoom(view.boom, clear, swing ? clear : Math.min(clearance(0.3), clearance(-0.3)), dt);
+    view.direction.applyAxisAngle(UP, view.swing);
+    const lift = boomLift(view.boom);
+    camera.position.copy(view.target).addScaledVector(view.direction, view.boom);
+    camera.position.y += lift * 0.62;
+    const aside = shoulder * view.boom / reach;
+    const azimuth = input.yaw + view.swing;
+    const drop = portrait ? PORTRAIT_AIM_DROP : room.current ? ROOM_AIM_DROP : AIM_DROP;
+    // With a wall close behind, look past the player instead of down at the crown of the head.
+    camera.lookAt(
+      view.target.x + Math.cos(azimuth) * aside - sin * lift * 2,
+      view.target.y + 0.5 - drop + lift * 0.35,
+      view.target.z - Math.sin(azimuth) * aside - cos * lift * 2,
     );
-    const distance = hit ? Math.max(0.25, hit.time_of_impact - 0.04) : reach;
-    camera.position.copy(view.target).addScaledVector(view.direction, distance);
-    const aside = shoulder * distance / reach;
-    camera.lookAt(view.target.x + cos * aside, view.target.y + 0.5 - (portrait ? PORTRAIT_AIM_DROP : room.current ? ROOM_AIM_DROP : 0), view.target.z - sin * aside);
+  }
 
-    const turn = MathUtils.euclideanModulo(facing.current - avatar.rotation.y + Math.PI, Math.PI * 2) - Math.PI;
-    avatar.rotation.y += turn * (1 - Math.exp(-14 * dt));
+  useFrame(({ camera }, frameDelta) => {
+    const player = body.current;
+    const avatar = visual.current;
+    if (!player || !avatar?.parent) return;
+    const dt = Math.min(frameDelta, 0.05);
+    // Turning keeps pace with the physics on slow frames, since it governs the walking speed.
+    const turnDelta = Math.min(frameDelta, 0.5);
+    const reduced = reducedMotion();
+    const { vx, vz } = motion.current;
+    const speed = Math.hypot(vx, vz);
+    // The drawn body, which glides between physics steps. The raw one jumps.
+    const p = avatar.parent.position;
+    // A press while he still comes out waits until he is outside.
+    if (link.entrance && passage.current?.plan.kind !== 'leave') {
+      const id = link.entrance;
+      link.entrance = null;
+      void preloadRoom(id, !softShadow);
+      if (hasDoor(id)) {
+        endPassage();
+        const plan = startEntering(id, buildingById[id].size[2] / 2, {
+          ...toLocal(id, p.x, p.z), yaw: facing.current.yaw - buildingById[id].facing, speed: Math.min(speed, PLAZA_SPEED),
+        });
+        beginPassage(plan, visited.has(id) ? returningAt(plan) : 0);
+        stage.at.copy(p);
+        stage.camera.begin(camera as PerspectiveCamera, id, momentOf(plan, 0, footing.current));
+      } else link.entered(false);
+    }
+    // Physics also glides the drawn body across a teleport, so put it where it is going until it lands.
+    const lands = player.translation();
+    const inTransit = p.distanceTo(lands) > TELEPORT_GAP;
+    if (snapCamera.current) p.copy(lands);
+
+    const way = input.active ? movementInput(input) : { x: 0, z: 0 };
+    const isPushing = Math.hypot(way.x, way.z) > 0.05;
+    // The camera waits where a scripted walk will end, and lets him come into the picture.
+    const goal = view.goal.copy(p);
+    const run = passage.current;
+    if (walkIn.current !== null && room.current) {
+      const [x, , z] = arrivalPoint(interiors[room.current]);
+      const before = walkInLeft(walkIn.current);
+      walkIn.current += dt;
+      const left = walkInLeft(walkIn.current);
+      goal.set(x, p.y, z);
+      stage.at.set(x, p.y, z + left);
+      p.copy(stage.at);
+      // The controls take over in his stride.
+      if (isPushing) motion.current = { ...motion.current, vx: 0, vz: (left - before) / dt };
+      if (isPushing || walkIn.current >= WALK_IN_TIME) walkIn.current = null;
+    }
+    if (run) {
+      const { plan } = run;
+      const { id, kind, marks } = plan;
+      run.time = Math.min(run.time + Math.min(frameDelta, LONGEST_FRAME), marks.done);
+      const now = momentOf(plan, run.time, wetStone.heightAt(p.x, p.z));
+      if (!run.isFree) {
+        p.copy(toWorld(id, now.x, p.y, now.z, stage.at));
+        facing.current = { yaw: buildingById[id].facing + now.yaw, rate: 0 };
+        footing.current = now.y;
+        if (kind === 'leave') toWorld(id, plan.to.x, p.y, plan.to.z, goal);
+      }
+      setDoor(id, now.open);
+      setGlow(id, now.glow);
+      stage.spill.set(id, now.glow);
+      const door = doors[id];
+      pose.current.grip = door.kind === 'swing' && now.hand > 0 ? { hand: handOf(door), ...stage.hold(id, door, now.open), amount: now.hand } : null;
+      if (kind === 'enter') stage.camera.step(camera as PerspectiveCamera, plan, now, run.time, dt);
+      if (run.told !== now.phase) {
+        run.told = now.phase;
+        if (now.phase === 'cover') link.covering();
+        if (now.phase === 'done' && kind === 'enter') link.entered(true);
+      }
+      if (kind === 'leave') {
+        // Outside the building's collider the visitor may take over, while the door still closes.
+        if (isPushing && now.z > plan.front + CLEAR_OF_WALL) run.isFree = true;
+        if (now.phase === 'done') endPassage();
+      }
+    }
+    if (!run || run.isFree) {
+      facing.current = stepFacing(facing.current, facingGoal(facing.current.yaw, vx, vz, way.x, way.z), speed, turnDelta);
+      // The body drifts a centimetre within its gap as it walks, so stand him on the ground itself.
+      const ground = room.current ? ROOM_FLOOR : wetStone.heightAt(p.x, p.z);
+      footing.current = snapCamera.current || Math.abs(ground - footing.current) > 1 ? ground : damp(footing.current, ground, 16, dt);
+    }
+    avatar.rotation.y = facing.current.yaw;
+    avatar.position.y = footing.current - p.y;
+    if (run?.plan.kind !== 'enter') {
+      follow(camera as PerspectiveCamera, goal, dt, reduced);
+      if (!inTransit) snapCamera.current = false;
+    }
+    const [sin, cos] = [Math.sin(input.yaw), Math.cos(input.yaw)];
+
     const sample = pose.current;
-    sample.time += dt;
-    sample.reduced = reducedMotion();
+    sample.reduced = reduced;
+    sample.look = glance(view.look, near.current, room.current, spot.current)
+      && view.look.distanceTo(p) < GLANCE_RANGE ? view.look
+      : view.look.set(p.x - sin * 8 + way.x * 6, p.y + 0.6, p.z - cos * 8 + way.z * 6);
     if (!ready.current) {
       ready.current = true;
       onReady();
     }
-  });
+  }, AVATAR_FRAME.body);
 
   return (
-    <RigidBody ref={body} type="kinematicPosition" colliders={false} position={[SPAWN[0], CAPSULE_CENTER + 0.02, SPAWN[2]]}>
+    <>
+    <primitive object={stage.spill.mesh} />
+    <RigidBody ref={body} type="kinematicPosition" colliders={false} position={[SPAWN[0], CAPSULE_CENTER + CONTROLLER_GAP, SPAWN[2]]}>
       <CapsuleCollider ref={capsule} args={[CAPSULE_HALF_SEGMENT, CAPSULE_RADIUS]} />
       <group ref={visual} position={[0, -CAPSULE_CENTER, 0]}>
         {softShadow && <PlayerShadow />}
@@ -449,6 +739,7 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
         </StudioAsset>
       </group>
     </RigidBody>
+    </>
   );
 }
 
@@ -476,26 +767,29 @@ export default function UniverseCanvas({ input, link, inside, paused, quality, a
   onRoomFailure: () => void;
 }) {
   const high = quality === 'high';
+  const isLate = usePatience();
   return (
     <Canvas
       frameloop={paused ? 'never' : 'always'} dpr={high ? [1, 1.5] : 1} shadows={high ? 'percentage' : false}
-      camera={{ near: 0.1, far: 300, fov: FOV, position: [0, 3, 10] }} gl={{ toneMappingExposure: 1.25 }}
+      camera={{ near: 0.1, far: 300, fov: FOV, position: [0, 3, 10] }} gl={{ toneMapping: Grade, toneMappingExposure: 1.3 }}
     >
-      {!inside && <Dusk high={high} />}
+      {!inside && <Dusk high={high} reducedMotion={reducedMotion} />}
+      <Effects enabled={high} look={inside ? ROOM_LOOK : PLAZA_LOOK} />
       {/* Only step down here. The studio, with its lighter scene, can step back up. */}
-      <StudioQuality active={adaptive && high && !paused} report={reportQuality} />
+      <StudioQuality active={adaptive && high && !paused} high={high} report={reportQuality} />
       <CanvasStatus onFailure={onFailure} />
       <BuildingPicker link={link} />
       <Suspense fallback={null}>
-        <Physics timeStep={STEP} colliders={false}>
+        <Physics timeStep={STEP} colliders={false} updatePriority={AVATAR_FRAME.physics}>
+          {!isLate && <HoldScene><CampusArrival high={high} /><AvatarArrival /></HoldScene>}
           <GroundColliders />
-          <RoomFloor />
+          <RoomFloor high={high} />
           <group visible={!inside}>
             <Signpost />
             {buildings.map((building) => <BuildingCollider key={building.id} building={building} />)}
             {buildings.map((building) => <BuildingSign key={building.id} building={building} />)}
             <StudioAsset fallback={<GreyboxCampus />} onFailure={onArtFailure}>
-              <CampusArt />
+              <CampusArt high={high} reducedMotion={reducedMotion} />
             </StudioAsset>
           </group>
           {!inside && <PlazaLife high={high} reducedMotion={reducedMotion} />}

@@ -6,14 +6,14 @@ from bpy_extras.anim_utils import action_ensure_channelbag_for_slot
 from rigmath import SIDES, apply, exp_rotation, frame, matrix_quat, rotate, transpose, unit
 
 FINGERS = ("index", "middle", "ring", "pinky")
-# Degrees each finger leans out of the palm: gathered when the hand hangs, spread when it works.
-SPLAY = {"index": (1.5, -2), "middle": (0, 0), "ring": (-1.5, 1.5), "pinky": (-3, 3.5)}
+# Degrees each finger leans towards its neighbours: gathered, so they touch, when the hand hangs, spread when it works.
+SPLAY = {"index": (8, -2), "middle": (2.5, 0), "ring": (-2.5, 1.5), "pinky": (-17, 3.5)}
 FPS = 30
-# The thumb at rest in a hanging and in a working hand: degrees turned towards the index finger at each joint, and below the palm.
-THUMB_TUCK = np.array([[33, 16], [44, 32], [55, 48]])
+# The thumb at rest in a hanging and in a working hand: degrees turned towards the index finger at each joint, and tipped below the palm (negative is above).
+THUMB_TUCK = np.array([[40, 16], [53, 32], [63, 48]])
 THUMB_BEND = np.array([[.75, .5], [1, 1], [1.25, 1.5]])
-THUMB_DROP = (12, 28)
-HAND_ROOM = .058  # wrist centre to thigh
+THUMB_DROP = (-8, 28)
+HAND_ROOM = .070  # wrist centre to thigh
 MAX_EXTENSION = .9965  # leaves about ten degrees at the straightest knee
 REQUIRED = ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head"] + [
     f"{b}_{s}" for s in SIDES for b in ("clavicle", "upperarm", "lowerarm", "hand", "thigh", "calf", "foot", "ball")]

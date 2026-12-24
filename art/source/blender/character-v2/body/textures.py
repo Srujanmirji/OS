@@ -138,7 +138,7 @@ def material(name, folder, base, normal, orm, cutout=False):
     tree = mat.node_tree
     shader = tree.nodes['Principled BSDF']
     if cutout:
-        shader.inputs['Specular IOR Level'].default_value = .21
+        shader.inputs['Specular IOR Level'].default_value = .18
 
     def image(key):
         node = tree.nodes.new('ShaderNodeTexImage')

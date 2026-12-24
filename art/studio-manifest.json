@@ -51,9 +51,9 @@
       { "use": "Weave and leather relief (stretch_poplin, terlenka, brown_leather)", "name": "Poly Haven", "source": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/", "license": "CC0-1.0" },
       { "use": "Upper-body motion the clips are solved from", "name": "Mesh2Motion animation library", "source": "https://mesh2motion.org", "license": "CC0-1.0" }
     ],
-    "bytes": 2087500,
-    "textureBytes": 1018332,
-    "triangles": 44992,
+    "bytes": 2085536,
+    "textureBytes": 1043230,
+    "triangles": 44958,
     "meshDraws": 5,
     "textureMaxPx": 2048,
     "standingHeight": 1.725,

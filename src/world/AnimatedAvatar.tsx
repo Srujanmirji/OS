@@ -60,7 +60,12 @@ export function AnimatedAvatar({ pose }: { pose: AvatarSample }) {
   const { scene, animations } = useLoader(GLTFLoader, avatarUrl, useAvatarFiles);
   const avatar = useMemo(() => {
     const result = clone(scene);
-    result.traverse((node) => { if (node instanceof Mesh) node.castShadow = node.receiveShadow = true; });
+    result.traverse((node) => {
+      if (!(node instanceof Mesh)) return;
+      node.castShadow = node.receiveShadow = true;
+      // Feathers the cut edge of each hair card wherever the frame is multisampled.
+      if (node.material.alphaTest) node.material.alphaToCoverage = true;
+    });
     return result;
   }, [scene]);
   const animator = useRef<Animator | null>(null);

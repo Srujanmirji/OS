@@ -112,11 +112,11 @@ def strand_atlas(size=1024):
         for _ in range(count):
             x = rng.uniform(.05, .95)
             k = int(np.argmin(np.abs(lock_x - x) + rng.normal(0, .05, locks)))
-            end = lock_end[k] * rng.uniform(full + (1 - full) * .45, 1)
-            pull = np.clip(v / end, 0, 1) ** 1.5 * rng.uniform(.55, .92)
+            end = lock_end[k] * rng.uniform(full, 1) ** .8  # ragged ends: strands that stop together make a blade
+            pull = np.clip(v / end, 0, 1) ** 1.5 * rng.uniform(.30, .92)
             bend = lock_bend[k, 0] * np.sin(v * 3.1) + lock_bend[k, 1] * np.sin(v * 6.3 + 1)
             cx = x + (lock_x[k] - x) * pull + bend + rng.normal(0, .004) * np.sin(v * rng.uniform(6, 14) + rng.uniform(0, 6))
-            half = rng.uniform(1.5, 2.7) * ss * .62 * np.clip((end - v) / .16, 0, 1) ** .6 * (.85 + .15 * np.clip(v / .05, 0, 1))
+            half = rng.uniform(1.2, 2.5) * ss * .62 * np.clip((end - v) / .24, 0, 1) ** .7 * (.85 + .15 * np.clip(v / .05, 0, 1))
             begin = rng.uniform(0, .30 if strip > 4 else .16) ** 1.3
             level = rng.uniform(0, 1)
             shade = rng.uniform(.35, 1) ** 1.3
@@ -139,7 +139,7 @@ def strand_atlas(size=1024):
     shell = np.arange(size) < size // STRIPS  # strip 0 only shows between the locks, so it stays in shade
     solid = cover > .05
     tone = np.where(solid, tone, .45)
-    dark, light = linear(hexa('#030304')), linear(hexa('#1e1d21'))
+    dark, light = linear(hexa('#030304')), linear(hexa('#1a191c'))
     root = (.55 + .45 * np.clip(v / .25, 0, 1))[:, None]
     tone = tone * np.where(shell, .45, 1)
     base = srgb(dark + (light - dark) * (np.clip(tone, 0, 1) * root)[..., None] ** 1.5)
@@ -148,7 +148,9 @@ def strand_atlas(size=1024):
     lean = (blur(strand, .5) - .5) * np.where(shell, 0, .62)
     normal = add_normals(to_normal(blur(height * cover, .6), 1.9), np.dstack([.5 + 0 * lean, .5 + lean / 2, 1 + 0 * lean]))
     ao = (.62 + .38 * np.clip(v / .35, 0, 1))[:, None] * (.72 + .28 * height)
-    rough = np.where(shell, .95, .41 + .20 * (strand * 7.3 % 1))
+    # Strips differ in sheen as well, so neighbouring locks never light up together as one patch.
+    sheen = np.array([0, .10, -.04, .04, .12, 0, .05, .10])[np.arange(size) * STRIPS // size]
+    rough = np.where(shell, .95, .50 + sheen + .20 * (strand * 7.3 % 1))
     orm = np.dstack([ao, rough, np.zeros_like(ao)])
     return rgba, normal, orm
 

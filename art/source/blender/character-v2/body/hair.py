@@ -113,7 +113,6 @@ class Scalp:
         wave = np.cos(2 * np.pi * (q * CLUMPS + .22 * np.sin(5 * q + 1)))
         h *= 1 + crest * (.10 * wave - .26 * np.exp(-(q / .07) ** 2) * smoothstep(1.2, .5, along))
         h *= 1 + .07 * noise3(d * [1, .45, 1], 6.5, 3) * crest + .04 * noise3(d, 15, 5)
-        h *= 1 - .16 * np.exp(-(whorl(d)[0] / .13) ** 2)
         return h * smoothstep(-1, 7, inside)
 
     def surface(self, d, level):
@@ -158,11 +157,13 @@ def flow(d):
     crown = smoothstep(.15, .75, d[:, 1])[:, None]
     over = over * (1 - crown) + np.c_[.4 * swirl + .5 * d[:, 0], .5 * ones, -ones] * crown
     f = over * top + low * (1 - top)
-    # Hair winds out of the whorl behind the crown; ahead of it the swept top curls round to join in.
+    # The strands wind round the whorl but never stop at it: the turn fades to nothing at the centre, where a true
+    # spiral has no direction and leaves one lock lying across the head like a scar.
     distance, out, around = whorl(d)
-    near = np.exp(-(distance / .36) ** 2)[:, None]
-    behind = smoothstep(-.5, .4, -out[:, 2] + .4 * out[:, 1])[:, None]
-    f = f * (1 - .9 * near) + (around * (.55 + .45 * behind) + out * 1.2 * behind) * near
+    f = f - d * np.sum(f * d, 1)[:, None]
+    f /= np.linalg.norm(f, axis=1, keepdims=True)
+    turn = 2.33 * distance / .30 * np.exp(-(distance / .30) ** 2)  # peaks at 1, .21 rad from the centre
+    f = f + (around * .62 + out * .20) * turn[:, None]
     f = f - d * np.sum(f * d, 1)[:, None]
     return f / np.linalg.norm(f, axis=1, keepdims=True)
 
@@ -288,7 +289,7 @@ FRINGE = [
     dict(count=165, up=False, window=(-2.5, 6), length=.017, width=.0085, level=(.02, .55), strips=(6, 6, 5), steps=1),
     dict(count=43, up=True, window=(10, 99), length=.055, width=.0085, level=(.70, 1.32), strips=(6, 5), steps=4, clump=.6),
 ]
-LOCKS = 155
+LOCKS = 153
 
 
 def lock_size(d):
@@ -297,16 +298,17 @@ def lock_size(d):
     top = np.maximum(smoothstep(22, 58, elevation), smoothstep(66, 46, np.abs(azimuth)) * smoothstep(5, 20, elevation))
     crown = np.exp(-(whorl(d)[0] / .55) ** 2)
     low = smoothstep(-34, 24, elevation)
-    length = (.016 + .032 * low) * (1 - top) + (.108 - .040 * crown) * top
-    return length, .0068 + .0022 * low + .0050 * top, .0008 + .0016 * low + .0040 * top
+    length = (.016 + .032 * low) * (1 - top) + (.108 - .046 * crown) * top
+    # Finer and flatter at the crown, which is what the follow camera and the door lamps look at.
+    return length, .0068 + .0022 * low + .0050 * top - .0040 * crown, .0008 + .0016 * low + .0040 * top - .0030 * crown * top
 
 
 def lay_locks(cards, scalp, rng):
     """Bundles of cards along a shared guide line, spread over the scalp in proportion to their size."""
     cover = fibonacci(7000) @ rotation(rng.uniform(0, 6, 3))
     seeds = cover[(scalp.inside(cover) > 1.5) & (cover[:, 2] > -.75)]
-    size = lock_size(seeds)[1] * (1 - .55 * np.exp(-(whorl(seeds)[0] / .16) ** 2))  # crowded roots close the whorl
-    picked, gap = [int(whorl(seeds)[0].argmin())], np.full(len(seeds), 9.)
+    size = lock_size(seeds)[1]
+    picked, gap = [int(rng.integers(len(seeds)))], np.full(len(seeds), 9.)
     while len(picked) < LOCKS:
         gap = np.minimum(gap, np.linalg.norm(seeds - seeds[picked[-1]], axis=1) / size)
         picked.append(int(np.argmax(gap * rng.uniform(.8, 1, len(gap)))))
@@ -319,8 +321,7 @@ def lay_locks(cards, scalp, rng):
             length = min(length, (near + rng.uniform(2, 6)) * .00175)
         steps = 5 if long > .7 else 3 if length > .024 else 2
         ramp = np.linspace(0, 1, steps + 1)
-        middle = math.exp(-(float(whorl(d[None])[0][0]) / .20) ** 2)
-        start = np.interp(near, (0, 10, 30), (0, .22, .55)) * (1 - middle) + .86 * middle
+        start = np.interp(near, (0, 10, 30), (0, .22, .55))
         # Tips over the crown lift a little, so the outline is hair and not a dome.
         tip = rng.uniform(.86, 1.10) + .10 * long * rng.random()
         levels = start + (tip - start) * ramp ** .6
@@ -331,6 +332,8 @@ def lay_locks(cards, scalp, rng):
         across = np.cross(tangent, normal)
         across /= np.linalg.norm(across, axis=1, keepdims=True)
         pitch = rng.normal(0, .13)  # each lock catches the light at its own place
+        # Clipped hair stands off the head a little. Some locks tip up to a lamp overhead, or the nape goes solid black.
+        lean = (1 - long) * rng.uniform(.28, .54)
         close = 1 - .62 * ramp ** 1.4
         swell = np.sin(math.pi * (.12 + .76 * ramp))
         places = (-.85, .85, -.42, .42, 0) if long > .3 else (-.6, .6, 0)
@@ -339,9 +342,9 @@ def lay_locks(cards, scalp, rng):
             reach = rng.uniform(.88, 1.0) if order < len(places) - 1 else 1
             lifted = spine + across * (place * half * close)[:, None] + normal * (rise * swell * (1 - place * place) + .0005 * order)[:, None]
             lifted = lifted[0] + (lifted - lifted[0]) * reach
-            shade = normal + across * (place * .75) + tangent * pitch
+            shade = normal + across * (place * .42) + tangent * pitch + np.array([0, 0, lean])
             cards.add(lifted, across, half * rng.uniform(1.0, 1.35), shade, int(rng.choice((1, 2, 3, 4, 5) if order > 1 else (1, 2, 3))),
-                      taper=.45, round_=.38, root=.4 + .5 * middle)
+                      taper=.45, round_=.22, root=.4)
 
 
 def lay_zone(cards, scalp, rng, count, up, window, length, width, level, strips, steps, clump=0., root=1.):
@@ -376,7 +379,7 @@ def lay_zone(cards, scalp, rng, count, up, window, length, width, level, strips,
         across /= np.linalg.norm(across, axis=1, keepdims=True)
         roll = rng.normal(0, .08 if up else .12)
         across = across * math.cos(roll) + normal * math.sin(roll)
-        shade = normal + across * rng.normal(0, .10)
+        shade = normal + across * rng.normal(0, .10) + np.array([0, 0, 0 if up else .35])
         cards.add(spine, across, width * rng.uniform(.8, 1.2), shade, int(rng.choice(strips)), taper=.55 if up else .7, round_=.35, root=root)
 
 

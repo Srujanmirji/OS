@@ -117,6 +117,15 @@ for (const bone of bare) {
   assert.match(bone, /^(head|neck_01|spine_03|clavicle_[lr]|lowerarm_[lr]|hand_[lr]|(thumb|index|middle|ring|pinky)_0[1-4](_leaf)?_[lr])$/, 'Skin under the clothes.');
 }
 
+// Each cuff must close round its wrist: at least a ring of shirt vertices beside the hand bone.
+const sleeveEnds = ['l', 'r'].map((side) => {
+  const wrist = position('hand_' + side);
+  let near = 0;
+  for (let i = 0; i < parts.Shirt.geometry.attributes.position.count; i++) if (vertex(parts.Shirt, i).distanceTo(wrist) < 0.05) near++;
+  return near;
+});
+assert.ok(Math.min(...sleeveEnds) > 30, `A sleeve ends before the wrist (${sleeveEnds}).`);
+
 // Heel, ball and toe of each sole. The gait rolls over them, so each is only expected to hold still while it bears.
 const soles = {};
 for (const side of ['l', 'r']) {

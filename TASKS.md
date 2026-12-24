@@ -391,6 +391,16 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - OPEN — For about 0.1 to 0.2 s a sole can dip 6 to 9 mm into the ground in the first step of the entry walk or when he spins round at speed. When he runs into a wall, a hand and a knee can pass through it.
 - OPEN — Owner approval of the likeness. All 31 movement, interaction and contact Playwright tests pass on a hardware GPU. On the software renderer only six browser tests were run: the chair, walk-in, context-loss and return tests pass, and the 20-cycle plaza test times out locally both before and after this change. The other spec files, Safari, Firefox and a physical phone were not run.
 
+### Avatar hair, arms and face pass
+
+- [x] Rebuild the hair as locks that fall away from a crown whorl, with strand relief and per-strand roughness, so the back of the head no longer reads as a polished cap with a bald spot.
+- [x] Hang the arms closer with relaxed elbows, thumbs forward and gathered, curled fingers, in every standing and moving clip.
+- [x] Narrow the lips, shape the upper lip, soften the parting line, and feather the hairline. Run the pinstripes over the yoke.
+- PASS — 44,992 triangles, 5 draws, 3.1 MB with maps, 1.725 m. `check_motion.py`, `check_deform.py`, the three avatar and studio check scripts, TypeScript, lint and build pass. [Before and after](docs/reviews/realism/character/hair-arms-before-after.jpg), [close-ups](docs/reviews/realism/character/close-ups.jpg).
+- PASS — `check_clipping.py` now tests sleeves against the torso with a 12 mm limit. The previous export failed it in Mouse, PowerOn, Typing, Run and Sprint (13 to 41 mm); all 18 clips pass now. Idle sits at the limit, inside the soft cloth under the arm.
+- PASS — `check-character-production.mjs` now fails when a sleeve ends before the wrist. An intermediate export had lost its cuffs and passed every older check.
+- OPEN — Owner review. The chair strips and the seated still in the captures folder were taken before this pass.
+
 ### Srujan Universe U8 contact, prompts and hints
 
 - [x] Make Contact work: copy the email with a spoken and visible confirmation, a selection fallback, a mail link, and GitHub and LinkedIn in new tabs. The same actions are on a console with an email screen, a desk phone and two lit signs in the room, on its reading panel, and on `/contact`.

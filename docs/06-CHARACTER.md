@@ -11,7 +11,8 @@ Correct likeness approved by owner; no texture loss, flipped normals, T-pose or 
 `art/exports/studio/avatar-v2.glb`, with its maps in `art/exports/studio/avatar-v2/` and clip timings in `avatar-motion.json`. It replaces `avatar-production.glb`, which stays in the repository.
 
 - **Look:** South Asian man in his twenties, black brushed-up hair, thin moustache and stubble, black rectangular sunglasses, navy pinstripe shirt tucked into charcoal trousers, belt, dark sneakers. Proportions, hair and outfit were matched by eye to one photo from the owner. That photo is not in the repository and no texture comes from it. His eyes are hidden in it, so no eye likeness is claimed. Owner approval of the likeness is still open.
-- **Size:** 44,960 triangles, 5 draws (Skin, Shirt, Trousers, Gear, Hair), 66 bones, 1.725 m, about 3.1 MB including 15 WebP maps. Limits: 45,000 triangles, 6 draws, 4 MB, 2048 px.
+- **Size:** 44,992 triangles, 5 draws (Skin, Shirt, Trousers, Gear, Hair), 66 bones, 1.725 m, about 3.2 MB including 15 WebP maps. Limits: 45,000 triangles, 6 draws, 4 MB, 2048 px.
+- **Hair:** 8,870 triangles of cards, grouped into locks that share a guide line and fall away from a whorl at the crown, over a matt dark shell. The normal map leans strand by strand and roughness varies per strand, which breaks up the highlight. Do not use `KHR_materials_anisotropy` here: three.js divides by zero where a card's rounded normal faces away, and the outline flashes white pixels.
 - **Always clothed:** body faces under the clothes are deleted before export, so only the head, open collar and hands have skin.
 - **Maps are separate files** because the site's CSP blocks `blob:` and `data:` images. The GLB names them by relative path and `AnimatedAvatar.tsx` maps those names to Vite's hashed files. Quantized with `KHR_mesh_quantization`, which needs no decoder.
 - **Clips (18):** Idle, IdleB, Walk, WalkBack, StrafeLeft, StrafeRight, Run, Sprint, TurnLeft, TurnRight, SitDown, SitDownLeft, PowerOn, Typing, Mouse, SeatedIdle, StandUp, StandUpLeft. All in place, facing -Z. The `Left` pair is for sitting from the left of the chair. No speed in the game reaches Sprint yet.
@@ -21,6 +22,6 @@ Correct likeness approved by owner; no texture loss, flipped normals, T-pose or 
 
 Rebuild, from the repository root, with Blender 5.2 and the CC0 packs unzipped outside the repository:
 1. `body/build_body.py` builds `character-v2.blend`; `body/check_deform.py` checks stretching.
-2. `motion/retarget.py` bakes the clips into `character-v2-animated.blend`; `motion/check_motion.py` and `motion/check_clipping.py` check them; `motion/strips.py` renders them for review.
+2. `motion/retarget.py` bakes the clips into `character-v2-animated.blend`; `motion/check_motion.py` and `motion/check_clipping.py` check them, including sleeves against the torso; `motion/strips.py` renders them for review.
 3. `export_avatar.py` writes the GLB, maps and JSON. Then copy changed strides into `src/world/avatar-fit.ts` and changed sizes into the manifest. `node scripts/check-locomotion.mjs` plays the exported clips through the real animator and fails if planted shoes slide or sink.
 4. `node scripts/check-character-production.mjs` checks the shipped files.

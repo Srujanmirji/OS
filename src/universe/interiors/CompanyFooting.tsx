@@ -5,9 +5,11 @@ import type { Group, Object3D } from 'three';
 import { findBones } from '../../character/bones';
 import { paint } from './prints';
 
-/** Width, length and darkness of the patch under one shoe, and under the whole body. */
+/** Width, length and darkness of the patch under one shoe, and of the whole body's soft shadow. */
 const SHOE = { width: 0.42, length: 0.64, dark: 0.9 };
-const BODY = { width: 1.2, length: 1.05, dark: 0.5 };
+const BODY = { width: 1.05, length: 1.05, dark: 0.62 };
+/** Every metre from the key lamp draws the body's shadow out this much further, up to a limit. */
+const [STRETCH, LONGEST] = [0.32, 1.1];
 /** The ankle joint stands this high on a planted foot. Past the second height the shoe touches nothing. */
 const [PLANTED, AIRBORNE] = [0.15, 0.3];
 const ANKLE_TO_MIDDLE = 0.05;
@@ -25,7 +27,7 @@ const softDisc = () => paint(64, 64, (context) => {
  * The darkness where the visitor's shoes keep the light off the floor. The bake cannot hold it and the one shadow map is too
  * coarse for it. Low draws a wide soft shadow of its own, so there it only gets the shoes.
  */
-export function CompanyFooting({ body }: { body: boolean }) {
+export function CompanyFooting({ body, lamp }: { body: boolean; lamp: readonly [number, number] }) {
   const scene = useThree((state) => state.scene);
   const patches = useRef<Group>(null);
   const joints = useRef<Partial<Record<string, Object3D>>>({});
@@ -60,8 +62,13 @@ export function CompanyFooting({ body }: { body: boolean }) {
     if (!middle) return;
     const [left, right] = at.feet;
     art.materials[2].opacity = BODY.dark;
-    middle.position.set((left.x + right.x) / 2, CLEAR, (left.z + right.z) / 2);
-    middle.rotation.y = heading;
+    const [x, z] = [(left.x + right.x) / 2, (left.z + right.z) / 2];
+    const [awayX, awayZ] = [x - lamp[0], z - lamp[1]];
+    const distance = Math.max(Math.hypot(awayX, awayZ), 0.01);
+    const longer = Math.min(distance * STRETCH, LONGEST);
+    middle.position.set(x + (awayX / distance) * longer * 0.5, CLEAR, z + (awayZ / distance) * longer * 0.5);
+    middle.rotation.y = Math.atan2(awayX, awayZ);
+    middle.scale.z = BODY.length + longer;
   });
 
   return (

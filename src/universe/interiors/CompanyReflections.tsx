@@ -1,8 +1,8 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { use, useEffect, useMemo, useRef } from 'react';
 import {
-  AdditiveBlending, CubeCamera, DepthTexture, DoubleSide, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshStandardMaterial,
-  PerspectiveCamera, PlaneGeometry, ShaderMaterial, Texture, UnsignedIntType, Vector3, WebGLCubeRenderTarget, WebGLRenderTarget,
+  AdditiveBlending, CubeCamera, DepthTexture, DoubleSide, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix4, Mesh, MeshLambertMaterial,
+  MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, ShaderMaterial, Texture, UnsignedIntType, Vector3, WebGLCubeRenderTarget, WebGLRenderTarget,
 } from 'three';
 import type { Material, Object3D } from 'three';
 import { drawsInSoftware } from '../../world/gpu';
@@ -66,7 +66,7 @@ const GLASS_FRAGMENT = /* glsl */ `
     vec3 reach = max( ( - uHalf - at ) / way, ( uHalf - at ) / way );
     vec3 hit = at + way * min( reach.x, min( reach.y, reach.z ) ) + uMiddle - uOrigin;
     vec3 light = min( textureLod( uRoom, hit, .6 ).rgb, 3. );
-    float fresnel = .085 + .9 * pow( 1. - abs( dot( facing, seen ) ), 5. );
+    float fresnel = .13 + .87 * pow( 1. - abs( dot( facing, seen ) ), 5. );
     float wiped = smoothstep( .55, .8, cloud( across * vec2( 1.7, 2.3 ) + cloud( across * 5. ) * .7 ) );
     gl_FragColor = vec4( light * fresnel * 1.25 + vec3( .010, .011, .012 ) * wiped, 1. );
     #include <tonemapping_fragment>
@@ -221,11 +221,11 @@ function adjust(files: RoomFiles, mirrored: boolean) {
   const meshes = meshesOf(files).filter((mesh) => boardOf(mesh) === FILM || finishOf(mesh) === FLOOR);
   return () => meshes.forEach((mesh) => {
     const { material } = mesh;
-    if (!(material instanceof MeshStandardMaterial) || done.has(material) || material.lightMap !== files.light) return;
+    if (!(material instanceof MeshStandardMaterial || material instanceof MeshLambertMaterial) || done.has(material) || material.lightMap !== files.light) return;
     if (boardOf(mesh) === FILM) {
       material.transparent = true;
       mesh.renderOrder = 4;
-    } else if (mirrored && finishOf(mesh) === FLOOR) material.roughness = 1.6;
+    } else if (mirrored && finishOf(mesh) === FLOOR) (material as MeshStandardMaterial).roughness = 1.6;
     done.add(material);
   });
 }

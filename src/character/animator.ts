@@ -51,6 +51,10 @@ export type AvatarPose = {
   /** World point worth a glance. */
   look: { x: number; y: number; z: number } | null;
   reduced: boolean;
+  /** Something a hand holds, such as a door handle that stands upright. `amount` runs from 0, hanging, to 1, holding. */
+  grip?: { hand: 'L' | 'R'; x: number; y: number; z: number; amount: number } | null;
+  /** Height of the ground at a world point, for a floor that is not level under both feet. */
+  groundAt?: ((x: number, z: number) => number) | null;
 };
 
 type Foot = {
@@ -73,9 +77,17 @@ type Foot = {
   /** How much of the swing's softer reach applies: 1 in the air, easing to 0 on the ground. */
   loose: number;
   settle: number;
+  /** Eased height of the ground under this foot above the root. */
+  rise: number;
   raise: number; at: Vector3;
   ankle: Vector3; turnTo: Quaternion; toeTo: Quaternion;
 };
+
+/** Extra curl of each finger joint round a handle, in radians, from the knuckle out. */
+const FINGER_CURL = [0.62, 0.72, 0.45];
+/** The middle of the palm ahead of the wrist, and beside it, towards the thumb's side of the arm. */
+const PALM_AHEAD = 0.085;
+const PALM_ASIDE = 0.032;
 
 const X = new Vector3(1, 0, 0);
 const Y = new Vector3(0, 1, 0);
@@ -116,7 +128,7 @@ export function createAnimator(avatar: Object3D, animations: AnimationClip[], ta
       ball: foot.worldToLocal(toe.getWorldPosition(new Vector3())), heel: foot.worldToLocal(floor(ankle, -HEEL_BEHIND)),
       tip: toe.worldToLocal(floor(joint, TIP_AHEAD)), ballHeight: joint.y, onHeel: false,
       planted: false, locked: false, lock: new Vector3(), lockYaw: 0,
-      slip: new Vector3(), twist: 0, let: new Vector3(), letTwist: 0, free: RELEASE_TIME, heelOff: 0, loose: 0, settle: 1, raise: 0,
+      slip: new Vector3(), twist: 0, let: new Vector3(), letTwist: 0, free: RELEASE_TIME, heelOff: 0, loose: 0, settle: 1, rise: 0, raise: 0,
       at: new Vector3(), ankle: new Vector3(), turnTo: new Quaternion(), toeTo: new Quaternion(),
     }];
   });
@@ -144,9 +156,13 @@ export function createAnimator(avatar: Object3D, animations: AnimationClip[], ta
     action.setEffectiveWeight(0);
   }
 
+  const fingersOf = (side: 'l' | 'r') => ['index', 'middle', 'ring', 'pinky'].map((finger) =>
+    [1, 2, 3].flatMap((joint) => avatar.getObjectByName(`${finger}_0${joint}_${side}`) ?? []));
+  const fingersOn = { L: fingersOf('l'), R: fingersOf('r') };
+
   // The mixer skips joints whose sampled value did not change, so layered joints go back to
   // their sampled pose before every update. Otherwise the layers would pile up.
-  const layered = [...Object.values(bones)].map((bone) => ({
+  const layered = [...Object.values(bones), ...fingersOn.L.flat(), ...fingersOn.R.flat()].map((bone) => ({
     bone, position: bone.position.clone(), quaternion: bone.quaternion.clone(),
   }));
 
@@ -308,6 +324,50 @@ export function createAnimator(avatar: Object3D, animations: AnimationClip[], ta
     toe.quaternion.copy(r.copy(turnTo).invert().multiply(toeTo));
   }
 
+  /** Bends an arm so that the palm closes on the handle. */
+  function holdHandle({ hand: side, x, y, z, amount }: NonNullable<AvatarPose['grip']>) {
+    const { chest, [`arm${side}` as const]: arm, [`forearm${side}` as const]: forearm, [`hand${side}` as const]: hand } = bones;
+    if (!arm || !forearm || !hand) return;
+    /** The left arm mirrors the right one. */
+    const mirror = side === 'R' ? 1 : -1;
+    if (chest) {
+      rotate(chest, about(Y, amount * mirror * 0.16));
+      rotate(chest, about(X, amount * -0.06));
+      chest.updateWorldMatrix(false, true);
+    }
+    arm.getWorldPosition(a);
+    forearm.getWorldPosition(b);
+    hand.getWorldPosition(c);
+    const upper = a.distanceTo(b);
+    const lower = b.distanceTo(c);
+    // The palm meets the handle, so the wrist stops short of it on the line of the arm.
+    e.set(x - a.x, 0, z - a.z).normalize();
+    f.set(x, y, z).addScaledVector(e, -PALM_AHEAD).add(d.set(-e.z, 0, e.x).multiplyScalar(mirror * PALM_ASIDE));
+    const wrist = f.lerp(c, 1 - amount);
+    e.subVectors(wrist, a);
+    const reach = Math.min(e.length(), (upper + lower) * 0.985);
+    e.normalize();
+    // The elbow hangs down and a little out from the body.
+    const elbow = d.set(0.45 * mirror, -1, 0.25).applyQuaternion(heading).lerp(b.sub(a), 1 - amount);
+    elbow.addScaledVector(e, -elbow.dot(e)).normalize();
+    const along = clamp((upper * upper + reach * reach - lower * lower) / (2 * reach), -upper, upper);
+    const goal = b.copy(a).addScaledVector(e, along).addScaledVector(elbow, Math.sqrt(upper * upper - along * along));
+    const end = c.copy(a).addScaledVector(e, reach);
+    rotate(arm, q.setFromUnitVectors(forearm.getWorldPosition(f).sub(a).normalize(), d.subVectors(goal, a).normalize()));
+    arm.updateWorldMatrix(false, true);
+    rotate(forearm, q.setFromUnitVectors(hand.getWorldPosition(f).sub(goal).normalize(), d.subVectors(end, goal).normalize()));
+    forearm.updateWorldMatrix(false, true);
+    // Fingers close towards the palm, about the line from the little finger's knuckle to the first finger's.
+    const fingers = fingersOn[side];
+    const [first, , , last] = fingers;
+    if (!first?.[0] || !last?.[0]) return;
+    for (const finger of fingers) finger.forEach((joint, index) => {
+      e.subVectors(first[0]!.getWorldPosition(a), last[0]!.getWorldPosition(b)).normalize();
+      rotate(joint, q.setFromAxisAngle(e, FINGER_CURL[index]! * mirror * amount));
+      joint.updateWorldMatrix(false, true);
+    });
+  }
+
   const runningShare = () => clamp((shown.Run ?? 0) + (shown.Sprint ?? 0), 0, 1);
 
   /**
@@ -464,11 +524,13 @@ export function createAnimator(avatar: Object3D, animations: AnimationClip[], ta
       foot.toeTo.premultiply(twist);
       rollUp(foot, dt);
       // Blends and heel rolls may dip under the ground by a few millimetres.
-      const joint = c.copy(foot.ball).applyQuaternion(foot.turnTo).y;
+      const ballUp = c.copy(foot.ball).applyQuaternion(foot.turnTo).y;
+      const [jointX, jointZ] = [c.x + foot.ankle.x, c.z + foot.ankle.z];
       const under = Math.min(
-        joint - foot.ballHeight, joint + c.copy(foot.tip).applyQuaternion(foot.toeTo).y, c.copy(foot.heel).applyQuaternion(foot.turnTo).y,
+        ballUp - foot.ballHeight, ballUp + c.copy(foot.tip).applyQuaternion(foot.toeTo).y, c.copy(foot.heel).applyQuaternion(foot.turnTo).y,
       );
-      foot.ankle.y = Math.max(foot.ankle.y, root.y - under + foot.raise * grounded);
+      foot.rise = pose.groundAt ? damp(foot.rise, pose.groundAt(jointX, jointZ) - root.y, 22, dt) : 0;
+      foot.ankle.y = Math.max(foot.ankle.y, root.y - under + foot.raise * grounded) + foot.rise;
       // Sink the hips just enough for the longer steps and leans.
       foot.thigh.getWorldPosition(b);
       const length = (b.distanceTo(foot.shin.getWorldPosition(c)) + c.distanceTo(foot.foot.getWorldPosition(d))) * FULL_REACH;
@@ -506,6 +568,7 @@ export function createAnimator(avatar: Object3D, animations: AnimationClip[], ta
       }
       avatar.updateWorldMatrix(false, true);
       layer(pose, dt);
+      if (pose.grip && pose.grip.amount > 0 && !pose.reduced) holdHandle(pose.grip);
     },
     /** Read by the numeric check. */
     probe: () => ({ phase, weights: shown, forward, right, feet: feet.map(({ planted, locked, slip, settle }) => ({ planted, locked, slip: slip.length(), settle })) }),

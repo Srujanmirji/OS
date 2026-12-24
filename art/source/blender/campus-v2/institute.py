@@ -241,7 +241,8 @@ def porch_wall(m, width, depth):
 def entrance(m, width, depth):
     """Bronze doors in a stone portal, with the great window above on the same width."""
     with m.at((0, PORCH, 0)), m.face("front", width, depth):
-        m.door(0, FLOOR, 2.5, 2.45, REVEAL, transom=0.55, finish="Bronze", handle="Brushed steel", room_width=4.6, depth=3.0)
+        m.door(0, FLOOR, 2.5, 2.45, REVEAL, transom=0.55, finish="Bronze", handle="Brushed steel", room_width=4.6, depth=3.0,
+               opens={1: "Institute_Leaf"})
         m.window((0, UPPER, 2.5, HEAD - UPPER), REVEAL, 4, (0.7,), sill=None, kind="library", lit=True, blind=0, drop=0.4, margin=0.9, depth=2.9)
         panel(m, 0, 2.5)
         for side in (-1, 1):

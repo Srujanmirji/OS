@@ -409,7 +409,8 @@ def entrance(m):
         m.box("Amber light", (side * 1.575, -0.05, 2.693), (0.055, 0.055, 0.004), omit="top")
     clear, leaves = half * 2 - plate * 2, 1.84
     light = (clear - leaves) / 2
-    m.door(0, 0.02, leaves, 2.36, deep, transom=0.46, handle="Bronze", room="lobby", room_width=clear, depth=3.2)
+    m.door(0, 0.02, leaves, 2.36, deep, transom=0.46, handle="Bronze", room="lobby", room_width=clear, depth=3.2,
+           opens={1: "Workshop_Leaf"})
     lobby_props(m, clear / 2)
     for side in (-1, 1):
         pane = (side * (leaves + light) / 2, 0.02, light, 2.82)

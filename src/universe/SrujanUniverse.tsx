@@ -31,6 +31,8 @@ export function prepareUniverse(quality: Quality) {
 const TAP_SLOP = 8;
 /** How long the fade covers a new place. Matches `universe-fade` in shell.css. */
 const FADE_MS = 500;
+/** A walk through a door takes 2 to 4 seconds. After this many milliseconds something is wrong. */
+const LONGEST_ENTRANCE = 6000;
 const movementKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight']);
 
 function BuildingContent({ id, spot }: { id: BuildingId; spot: string | null }) {
@@ -104,6 +106,10 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
   const [arrival, setArrival] = useState<BuildingId | 'plaza' | null>('plaza');
   const [inside, setInside] = useState<BuildingId | null>(null);
   const [cameOut, setCameOut] = useState(false);
+  /** The building whose door he is going through, before the room takes over. */
+  const [entering, setEntering] = useState<BuildingId | null>(null);
+  const [covering, setCovering] = useState(false);
+  const finish = useRef<(walk: boolean) => void>(() => undefined);
   /** The last place whose title card has finished. */
   const [introduced, setIntroduced] = useState('');
   const [spot, setSpot] = useState<string | null>(null);
@@ -111,7 +117,7 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
   const [status, setStatus] = useState<'loading' | 'ready' | 'fallback'>('loading');
   const [artFailed, setArtFailed] = useState(false);
   const noteArtFailure = useCallback(() => setArtFailed(true), []);
-  const link = useMemo<UniverseLink>(() => ({ destination: null, spot: setSpot, near: setNear, arrived: setArrival, pick: null }), []);
+  const link = useMemo<UniverseLink>(() => ({ destination: null, entrance: null, covering: () => setCovering(true), entered: (walk) => finish.current(walk), spot: setSpot, near: setNear, arrived: setArrival, pick: null }), []);
 
   const place = inside ? buildingById[inside] : PLAZA;
   // The hint waits for the title card, so a phone never shows both.
@@ -135,6 +141,7 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
     release();
     setArrival(null);
     setInside(null);
+    setEntering(null);
     setStatus('fallback');
   }, [release]);
 
@@ -175,7 +182,7 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
     setOpen(id);
   }
 
-  function move(id: BuildingId, into: boolean) {
+  function move(id: BuildingId, into: boolean, walk = false) {
     release();
     setOpen(null);
     setNear(null);
@@ -183,11 +190,48 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
     setInside(into ? id : null);
     setCameOut(Boolean(inside) && !into);
     if (into || inside) fadedAt.current = performance.now();
-    link.destination = { id, inside: into };
+    setEntering(null);
+    setCovering(false);
+    link.entrance = null;
+    link.destination = { id, inside: into, walk: walk && !reducedMotion() };
   }
 
-  function go(id: BuildingId, into: boolean) {
-    move(id, into);
+  /** Walks him through the door. The room is only entered once he is through, or as soon as the visitor skips it. */
+  function enter(id: BuildingId) {
+    if (reducedMotion()) {
+      go(id, true);
+      return;
+    }
+    release();
+    link.entrance = id;
+    setEntering(id);
+    viewport.current?.focus({ preventScroll: true });
+  }
+
+  function finishEntering(walk: boolean) {
+    if (!entering) return;
+    move(entering, true, walk);
+  }
+  useEffect(() => { finish.current = finishEntering; });
+  // Nobody is watching, or no frame has been drawn for a long time: be in the room already.
+  useEffect(() => {
+    if (!entering) return;
+    const skip = () => finish.current(false);
+    if (paused) {
+      skip();
+      return;
+    }
+    const whenHidden = () => { if (document.hidden) skip(); };
+    const timeout = window.setTimeout(skip, LONGEST_ENTRANCE);
+    document.addEventListener('visibilitychange', whenHidden);
+    return () => {
+      window.clearTimeout(timeout);
+      document.removeEventListener('visibilitychange', whenHidden);
+    };
+  }, [entering, paused]);
+
+  function go(id: BuildingId, into: boolean, walk = false) {
+    move(id, into, walk);
     viewport.current?.focus({ preventScroll: true });
   }
 
@@ -233,6 +277,10 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
 
   function beginOrbit(event: PointerEvent<HTMLDivElement>) {
     if (open || paused || status !== 'ready' || event.button !== 0 || !event.isPrimary || drag.current) return;
+    if (entering) {
+      finishEntering(false);
+      return;
+    }
     const element = event.currentTarget;
     element.focus({ preventScroll: true });
     drag.current = {
@@ -288,7 +336,12 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
   const profile = portfolio.links.find(({ label }) => label === contactSpot);
 
   return (
-    <section className="universe" aria-label="Plaza" data-open={open ?? undefined} data-inside={inside ?? undefined} onKeyDown={(event) => {
+    <section className="universe" aria-label="Plaza" data-open={open ?? undefined} data-inside={inside ?? undefined} data-entering={entering ?? undefined} onKeyDown={(event) => {
+      if (entering && event.key === 'Escape') {
+        event.stopPropagation();
+        finishEntering(false);
+        return;
+      }
       if (!open && status === 'ready' && hint.onKey(event)) return;
       if (!open || event.key !== 'Escape') return;
       event.stopPropagation();
@@ -328,7 +381,7 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
             </StudioAsset>
           )}
         </div>
-        <div key={inside ?? 'plaza'} className="universe-fade" aria-hidden="true" />
+        <div key={inside ?? 'plaza'} className="universe-fade" data-covering={covering || undefined} aria-hidden="true" />
         {status === 'loading' && <p className="universe-status" role="status">Loading the plaza…</p>}
         {status === 'ready' && artFailed && (
           <p className="universe-status" role="status">Campus art could not load. You can still explore the plaza.</p>
@@ -339,7 +392,7 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
         {status === 'ready' && !open && (
           <button type="button" tabIndex={-1} className="studio-stick" aria-label="Move through the plaza"
             onPointerDown={(event) => {
-              if (paused || stick.current) return;
+              if (paused || stick.current || entering) return;
               event.preventDefault();
               viewport.current?.focus({ preventScroll: true });
               moved();
@@ -383,12 +436,17 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
           )}
           {status === 'ready' && inside && (
             <button ref={leaving ? setPrimary : undefined} type="button" className={leaving ? 'universe-enter' : 'studio-button'}
-              disabled={Boolean(open)} onClick={() => go(inside, false)}>
+              disabled={Boolean(open)} onClick={() => go(inside, false, true)}>
               {leaving && <kbd aria-hidden="true">E</kbd>}Back to plaza
             </button>
           )}
-          {status === 'ready' && !inside && near && (
-            <button ref={setPrimary} type="button" className="universe-enter" disabled={Boolean(open)} onClick={() => go(near, true)}>
+          {status === 'ready' && entering && (
+            <button ref={setPrimary} type="button" className="studio-button" onClick={() => finishEntering(false)}>
+              <kbd aria-hidden="true">E</kbd>Skip
+            </button>
+          )}
+          {status === 'ready' && !inside && !entering && near && (
+            <button ref={setPrimary} type="button" className="universe-enter" disabled={Boolean(open)} onClick={() => enter(near)}>
               <kbd aria-hidden="true">E</kbd>Enter {buildingById[near].title}
             </button>
           )}

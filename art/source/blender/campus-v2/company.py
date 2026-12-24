@@ -306,7 +306,7 @@ def lobby(m):
             opening = ((x0 + x1) / 2, 0.02, x1 - x0, top - 0.02)
             m.frame_bars("Blackened steel", opening, 0.04, 0.06, 0.12, columns, (2.62 / top,), 0.05)
             m.panel("Clear glass", opening[0], 0.02, opening[2], opening[3], 0.09)
-        m.door(0, 0.02, 2.3, 2.6, 0.04, transom=top - 2.62, room=None)
+        m.door(0, 0.02, 2.3, 2.6, 0.04, transom=top - 2.62, room=None, opens={0: "Company_LeafL", 1: "Company_LeafR"})
         m.room(((SHAFT + glass) / 2, 0.02, glass - SHAFT - 0.02, top - 0.02), 0.2, CORE - LOBBY_LINE - 0.25, "lobby", True, 0, 0, 0, -0.012)
     lounge(m)
     with m.face("right", WIDTH, DEPTH):

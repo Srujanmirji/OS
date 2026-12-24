@@ -52,6 +52,8 @@ export const RUN_SPEED = 3.1;
 /** Walking to the chair, across the plaza and around the rooms. */
 export const STROLL_SPEED = 1.5;
 export const PLAZA_SPEED = 3.2;
+/** Shift held in the plaza. */
+export const SPRINT_SPEED = 4.7;
 
 const WALK_FIRST = 0.9;
 const RUN_BY = 1.9;
@@ -61,10 +63,26 @@ export const stepStriding = (seconds: number, pushing: boolean, dt: number) =>
 /** The plaza sets off at a walk and breaks into a run once the player keeps going. */
 export const runShare = (seconds: number) => smoothstep(seconds, WALK_FIRST, RUN_BY);
 
+/** Seconds to work up to a sprint and to ease out of one. */
+const SPRINT_UP = 0.8;
+const SPRINT_DOWN = 0.55;
+export type Pace = { striding: number; sprint: number };
+/** How hard the visitor is pushing on through the plaza. A wall takes the sprint out of him. */
+export function stepPace({ striding, sprint }: Pace, pushing: boolean, sprinting: boolean, dt: number): Pace {
+  const isSprinting = pushing && sprinting;
+  return {
+    // A sprint skips the opening stroll, and drops back to a run.
+    striding: stepStriding(striding, pushing, isSprinting ? dt * 4 : dt),
+    sprint: clamp(sprint + (isSprinting ? dt / SPRINT_UP : -dt / SPRINT_DOWN), 0, 1),
+  };
+}
+export const plazaPace = ({ striding, sprint }: Pace) =>
+  mix(mix(STROLL_SPEED, PLAZA_SPEED, runShare(striding)), SPRINT_SPEED, smoothstep(sprint, 0, 1));
+
 export type Facing = { yaw: number; rate: number };
 /** Turns with a speed limit that tightens as the body moves faster, and eases in and out. */
 export function stepFacing({ yaw, rate }: Facing, goal: number, speed: number, dt: number): Facing {
-  const limit = mix(9, 5.5, clamp(speed / 3.2, 0, 1));
+  const limit = mix(9, 5.5, clamp(speed / 3.2, 0, 1.45));
   const error = wrapAngle(goal - yaw);
   const next = damp(rate, clamp(error * 12, -limit, limit), 28, dt);
   const step = next * dt;

@@ -11,7 +11,7 @@ import { createAnimator } from '../src/character/animator.ts';
 import { findBones } from '../src/character/bones.ts';
 import { boomLift, stepBoom, stepRecentre, swingAside } from '../src/character/followCamera.ts';
 import {
-  advanceGait, facingGoal, gaitWeights, headAim, blendedStride, INDOOR_WEIGHT, PLAZA_SPEED, PLAZA_WEIGHT, RUN_SPEED, runShare, STROLL_SPEED, WALK_SPEED,
+  advanceGait, facingGoal, gaitWeights, headAim, blendedStride, INDOOR_WEIGHT, PLAZA_SPEED, PLAZA_WEIGHT, RUN_SPEED, runShare, SPRINT_SPEED, STROLL_SPEED, WALK_SPEED,
   stepFacing, stepSpring, stepVelocity, turnThrottle, isNewCommand,
 } from '../src/character/locomotion.ts';
 
@@ -29,6 +29,8 @@ const courses = {
   plaza: { weight: PLAZA_WEIGHT, floor: 0.4, legs: [[0.6, 0, 0, PLAZA_SPEED], [2.2, 0, -1, PLAZA_SPEED], [1.6, 1, 0, PLAZA_SPEED], [1.6, -1, 0, PLAZA_SPEED], [1, 0, 0, PLAZA_SPEED]] },
   onTheSpot: { weight: INDOOR_WEIGHT, floor: 1, legs: [[0.6, 0, 0, WALK_SPEED], [2.4, 0, 0, WALK_SPEED, 1], [2.4, 0, 0, WALK_SPEED, -1], [1, 0, 0, WALK_SPEED]] },
   steady: { weight: PLAZA_WEIGHT, floor: 1, legs: [[2, 0, -1, STROLL_SPEED], [2, 0, -1, WALK_SPEED], [2, 0, -1, RUN_SPEED]] },
+  sprint: { weight: PLAZA_WEIGHT, floor: 0.4, legs: [[0.6, 0, 0, PLAZA_SPEED], [1.2, 0, -1, STROLL_SPEED], [1.2, 0, -1, PLAZA_SPEED], [2.4, 0, -1, SPRINT_SPEED], [1.4, 1, 0, SPRINT_SPEED], [1.4, -1, 0, SPRINT_SPEED], [1.2, -1, 0, PLAZA_SPEED], [1.2, -1, 0, STROLL_SPEED], [1, 0, 0, PLAZA_SPEED]] },
+  steadySprint: { weight: PLAZA_WEIGHT, floor: 1, legs: [[4, 0, -1, SPRINT_SPEED]] },
 };
 
 const DEGREES = 180 / Math.PI;
@@ -133,7 +135,7 @@ for (const [forward, right] of [[0, 0], [0.4, 0], [1.7, 0.6], [2.4, 0], [3.2, 0]
   assert.ok(Math.abs(sum - 1) < 1e-9, `Weights sum to ${sum} at ${forward}, ${right}`);
 }
 // Steps a minute, against what the blended clips were captured at.
-for (const speed of [STROLL_SPEED, WALK_SPEED, RUN_SPEED, PLAZA_SPEED]) {
+for (const speed of [STROLL_SPEED, WALK_SPEED, RUN_SPEED, PLAZA_SPEED, SPRINT_SPEED]) {
   const weights = gaitWeights(speed, 0, motions);
   const perMinute = 120 * speed / blendedStride(weights, motions);
   const authored = Object.entries(weights).reduce((sum, [name, weight]) => sum + weight * 120 / motions[name].duration, 0);

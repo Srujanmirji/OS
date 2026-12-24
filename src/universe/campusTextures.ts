@@ -3,6 +3,8 @@ import {
 } from 'three';
 import type { Material, Mesh, Object3D, Texture, WebGLProgramParametersWithUniforms } from 'three';
 import table from '../../art/source/blender/campus-v2/materials.json';
+import { makeHeightAt } from './ground';
+import { STILL_CASTER, still } from './shadowLayers';
 import { baked, pooledShader, wetShader, wetStone } from './campusMaterials';
 
 /** One finish from the table that the Blender kit also reads. */
@@ -154,11 +156,15 @@ export function applyFinishes(scene: Object3D, loaded: readonly Texture[], high:
     mesh.material = entry.material;
     mesh.receiveShadow = !entry.finish.unlit;
     mesh.castShadow = !castsNoShadow(name, entry.finish);
+    mesh.layers.enable(STILL_CASTER);
     meshes.push(mesh);
     if (entry.finish.ground) ground.push(mesh);
   });
   // The mirror pass hides these: they would block its view, and wet ones would sample it while it draws.
   wetStone.ground = ground;
+  wetStone.tiers = { high: scene.getObjectByName('HighOnly') ?? null, low: scene.getObjectByName('LowOnly') ?? null };
+  wetStone.heightAt = makeHeightAt(ground.filter(({ parent }) => parent?.visible !== false));
+  still.version += 1;
   return () => {
     for (const { material } of materials.values()) material.dispose();
     for (const { geometry } of meshes) geometry.dispose();

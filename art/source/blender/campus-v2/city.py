@@ -167,7 +167,8 @@ def crown(m, rng, x, y, width, depth, z, kind, tint):
             rod(m, (x + 1.1, y, z + 3), (x + 1.1, y, z + 8), 0.18)
             plain(m, (x, y, z + 12.2), (0.55, 0.55, 0.55), RED)
         elif kind == 3:
-            plain(m, (x, y, z + 1.45), (width + 0.56, depth + 0.56, 0.28), AMBER, omit, (0.30, 0.30, 0.30))
+            # Set into the parapet, with a dark coping above it. The tint cannot dim a light, so the strip is thin instead.
+            plain(m, (x, y, z + 0.92), (width + 0.56, depth + 0.56, 0.13), AMBER, omit)
 
 
 def crane(m, x, y, height, yaw, jib=30.0):

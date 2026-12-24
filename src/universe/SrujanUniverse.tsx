@@ -5,6 +5,7 @@ import { EmailAddress } from '../apps/ContactDetails';
 import { PortfolioContent, ProfileEntries } from '../apps/PortfolioContent';
 import { useEmailCopy } from '../apps/useEmailCopy';
 import { WorkshopBoard } from '../apps/Projects';
+import { noteShift } from '../character/movement';
 import type { Input } from '../character/movement';
 import { portfolio } from '../content/portfolio';
 import { ControlsHint, useControlsHint } from '../experience/ControlsHint';
@@ -214,6 +215,7 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (open || paused || status !== 'ready' || event.altKey || event.ctrlKey || event.metaKey) return;
+    noteShift(input.current.keys, event.shiftKey);
     if (event.code === 'KeyE' && !event.repeat && primary.current) {
       event.preventDefault();
       // A second press at a door would act on a room that the fade still covers.
@@ -301,7 +303,10 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
           aria-describedby="plaza-controls"
           aria-hidden={Boolean(open) || status === 'fallback' || undefined}
           onKeyDown={onKeyDown}
-          onKeyUp={(event) => { input.current.keys.delete(event.code); }}
+          onKeyUp={(event) => {
+            input.current.keys.delete(event.code);
+            noteShift(input.current.keys, event.shiftKey);
+          }}
           onBlur={release}
           onPointerDown={beginOrbit}
           onPointerMove={orbit}
@@ -392,7 +397,7 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
         {status === 'ready' && (
           <>
             <ControlsHint id="plaza-controls" shown={hint.shown} onToggle={hint.toggle}>
-              <span className="studio-keyboard-hint">WASD or arrows to walk. Drag to look. Press E {!inside ? 'at a door' : leaving ? 'to leave' : 'to read'}.</span>
+              <span className="studio-keyboard-hint">WASD or arrows to walk. {!inside && 'Shift to sprint. '}Drag to look. Press E {!inside ? 'at a door' : leaving ? 'to leave' : 'to read'}.</span>
               <span className="studio-touch-hint">{inside ? 'Drag the movement pad to walk up to a display.' : 'Tap a building to travel there. Drag the movement pad to walk.'}</span>
             </ControlsHint>
             {/* The live region above names the place for screen readers. */}

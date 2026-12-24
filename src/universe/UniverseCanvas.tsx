@@ -26,7 +26,7 @@ import { buildingById, buildings, doorstep, lamps, nearestDoor, planting } from 
 import type { Building, BuildingId, UniverseLink } from './buildings';
 import { dressCampus } from './campusMaterials';
 import { Dusk, WetStoneMirror } from './Dusk';
-import { arrivalPoint, interiors, Room, RoomFloor, spotAt } from './interiors';
+import { arrivalPoint, interiors, Room, ROOM_FLOOR, RoomFloor, spotAt } from './interiors';
 import { PlazaLife } from './PlazaLife';
 import { makeSign } from './sign';
 
@@ -42,7 +42,7 @@ const ROOM_AIM_DROP = 0.42;
 const AIM_DROP = 0.18;
 const FOV = 52;
 const UP = new Vector3(0, 1, 0);
-/** The controller keeps the body this far off its colliders. The drawn feet go back down to the ground. */
+/** The controller keeps the body about this far off its colliders. */
 const CONTROLLER_GAP = 0.02;
 /** The plaza's paving lies this far over its collider. */
 const PAVING = 0.01;
@@ -469,7 +469,8 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
     const way = input.active ? movementInput(input) : { x: 0, z: 0 };
     facing.current = stepFacing(facing.current, facingGoal(facing.current.yaw, vx, vz, way.x, way.z), speed, turnDelta);
     avatar.rotation.y = facing.current.yaw;
-    avatar.position.y = (room.current ? 0 : PAVING) - CAPSULE_CENTER - CONTROLLER_GAP;
+    // All the ground is level. The body drifts a centimetre within its gap as it walks, so stand him on the ground itself.
+    avatar.position.y = (room.current ? ROOM_FLOOR : PAVING) - p.y;
 
     const [goalX, goalY, goalZ] = [p.x, p.y + 0.55, p.z];
     if (snapCamera.current || reduced) {

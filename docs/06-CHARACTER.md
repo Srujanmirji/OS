@@ -14,11 +14,13 @@ Correct likeness approved by owner; no texture loss, flipped normals, T-pose or 
 - **Size:** 44,960 triangles, 5 draws (Skin, Shirt, Trousers, Gear, Hair), 66 bones, 1.725 m, about 3.1 MB including 15 WebP maps. Limits: 45,000 triangles, 6 draws, 4 MB, 2048 px.
 - **Always clothed:** body faces under the clothes are deleted before export, so only the head, open collar and hands have skin.
 - **Maps are separate files** because the site's CSP blocks `blob:` and `data:` images. The GLB names them by relative path and `AnimatedAvatar.tsx` maps those names to Vite's hashed files. Quantized with `KHR_mesh_quantization`, which needs no decoder.
-- **Clips (18):** Idle, IdleB, Walk, WalkBack, StrafeLeft, StrafeRight, Run, Sprint, TurnLeft, TurnRight, SitDown, SitDownLeft, PowerOn, Typing, Mouse, SeatedIdle, StandUp, StandUpLeft. All in place, facing -Z. The `Left` pair is for sitting from the left of the chair. IdleB, WalkBack, the strafes and Sprint are exported but not played yet.
+- **Clips (18):** Idle, IdleB, Walk, WalkBack, StrafeLeft, StrafeRight, Run, Sprint, TurnLeft, TurnRight, SitDown, SitDownLeft, PowerOn, Typing, Mouse, SeatedIdle, StandUp, StandUpLeft. All in place, facing -Z. The `Left` pair is for sitting from the left of the chair. No speed in the game reaches Sprint yet.
+- **Speeds:** the studio walk is 1.7 m/s, the plaza opens at 1.5 m/s and breaks into a 3.2 m/s run, and the walk to the chair is 1.5 m/s. They live in `src/character/locomotion.ts`. The clips were captured at about 1.3 m/s (Walk) and 3.1 m/s (Run); steps lengthen first, and cadence stays within 1.2 times the capture.
+- **Ground contact:** the physics body floats up to 20 mm over its collider, so the canvases lower the drawn body to the visible floor (the plaza paving is 10 mm above its collider).
 - **Sources and licences:** listed under `activeAvatar.thirdParty` in `art/studio-manifest.json`; everything shipped is CC0.
 
 Rebuild, from the repository root, with Blender 5.2 and the CC0 packs unzipped outside the repository:
 1. `body/build_body.py` builds `character-v2.blend`; `body/check_deform.py` checks stretching.
 2. `motion/retarget.py` bakes the clips into `character-v2-animated.blend`; `motion/check_motion.py` and `motion/check_clipping.py` check them; `motion/strips.py` renders them for review.
-3. `export_avatar.py` writes the GLB, maps and JSON. Then copy changed strides into `src/world/avatar-fit.ts` and changed sizes into the manifest.
+3. `export_avatar.py` writes the GLB, maps and JSON. Then copy changed strides into `src/world/avatar-fit.ts` and changed sizes into the manifest. `node scripts/check-locomotion.mjs` plays the exported clips through the real animator and fails if planted shoes slide or sink.
 4. `node scripts/check-character-production.mjs` checks the shipped files.

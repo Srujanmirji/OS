@@ -1,22 +1,25 @@
 import { dressSurfaces } from './studioMaterials';
 import { useFrame, useLoader } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
-import { Mesh } from 'three';
+import { LoadingManager, Mesh, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
-import avatarUrl from '../../art/exports/studio/avatar-production.glb?url';
+import avatarUrl from '../../art/exports/studio/avatar-v2.glb?url';
+import motions from '../../art/exports/studio/avatar-motion.json';
 import { createAnimator } from '../character/animator';
 import type { Animator, AvatarPose } from '../character/animator';
-import { clamp, FALLBACK_MOTION, smoothstep } from '../character/locomotion';
-import type { MotionTable } from '../character/locomotion';
+import { clamp } from '../character/locomotion';
 import { timing } from '../interactions/sequence';
 import { AVATAR_FRAME } from './avatar-fit';
 
-// The export writes this beside the GLB when its clips are motion captured. No file, no error.
-const [exported] = Object.values(import.meta.glob<MotionTable>(
-  '../../art/exports/studio/avatar-motion.json', { eager: true, import: 'default' },
-));
-const motions = exported ? { Idle: { duration: 4, metresPerCycle: 0 }, ...exported } : FALLBACK_MOTION;
+// The GLB names its maps by relative path, because the site's CSP allows no blob: or data: images.
+// Point those names at the hashed files Vite ships.
+const maps = import.meta.glob<string>('../../art/exports/studio/avatar-v2/*.webp', { eager: true, query: '?url&no-inline', import: 'default' });
+const mapUrls = new Map(Object.entries(maps).map(([path, url]) => [path.slice(path.lastIndexOf('/')), url]));
+const avatarFiles = new LoadingManager();
+avatarFiles.setURLModifier((url) => mapUrls.get(url.slice(url.lastIndexOf('/'))) ?? url);
+const useAvatarFiles = (loader: GLTFLoader) => { loader.manager = avatarFiles; };
+const headPosition = new Vector3();
 
 export type AvatarSample = {
   stage: string;
@@ -27,46 +30,44 @@ export type AvatarSample = {
   /** World point worth a glance, or null to look ahead. */
   look: AvatarPose['look'];
   reduced: boolean;
+  /** Sits down from, and stands up to, the left of the chair. */
+  left?: boolean;
 };
 
 export const createAvatarSample = (stage: string): AvatarSample => ({ stage, time: 0, turn: 0, look: null, reduced: false });
 
-/**
- * How far through sitting or standing the body is. The clip and the canvas share it, because the
- * clips are baked around the seat offset. Motion-captured clips carry their own easing.
- */
-export const seatProgress = (time: number, from: number, to: number) =>
-  (exported ? clamp((time - from) / (to - from), 0, 1) : smoothstep(time, from, to));
+/** How far through sitting or standing the body is. The canvas shares it, because the clips are baked around the seat offset. */
+export const seatProgress = (time: number, from: number, to: number) => clamp((time - from) / (to - from), 0, 1);
 
 /** The clip a scripted stage plays. Everything else belongs to the velocity blend tree. */
-function stageClip({ stage, time, reduced }: AvatarSample): Pick<AvatarPose, 'clip' | 'progress'> {
-  if (stage === 'sit') return { clip: 'SitDown', progress: reduced ? 1 : seatProgress(time, 0, timing.sit) };
+function stageClip({ stage, time, reduced, left }: AvatarSample): Pick<AvatarPose, 'clip' | 'progress'> {
+  if (stage === 'sit') return { clip: left ? 'SitDownLeft' : 'SitDown', progress: reduced ? 1 : seatProgress(time, 0, timing.sit) };
   if (stage === 'boot') return { clip: 'PowerOn', progress: reduced ? 0 : time / timing.boot };
   if (stage === 'exit' && (reduced || time >= timing.exitCamera)) {
-    return { clip: 'StandUp', progress: reduced ? 1 : seatProgress(time, timing.exitCamera, timing.exitCamera + timing.stand) };
+    return { clip: left ? 'StandUpLeft' : 'StandUp', progress: reduced ? 1 : seatProgress(time, timing.exitCamera, timing.exitCamera + timing.stand) };
   }
   if (stage === 'handoff' && !reduced) {
     const input = time / timing.handoff;
     return input < 0.58 ? { clip: 'Typing', progress: input / 0.58 } : { clip: 'Mouse', progress: (input - 0.58) / 0.42 };
   }
   if (stage === 'handoff' || stage === 'exit' || stage === 'universe') {
-    return { clip: 'SeatedIdle', progress: reduced ? 0 : time / (exported?.SeatedIdle?.duration ?? 2) % 1 };
+    return { clip: 'SeatedIdle', progress: reduced ? 0 : time / motions.SeatedIdle.duration % 1 };
   }
   return { clip: null, progress: 0 };
 }
 
 export function AnimatedAvatar({ pose }: { pose: AvatarSample }) {
-  const { scene, animations } = useLoader(GLTFLoader, avatarUrl);
+  const { scene, animations } = useLoader(GLTFLoader, avatarUrl, useAvatarFiles);
   const avatar = useMemo(() => {
     const result = clone(scene);
-    result.traverse((node) => { if (node instanceof Mesh) node.castShadow = true; });
+    result.traverse((node) => { if (node instanceof Mesh) node.castShadow = node.receiveShadow = true; });
     return result;
   }, [scene]);
   const animator = useRef<Animator | null>(null);
 
   // Bind and release together, including Strict Mode's setup replay.
   useLayoutEffect(() => {
-    const next = createAnimator(avatar, animations, motions, !exported);
+    const next = createAnimator(avatar, animations, motions);
     animator.current = next;
     return () => {
       animator.current = null;
@@ -75,8 +76,10 @@ export function AnimatedAvatar({ pose }: { pose: AvatarSample }) {
   }, [animations, avatar]);
 
   // Runs once the canvas has placed the body for this frame, so planted feet can be held still.
-  useFrame((_, dt) => {
+  useFrame(({ camera }, dt) => {
     animator.current?.update({ ...stageClip(pose), turn: pose.turn, look: pose.look, reduced: pose.reduced }, Math.min(dt, 0.25));
+    // The camera flies through his head on its way to and from the monitor. Never show the hollow inside.
+    avatar.visible = !(avatar.getObjectByName('head')!.getWorldPosition(headPosition).distanceTo(camera.position) < 0.45);
   }, AVATAR_FRAME.pose);
 
   useLayoutEffect(() => dressSurfaces(avatar), [avatar]);

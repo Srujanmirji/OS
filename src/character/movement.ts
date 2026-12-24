@@ -1,6 +1,6 @@
 import type { useRapier } from '@react-three/rapier';
 import { STEP } from '../world/room';
-import { INDOOR_WEIGHT, stepVelocity } from './locomotion';
+import { INDOOR_WEIGHT, stepVelocity, WALK_SPEED } from './locomotion';
 import type { Weight } from './locomotion';
 
 type World = ReturnType<typeof useRapier>['world'];
@@ -8,8 +8,7 @@ type Body = ReturnType<World['createRigidBody']>;
 type Collider = ReturnType<World['createCollider']>;
 type Controller = ReturnType<World['createCharacterController']>;
 
-export const WALK_SPEED = 1.7;
-export const RUN_SPEED = 2.65;
+export { RUN_SPEED, WALK_SPEED } from './locomotion';
 
 export function wantsRun(input: Input) {
   return input.active && (input.keys.has('ShiftLeft') || input.keys.has('ShiftRight'));

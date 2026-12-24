@@ -5,83 +5,68 @@ import console from 'node:console';
 import { readFile } from 'node:fs/promises';
 import process from 'node:process';
 import { URL } from 'node:url';
-import { AnimationMixer, Group, Vector3 } from 'three';
+import { Group, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createAnimator } from '../src/character/animator.ts';
 import { findBones } from '../src/character/bones.ts';
 import { boomLift, stepBoom, stepRecentre, swingAside } from '../src/character/followCamera.ts';
 import {
-  advanceGait, facingGoal, FALLBACK_MOTION, gaitWeights, headAim, INDOOR_WEIGHT, PLAZA_WEIGHT, runShare,
-  stepFacing, stepSpring, stepVelocity, turnThrottle, wrapAngle, isNewCommand,
+  advanceGait, facingGoal, gaitWeights, headAim, blendedStride, INDOOR_WEIGHT, PLAZA_SPEED, PLAZA_WEIGHT, RUN_SPEED, runShare, STROLL_SPEED, WALK_SPEED,
+  stepFacing, stepSpring, stepVelocity, turnThrottle, isNewCommand,
 } from '../src/character/locomotion.ts';
 
 const DT = 1 / 60;
 const root = new URL('../', import.meta.url);
-const bytes = await readFile(process.argv[2] ?? new URL('art/exports/studio/avatar-production.glb', root));
-const motions = process.argv[3] ? JSON.parse(await readFile(process.argv[3], 'utf8')) : FALLBACK_MOTION;
+const bytes = await readFile(process.argv[2] ?? new URL('art/exports/studio/avatar-v2.glb', root));
+const motions = JSON.parse(await readFile(process.argv[3] ?? new URL('art/exports/studio/avatar-motion.json', root), 'utf8'));
 // GLTFLoader looks for a browser global as soon as a GLB carries textures. They still fail to load, harmlessly.
 globalThis.self ??= globalThis;
 const load = () => new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '');
 
 // Seconds, input x, input z, top speed.
-const WALK = 1.7;
-const PLAZA = 3.2;
 const courses = {
-  studio: { weight: INDOOR_WEIGHT, floor: 0.8, legs: [[0.6, 0, 0, WALK], [2.2, 0, -1, WALK], [1.6, 1, 0, WALK], [1.6, -1, 0, WALK], [1, 0, 0, WALK]] },
-  plaza: { weight: PLAZA_WEIGHT, floor: 0.4, legs: [[0.6, 0, 0, PLAZA], [2.2, 0, -1, PLAZA], [1.6, 1, 0, PLAZA], [1.6, -1, 0, PLAZA], [1, 0, 0, PLAZA]] },
-  onTheSpot: { weight: INDOOR_WEIGHT, floor: 1, legs: [[0.6, 0, 0, WALK], [2.4, 0, 0, WALK, 1], [2.4, 0, 0, WALK, -1], [1, 0, 0, WALK]] },
-  steady: { weight: PLAZA_WEIGHT, floor: 1, legs: [[2, 0, -1, WALK], [2, 0, -1, PLAZA]] },
+  studio: { weight: INDOOR_WEIGHT, floor: 0.8, legs: [[0.6, 0, 0, WALK_SPEED], [2.2, 0, -1, WALK_SPEED], [1.6, 1, 0, WALK_SPEED], [1.6, -1, 0, WALK_SPEED], [1, 0, 0, WALK_SPEED]] },
+  plaza: { weight: PLAZA_WEIGHT, floor: 0.4, legs: [[0.6, 0, 0, PLAZA_SPEED], [2.2, 0, -1, PLAZA_SPEED], [1.6, 1, 0, PLAZA_SPEED], [1.6, -1, 0, PLAZA_SPEED], [1, 0, 0, PLAZA_SPEED]] },
+  onTheSpot: { weight: INDOOR_WEIGHT, floor: 1, legs: [[0.6, 0, 0, WALK_SPEED], [2.4, 0, 0, WALK_SPEED, 1], [2.4, 0, 0, WALK_SPEED, -1], [1, 0, 0, WALK_SPEED]] },
+  steady: { weight: PLAZA_WEIGHT, floor: 1, legs: [[2, 0, -1, STROLL_SPEED], [2, 0, -1, WALK_SPEED], [2, 0, -1, RUN_SPEED]] },
 };
-
-/** The animation code this replaced: one clip at a time, facing chasing the velocity. */
-function formerAnimator(avatar, animations, body, dt0) {
-  const mixer = new AnimationMixer(avatar);
-  const actions = Object.fromEntries(animations.map((clip) => [clip.name, mixer.clipAction(clip)]));
-  let current = null;
-  let previous = null;
-  let fade = 1;
-  let phase = 0;
-  let clock = 0;
-  return {
-    update(_, dt) {
-      clock += dt;
-      const walking = body.moved > 0.15 * dt0;
-      const running = body.top > WALK && body.top < 3;
-      if (walking) phase = (phase + body.moved / (running ? 1.52 : 1.25)) % 1;
-      const next = actions[walking ? (running ? 'Run' : 'Walk') : 'Idle'];
-      if (next !== current) {
-        previous?.stop();
-        previous = current;
-        fade = previous ? 0 : 1;
-        current = next.reset().play();
-        current.paused = true;
-      }
-      fade = Math.min(1, fade + dt / 0.18);
-      current.time = (walking ? phase : (clock / 2) % 1) * current.getClip().duration;
-      current.setEffectiveWeight(fade * fade * (3 - 2 * fade));
-      previous?.setEffectiveWeight(1 - fade * fade * (3 - 2 * fade));
-      if (fade >= 1) { previous?.stop(); previous = null; }
-      mixer.update(0);
-    },
-  };
-}
 
 const DEGREES = 180 / Math.PI;
 
-async function measure({ weight, floor, legs }, former, dt) {
+/** Points on the real shoe soles: heel and ball ride the foot bone, the tip rides the toe bone. */
+function findSoles(scene) {
+  const shoes = scene.getObjectsByProperty('isSkinnedMesh', true).find(({ material }) => material.name === 'Gear');
+  assert.ok(shoes, 'The shoes are part of the Gear mesh.');
+  const { position, skinIndex, skinWeight } = shoes.geometry.attributes;
+  const under = { foot_l: [], ball_l: [], foot_r: [], ball_r: [] };
+  for (let i = 0; i < position.count; i += 1) {
+    const at = shoes.getVertexPosition(i, new Vector3()).applyMatrix4(shoes.matrixWorld);
+    const slot = [0, 1, 2, 3].reduce((best, next) => (skinWeight.getComponent(i, next) > skinWeight.getComponent(i, best) ? next : best));
+    const { name } = shoes.skeleton.bones[skinIndex.getComponent(i, slot)];
+    if (at.y < 0.004 && under[name]) under[name].push(at);
+  }
+  const point = (name, better) => {
+    const bone = scene.getObjectByName(name);
+    assert.ok(under[name].length, `No sole under ${name}`);
+    const at = bone.worldToLocal(under[name].reduce((best, next) => (better(next, best) ? next : best)).clone());
+    return { bone, at, last: null, drift: null, plants: [] };
+  };
+  return ['l', 'r'].flatMap((side) => [
+    point(`foot_${side}`, (next, best) => next.z > best.z),
+    point(`ball_${side}`, (next, best) => next.z > best.z),
+    point(`ball_${side}`, (next, best) => next.z < best.z),
+  ]);
+}
+
+async function measure({ weight, floor, legs }, dt) {
   const { scene, animations } = await load();
   const mover = new Group().add(scene);
   const bones = findBones(scene);
-  const body = { vx: 0, vz: 0, facing: { yaw: 0, rate: 0 }, moved: 0, top: 0 };
+  const body = { vx: 0, vz: 0, facing: { yaw: 0, rate: 0 }, };
   scene.updateWorldMatrix(true, true);
   assert.ok(bones.thighL.getWorldPosition(new Vector3()).x < bones.thighR.getWorldPosition(new Vector3()).x, 'The avatar must face -Z, like the studio one.');
-  const soles = ['L', 'R'].flatMap((side) => [0.13, -0.05].map((ahead) => {
-    const bone = bones[`foot${side}`];
-    assert.ok(bone, `Missing foot ${side}`);
-    const { x, z } = bone.getWorldPosition(new Vector3());
-    return { bone, at: bone.worldToLocal(new Vector3(x, 0, z - ahead)), last: null, drift: null, plants: [] };
-  }));
-  const animator = former ? formerAnimator(scene, animations, body, dt) : createAnimator(scene, animations, motions, !process.argv[3]);
+  const soles = findSoles(scene);
+  const animator = createAnimator(scene, animations, motions);
   const pose = { clip: null, progress: 0, turn: 0, look: null, reduced: false };
   let lowest = Infinity;
   let ticks = 0;
@@ -92,21 +77,12 @@ async function measure({ weight, floor, legs }, former, dt) {
   for (const [seconds, x, z, top, turn = 0] of legs) {
     pose.turn = turn;
     for (let tick = 0; tick < seconds / dt; tick += 1) {
-      const slow = former ? 1 : turnThrottle(body.facing.yaw, x, z, floor);
-      if (former) {
-        const share = 1 - Math.exp(-14 * dt);
-        body.vx += (x * top - body.vx) * share;
-        body.vz += (z * top - body.vz) * share;
-      } else [body.vx, body.vz] = stepVelocity(body.vx, body.vz, x * top * slow, z * top * slow, weight, dt);
+      const slow = turnThrottle(body.facing.yaw, x, z, floor);
+      [body.vx, body.vz] = stepVelocity(body.vx, body.vz, x * top * slow, z * top * slow, weight, dt);
       const speed = Math.hypot(body.vx, body.vz);
-      if (former) {
-        if (speed > 0.08) body.goal = Math.atan2(-body.vx, -body.vz);
-        body.facing.yaw += wrapAngle((body.goal ?? 0) - body.facing.yaw) * (1 - Math.exp(-14 * dt));
-      } else if (turn) body.facing = { yaw: body.facing.yaw + turn * 1.45 * dt, rate: turn * 1.45 };
+      if (turn) body.facing = { yaw: body.facing.yaw + turn * 1.45 * dt, rate: turn * 1.45 };
       else body.facing = stepFacing(body.facing, facingGoal(body.facing.yaw, body.vx, body.vz, x, z), speed, dt);
-      body.moved = speed * dt;
-      body.top = top;
-      travelled += body.moved;
+      travelled += speed * dt;
       mover.position.x += body.vx * dt;
       mover.position.z += body.vz * dt;
       mover.rotation.y = body.facing.yaw;
@@ -153,10 +129,16 @@ async function measure({ weight, floor, legs }, former, dt) {
 
 // Pure maths first.
 for (const [forward, right] of [[0, 0], [0.4, 0], [1.7, 0.6], [2.4, 0], [3.2, 0], [-1, 0], [0, 1.5]]) {
-  for (const table of [FALLBACK_MOTION, { ...FALLBACK_MOTION, WalkBack: FALLBACK_MOTION.Walk, StrafeLeft: FALLBACK_MOTION.Walk, StrafeRight: FALLBACK_MOTION.Walk, Sprint: { duration: 0.6, metresPerCycle: 3 } }]) {
-    const sum = Object.values(gaitWeights(forward, right, table)).reduce((total, weight) => total + weight, 0);
-    assert.ok(Math.abs(sum - 1) < 1e-9, `Weights sum to ${sum} at ${forward}, ${right}`);
-  }
+  const sum = Object.values(gaitWeights(forward, right, motions)).reduce((total, weight) => total + weight, 0);
+  assert.ok(Math.abs(sum - 1) < 1e-9, `Weights sum to ${sum} at ${forward}, ${right}`);
+}
+// Steps a minute, against what the blended clips were captured at.
+for (const speed of [STROLL_SPEED, WALK_SPEED, RUN_SPEED, PLAZA_SPEED]) {
+  const weights = gaitWeights(speed, 0, motions);
+  const perMinute = 120 * speed / blendedStride(weights, motions);
+  const authored = Object.entries(weights).reduce((sum, [name, weight]) => sum + weight * 120 / motions[name].duration, 0);
+  console.log(`${speed} m/s: ${Math.round(perMinute)} steps a minute, ${(perMinute / authored).toFixed(2)} of the captured pace`);
+  assert.ok(perMinute / authored > 0.85 && perMinute / authored < 1.25, `The legs do not suit ${speed} m/s.`);
 }
 assert.ok(Math.abs(advanceGait(0.9, 0.3, 1.5) - 0.1) < 1e-9);
 const cover = (speed, ticks) => {
@@ -169,7 +151,7 @@ const cover = (speed, ticks) => {
   return metres;
 };
 // The studio tests rely on both of these.
-assert.ok(cover(1.7, 23) > 0.51 && cover(2.65, 18) - cover(1.7, 18) > 0.16, 'The first steps have become too slow.');
+assert.ok(cover(WALK_SPEED, 23) > 0.51 && cover(RUN_SPEED, 18) - cover(WALK_SPEED, 18) > 0.16, 'The first steps have become too slow.');
 let facing = { yaw: 0, rate: 0 };
 for (let tick = 0; tick < 60; tick += 1) {
   const next = stepFacing(facing, 3, 1.7, DT);
@@ -200,17 +182,15 @@ assert.ok(Math.abs(recentre.yaw) < 1e-9, 'A sidestep must not swing the view.');
 for (let tick = 0; tick < 90; tick += 1) recentre = stepRecentre(recentre, recentre.yaw, 2, -2, DT, true);
 assert.ok(recentre.yaw < -0.2, 'Diagonal travel should bring the view round behind.');
 
-// A new avatar's clips may pivot on the ball, which swings the heel. The former code never turned on the spot.
-const real = Boolean(process.argv[2]);
-const [worst, share] = real ? [150, 20] : [40, 5];
 for (const fps of [30, 60, 120]) {
   for (const [name, course] of Object.entries(courses)) {
     const label = `${name} at ${fps} fps`;
-    const after = await measure(course, false, 1 / fps);
-    const before = real || name === 'onTheSpot' ? undefined : await measure(course, true, 1 / fps);
-    console.log(label, JSON.stringify({ before, after }));
-    assert.ok(after.worstMm < worst && (after.mmPerMetre ?? 0) < share, `Planted feet slide: ${label}.`);
-    assert.ok(after.lowestMm > -5, `Feet sink into the floor: ${label}.`);
+    const after = await measure(course, 1 / fps);
+    console.log(label, JSON.stringify(after));
+    assert.ok(after.worstMm < 35 && (after.mmPerMetre ?? 0) < 12, `Planted feet slide: ${label}.`);
+    // Nothing starts or stops in these two, so the feet must hold still.
+    if (name === 'steady' || name === 'onTheSpot') assert.ok(after.worstMm < 4, `Planted feet creep: ${label}.`);
+    assert.ok(after.lowestMm > -3, `Feet sink into the floor: ${label}.`);
     // About 18 degrees a frame at 60 fps. The clips alone reach 1000 to 2000 degrees a second.
     assert.ok(after.kneeDegPerSecond < (fps > 60 ? 1900 : 1200), `A knee snaps: ${label}.`);
   }

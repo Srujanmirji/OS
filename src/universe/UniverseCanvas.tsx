@@ -10,7 +10,7 @@ import campusUrl from '../../art/exports/universe/campus-v2.glb?url';
 import colliderBoxes from '../../art/exports/universe/campus-colliders.json';
 import { boomLift, ROOMY, runningFov, stepBoom, stepRecentre, swingAside } from '../character/followCamera';
 import {
-  damp, facingGoal, INDOOR_WEIGHT, mix, PLAZA_WEIGHT, runShare, stepFacing, stepSpring, stepStriding, turnThrottle, isNewCommand,
+  damp, facingGoal, INDOOR_WEIGHT, mix, PLAZA_SPEED, PLAZA_WEIGHT, runShare, STROLL_SPEED, stepFacing, stepSpring, stepStriding, turnThrottle, isNewCommand,
 } from '../character/locomotion';
 import { createMotionState, movementInput, stepCapsule } from '../character/movement';
 import type { Input } from '../character/movement';
@@ -26,15 +26,12 @@ import type { Point } from '../world/room';
 import { buildingById, buildings, doorstep, lamps, nearestDoor, planting } from './buildings';
 import type { Building, BuildingId, UniverseLink } from './buildings';
 import { breeze, campusMapUrls, applyFinishes } from './campusTextures';
+import { wetStone } from './campusMaterials';
 import { Dusk, WetStoneMirror } from './Dusk';
-import { arrivalPoint, interiors, Room, RoomFloor, spotAt } from './interiors';
+import { arrivalPoint, interiors, Room, ROOM_FLOOR, RoomFloor, spotAt } from './interiors';
 import { PlazaLife } from './PlazaLife';
 import { makeSign } from './sign';
 
-const PLAZA_SPEED = 3.2;
-const PLAZA_WALK = 1.7;
-// Rooms are a few strides across, so the avatar strolls in them.
-const ROOM_SPEED = 1.75;
 const WORLD_EDGE = 40;
 const CAMERA_DISTANCE = 4.9;
 const CAMERA_SHOULDER = 0.62;
@@ -47,6 +44,15 @@ const ROOM_AIM_DROP = 0.42;
 const AIM_DROP = 0.18;
 const FOV = 52;
 const UP = new Vector3(0, 1, 0);
+/** The controller keeps the body about this far off its colliders. */
+const CONTROLLER_GAP = 0.02;
+const plumb = new Raycaster(new Vector3(), new Vector3(0, -1, 0), 0, 1);
+
+/** Height of the drawn ground here. The collider is one flat sheet, but the slabs stand over it and the asphalt lies below. */
+function groundAt(x: number, z: number) {
+  plumb.ray.origin.set(x, 0.5, z);
+  return plumb.intersectObjects(wetStone.ground, false)[0]?.point.y ?? 0;
+}
 // The drawn body never trails the physics by more than a step, which is well under this.
 const TELEPORT_GAP = 0.25;
 const CAMERA_RADIUS = 0.2;
@@ -388,6 +394,7 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
   const visual = useRef<Group>(null);
   const motion = useRef(createMotionState());
   const striding = useRef(0);
+  const footing = useRef(0);
   const command = useRef({ x: 0, z: 0 });
   const ready = useRef(false);
   const facing = useRef({ yaw: 0, rate: 0 });
@@ -414,7 +421,7 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
   }
 
   useEffect(() => {
-    const next = world.createCharacterController(0.02);
+    const next = world.createCharacterController(CONTROLLER_GAP);
     next.enableSnapToGround(0.3);
     controller.current = next;
     return () => {
@@ -434,7 +441,7 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
       const building = buildingById[id];
       link.destination = null;
       const [x, floor, z] = inside ? arrivalPoint(interiors[id]) : doorstep(building);
-      player.setNextKinematicTranslation({ x, y: floor + CAPSULE_CENTER + 0.02, z });
+      player.setNextKinematicTranslation({ x, y: floor + CAPSULE_CENTER + CONTROLLER_GAP, z });
       motion.current = createMotionState();
       striding.current = 0;
       input.yaw = inside ? 0 : building.facing;
@@ -456,7 +463,7 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
     command.current = asked;
     const way = movementInput(input);
     striding.current = stepStriding(striding.current, Math.hypot(way.x, way.z) > 0.05 && input.active, STEP);
-    const pace = room.current ? ROOM_SPEED : mix(PLAZA_WALK, PLAZA_SPEED, runShare(striding.current));
+    const pace = room.current ? STROLL_SPEED : mix(STROLL_SPEED, PLAZA_SPEED, runShare(striding.current));
     const throttle = input.active ? turnThrottle(facing.current.yaw, way.x, way.z, 0.4) : 1;
     stepCapsule(player, collider, motor, motion.current, input, pace * throttle, room.current ? INDOOR_WEIGHT : PLAZA_WEIGHT);
 
@@ -496,6 +503,10 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
     const way = input.active ? movementInput(input) : { x: 0, z: 0 };
     facing.current = stepFacing(facing.current, facingGoal(facing.current.yaw, vx, vz, way.x, way.z), speed, turnDelta);
     avatar.rotation.y = facing.current.yaw;
+    // The body drifts a centimetre within its gap as it walks, so stand him on the ground itself.
+    const ground = room.current ? ROOM_FLOOR : groundAt(p.x, p.z);
+    footing.current = snapCamera.current || Math.abs(ground - footing.current) > 1 ? ground : damp(footing.current, ground, 16, dt);
+    avatar.position.y = footing.current - p.y;
 
     const [goalX, goalY, goalZ] = [p.x, p.y + 0.55, p.z];
     if (snapCamera.current || reduced) {
@@ -581,7 +592,7 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
   }, AVATAR_FRAME.body);
 
   return (
-    <RigidBody ref={body} type="kinematicPosition" colliders={false} position={[SPAWN[0], CAPSULE_CENTER + 0.02, SPAWN[2]]}>
+    <RigidBody ref={body} type="kinematicPosition" colliders={false} position={[SPAWN[0], CAPSULE_CENTER + CONTROLLER_GAP, SPAWN[2]]}>
       <CapsuleCollider ref={capsule} args={[CAPSULE_HALF_SEGMENT, CAPSULE_RADIUS]} />
       <group ref={visual} position={[0, -CAPSULE_CENTER, 0]}>
         {softShadow && <PlayerShadow />}

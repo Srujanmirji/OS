@@ -18,6 +18,8 @@ const names = {
   shinR: ['shinr', 'rightleg', 'lowerlegr', 'rightlowerleg', 'calfr', 'legr'],
   footL: ['footl', 'leftfoot'],
   footR: ['footr', 'rightfoot'],
+  toeL: ['toel', 'balll', 'lefttoebase', 'lefttoe'],
+  toeR: ['toer', 'ballr', 'righttoebase', 'righttoe'],
 } as const;
 
 export type Joint = keyof typeof names;

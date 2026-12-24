@@ -1,5 +1,8 @@
-// Distance covered by one full left/right cycle in the authored Walk clip.
-export const STRIDE_LENGTH = 1.25;
+// Copied from art/exports/studio/avatar-motion.json: metres one full left/right cycle covers, and how far
+// a turn clip turns. scripts/check-character-production.mjs fails if they drift apart.
+export const STRIDE_LENGTH = 1.3579;
+export const RUN_STRIDE = 2.2846;
+export const TURN_ANGLE = Math.PI / 2;
 
 // The exported seat clips use 0.43 m leg segments, a 0.95 m hip pivot,
 // and level soles. Keep a small margin during the folded part of the arc.

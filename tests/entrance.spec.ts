@@ -38,6 +38,7 @@ const duringEntrance = (page: Page, action: { press: string } | 'hide') => page.
     if (!document.querySelector('[data-entering]')) return;
     observer.disconnect();
     window.setTimeout(() => {
+      Object.assign(window, { actedAt: performance.now() });
       if (step === 'hide') {
         Object.defineProperty(document, 'hidden', { configurable: true, value: true });
         document.dispatchEvent(new Event('visibilitychange'));
@@ -49,6 +50,11 @@ const duringEntrance = (page: Page, action: { press: string } | 'hide') => page.
 }, action);
 
 const places = (page: Page) => page.evaluate(() => (window as unknown as { placeLog: Logged[] }).placeLog);
+/** How long after the press, or after the page was hidden, he was in the last place. */
+const waitAfterAction = (page: Page) => page.evaluate(() => {
+  const { placeLog, actedAt } = window as unknown as { placeLog: { at: number }[]; actedAt: number };
+  return placeLog.at(-1)!.at - actedAt;
+});
 const names = (log: Logged[]) => log.map(({ place }) => place);
 
 test.beforeEach(() => { test.setTimeout(limit(120000)); });
@@ -109,10 +115,9 @@ test('the Skip button finishes the entrance at once', async ({ page }) => {
   await duringEntrance(page, { press: 'Skip' });
   await door.click();
   await expect(plaza.getByRole('button', { name: /^Read / })).toBeVisible({ timeout: limit(15000) });
-  const log = await places(page);
-  expect(names(log)).toEqual(['plaza', 'entering institute', 'inside institute']);
+  expect(names(await places(page))).toEqual(['plaza', 'entering institute', 'inside institute']);
   // The walk alone takes longer than 1.6 seconds.
-  expect(log[2]!.at - log[1]!.at).toBeLessThan(1000);
+  expect(await waitAfterAction(page)).toBeLessThan(limit(1000));
   await expect(movement).toBeFocused();
 });
 
@@ -139,9 +144,8 @@ test('travelling away, hiding the page or leaving the plaza interrupts the entra
   await duringEntrance(page, 'hide');
   await workshop.click();
   await expect(plaza).toHaveAttribute('data-inside', 'workshop', { timeout: limit(5000) });
-  const hiding = (await places(page)).slice(-2);
-  expect(names(hiding)).toEqual(['entering workshop', 'inside workshop']);
-  expect(hiding[1]!.at - hiding[0]!.at).toBeLessThan(1000);
+  expect(names(await places(page)).slice(-2)).toEqual(['entering workshop', 'inside workshop']);
+  expect(await waitAfterAction(page)).toBeLessThan(limit(1000));
   await page.evaluate(() => {
     Reflect.deleteProperty(document, 'hidden');
     document.dispatchEvent(new Event('visibilitychange'));

@@ -443,7 +443,8 @@ test('at a room door the E key is shown on the button it presses', async ({ page
   await expect(plaza.getByRole('button', { name: 'Enter Workshop' })).toBeVisible();
 });
 
-test('campus art loads after the handoff and a failed GLB leaves the plaza playable', async ({ page }) => {
+test('a data-saving visitor fetches the campus only on the way in, and a failed GLB leaves the plaza playable', async ({ page }) => {
+  await page.addInitScript(() => { Object.defineProperty(navigator, 'connection', { value: { saveData: true } }); });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   let requests = 0;
   await page.route('**/assets/campus-*.glb', (route) => {

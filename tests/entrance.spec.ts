@@ -45,9 +45,9 @@ for (const title of ['Institute', 'Company', 'Workshop', 'Contact']) {
     await expect(plaza.getByRole('button', { name: /^Read / })).toBeVisible({ timeout: limit(15000) });
     const log = await places(page);
     expect(names(log)).toEqual(['plaza', `entering ${id}`, `inside ${id}`]);
-    // Long enough to be a walk, and never held open by the watchdog.
+    // Long enough to be a walk, and never held open by the watchdog. scripts/check-entrance.mjs holds the exact plan.
     const seconds = (log[2]!.at - log[1]!.at) / 1000;
-    expect(seconds).toBeGreaterThan(1.8);
+    expect(seconds).toBeGreaterThan(1.6);
     if (!process.env.CI) expect(seconds).toBeLessThan(5);
     await expect(movement).toBeFocused();
 
@@ -155,3 +155,40 @@ for (const [state, delay] of [['never arrives', null], ['arrives late', 6000]] a
     await expect(plaza.locator('.universe-fade')).toHaveCSS('opacity', '0', { timeout: limit(5000) });
   });
 }
+
+for (const [way, skip] of [
+  ['the Skip button', (page: Page) => page.getByRole('button', { name: 'Skip', exact: true }).click()],
+  ['E', (page: Page) => page.keyboard.press('e')],
+] as const) {
+  test(`${way} skips the walk to the computer, and he gets up from the chair afterwards`, async ({ page }) => {
+    await page.goto('/#studio');
+    const enter = page.getByRole('button', { name: 'Enter Srujan Universe' });
+    await enter.click({ timeout: limit(20000) });
+    await expect(page.getByText('Moving to the chair…')).toBeVisible();
+    await skip(page);
+    await expect(page.getByText('Moving to the chair…')).toHaveCount(0, { timeout: 1000 });
+    await expect(page.getByRole('button', { name: 'Skip', exact: true })).toHaveCount(0);
+    const plaza = page.getByRole('region', { name: 'Plaza', exact: true });
+    await plaza.getByRole('button', { name: 'Travel to Contact' }).click({ timeout: limit(30000) });
+    await page.getByRole('button', { name: 'Leave', exact: true }).click();
+    // Beside the desk, not back where the walk was cut short, which is out of reach.
+    await expect(page.getByText('Computer in reach.')).toBeVisible({ timeout: limit(15000) });
+  });
+}
+
+test('a second visit opens at the door instead of repeating the walk', async ({ page }) => {
+  const { plaza, door, movement } = await standAt(page, 'Institute');
+  for (const visit of [0, 1]) {
+    await expect(plaza.locator('.universe-fade')).toHaveCSS('opacity', '0');
+    if (visit) await page.waitForTimeout(limit(2600));
+    await movement.focus();
+    await page.keyboard.press('e');
+    await expect(plaza).toHaveAttribute('data-inside', 'institute', { timeout: limit(8000) });
+    await plaza.getByRole('button', { name: 'Back to plaza' }).click();
+    await expect(door).toBeVisible();
+  }
+  const log = await places(page);
+  const walks = log.flatMap(({ place, at }, index) => place === 'entering institute' ? [log[index + 1]!.at - at] : []);
+  expect(walks).toHaveLength(2);
+  expect(walks[1]!).toBeLessThan(walks[0]! - 500);
+});

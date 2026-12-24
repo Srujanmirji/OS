@@ -12,6 +12,7 @@ Entering a building was a fade. The owner asked for the character to open the do
 2. **Real leaves.** Each door leaf is its own node in the campus GLB with its origin on the hinge, in both qualities. The Institute, Workshop and Contact doors are pushed open by the handle. The Company's glass doors slide by themselves.
 3. **The arm is solved, not animated.** Two-bone inverse kinematics puts the palm on the moving handle, on the hand nearest to it. No clip was added, so the avatar file is unchanged.
 4. **The room is entered at the cut.** Until then the visitor is still in the plaza. E, Escape, a click, a tap or the Skip button cuts at once. So do a hidden page, a pause, and a limit of 6 seconds. Travelling elsewhere or leaving cancels the walk and shuts the door.
+   Later visits open with his hand already at the door, and take 0.9 seconds. See [0015](0015-shorter-waits.md).
 5. **Coming out** shows him leaving the open door, which closes behind him. Movement keys take over once he is clear of the wall.
 6. **Reduced motion** and a campus file that did not load keep the plain fade.
 

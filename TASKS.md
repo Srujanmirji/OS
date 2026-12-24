@@ -451,3 +451,13 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - PASS — The SRUJAN OS project pictures were retaken from the running site. The walking hint is narrower, so it no longer covers the name over a door, and it hides while he walks in.
 - PASS — Full Playwright suite in hardware Chrome with the door entrance merged: 68 passed. All eight asset checks used for this work pass.
 - OPEN — Safari, Firefox and a physical phone.
+
+### Srujan Universe U13 shorter waits
+
+- Decision and reasons: [ADR 0015](docs/decisions/0015-shorter-waits.md). The door times listed under U12 are now 2.4 s at the Institute, 1.8 s at the Company and 2.0 s at the Workshop and Contact, and 0.9 s on later visits.
+- PASS — Measured in Chrome on an Apple M5: "Enter Srujan Universe" to the plaza takes 5.9 to 6.1 s (8.4 s before), and 0.8 s with Skip once the files are in. The Institute door takes 2.9 s on the first visit and 1.8 s later (3.4 s before on every visit).
+- PASS — On a 20 Mbit/s line, Skip reaches a finished plaza in 2.6 s, with no plain blocks shown.
+- PASS — Full Playwright suite: 69 passed and 2 failed. Both failures expected the campus to load only after the handoff, which 0015 changes. They were updated, and the three affected files then passed, 39 of 39. The full suite was not repeated.
+- OPEN — A pause remains behind the fade at each change of place. The final repeat of the pause measurements and the picture tour was stopped at the owner's request.
+- OPEN — Downloads were not reduced: about 17 MB on High and 12 MB on a phone.
+- OPEN — Safari, Firefox and a physical phone.

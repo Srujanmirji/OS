@@ -1,7 +1,7 @@
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
 import { CapsuleCollider, CuboidCollider, Physics, RigidBody, useBeforePhysicsStep, useRapier } from '@react-three/rapier';
 import type { RapierCollider, RapierRigidBody } from '@react-three/rapier';
-import { Suspense, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { Suspense, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Box3, CanvasTexture, Raycaster, Vector2, Vector3 } from 'three';
 import type { Group, PerspectiveCamera } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -14,9 +14,9 @@ import {
 } from '../character/locomotion';
 import { createMotionState, movementInput, stepCapsule, wantsRun } from '../character/movement';
 import type { Input } from '../character/movement';
-import { AnimatedAvatar, createAvatarSample } from '../world/AnimatedAvatar';
+import { AnimatedAvatar, AvatarArrival, createAvatarSample } from '../world/AnimatedAvatar';
 import { PictureLoader } from '../world/PictureLoader';
-import { StudioAsset } from '../world/StudioAsset';
+import { HoldScene, StudioAsset, usePatience } from '../world/StudioAsset';
 import { usePrecompile } from '../world/usePrecompile';
 import { Effects, PLAZA_LOOK, ROOM_LOOK } from '../world/Effects';
 import { Grade } from '../world/grade';
@@ -192,13 +192,23 @@ export function preloadCampus(high: boolean) {
   useLoader.preload(PictureLoader, campusMapUrls(high));
 }
 
+function useCampus(high: boolean) {
+  const urls = useMemo(() => campusMapUrls(high), [high]);
+  preloadCampus(high);
+  return { scene: useLoader(GLTFLoader, campusUrl, readMeshopt).scene, maps: useLoader(PictureLoader, urls) };
+}
+
+/** Goes in a `HoldScene`. A later change of quality loads behind the campus on screen instead. */
+function CampusArrival({ high }: { high: boolean }) {
+  const [first] = useState(high);
+  useCampus(first);
+  return null;
+}
+
 function CampusArt({ high, reducedMotion }: { high: boolean; reducedMotion: () => boolean }) {
   // A new quality loads behind the current one, so the campus never drops back to its greybox.
   const tier = useDeferredValue(high);
-  const urls = useMemo(() => campusMapUrls(tier), [tier]);
-  preloadCampus(tier);
-  const { scene } = useLoader(GLTFLoader, campusUrl, readMeshopt);
-  const maps = useLoader(PictureLoader, urls);
+  const { scene, maps } = useCampus(tier);
   const anisotropy = useThree(({ gl }) => gl.capabilities.getMaxAnisotropy());
   useLayoutEffect(() => applyFinishes(scene, maps, tier, anisotropy), [scene, maps, tier, anisotropy]);
   useLayoutEffect(() => hangDoors(scene), [scene]);
@@ -757,6 +767,7 @@ export default function UniverseCanvas({ input, link, inside, paused, quality, a
   onRoomFailure: () => void;
 }) {
   const high = quality === 'high';
+  const isLate = usePatience();
   return (
     <Canvas
       frameloop={paused ? 'never' : 'always'} dpr={high ? [1, 1.5] : 1} shadows={high ? 'percentage' : false}
@@ -770,6 +781,7 @@ export default function UniverseCanvas({ input, link, inside, paused, quality, a
       <BuildingPicker link={link} />
       <Suspense fallback={null}>
         <Physics timeStep={STEP} colliders={false} updatePriority={AVATAR_FRAME.physics}>
+          {!isLate && <HoldScene><CampusArrival high={high} /><AvatarArrival /></HoldScene>}
           <GroundColliders />
           <RoomFloor high={high} />
           <group visible={!inside}>

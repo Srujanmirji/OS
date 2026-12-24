@@ -25,7 +25,7 @@ NPCs, a companion character, day and night, collectibles, sound beyond the exist
 - **Photo:** the owner supplies the photo file and gives explicit permission before it is added (AGENTS.md).
 - **Content:** `src/content/portfolio.json` has no education or experience entries and no email or resume PDF. The Institute, Company and Contact buildings need the owner's real details. Nothing is invented; an empty building shows a marked placeholder.
 - **Architecture:** React DOM for panels and the fallback, Three.js only for the world. The interaction state machine in `src/interactions/sequence.ts` owns every handoff (studio → world → panel → back). No frame-rate state goes through React.
-- **Performance:** the world loads lazily after the handoff, and its budget is set against `docs/12-PERFORMANCE.md` before buildings get final art.
+- **Performance:** the world loads lazily after the handoff (since [0015](0015-shorter-waits.md), once the studio is ready), and its budget is set against `docs/12-PERFORMANCE.md` before buildings get final art.
 
 ## Phases
 

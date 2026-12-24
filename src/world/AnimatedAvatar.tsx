@@ -61,8 +61,16 @@ function stageClip({ stage, time, reduced, left }: AvatarSample): Pick<AvatarPos
   return { clip: null, progress: 0 };
 }
 
+const useAvatarScene = () => useLoader(GLTFLoader, avatarUrl, useAvatarFiles);
+
+/** Goes in a `HoldScene`, so nobody is met by the block figure while he downloads. */
+export function AvatarArrival() {
+  useAvatarScene();
+  return null;
+}
+
 export function AnimatedAvatar({ pose }: { pose: AvatarSample }) {
-  const { scene, animations } = useLoader(GLTFLoader, avatarUrl, useAvatarFiles);
+  const { scene, animations } = useAvatarScene();
   const avatar = useMemo(() => {
     const result = clone(scene);
     result.traverse((node) => {

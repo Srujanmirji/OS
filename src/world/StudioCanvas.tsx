@@ -18,14 +18,14 @@ import { anchors, blocks, MONITOR_SIZE, CAPSULE_CENTER, CAPSULE_HALF_SEGMENT, CA
 import type { Point } from './room';
 import { makeMonitor } from './monitor';
 import { StudioProps } from './StudioProps';
-import { StudioAsset } from './StudioAsset';
+import { HoldScene, StudioAsset, usePatience } from './StudioAsset';
 import { Effects, STUDIO_LOOK } from './Effects';
 import { Grade } from './grade';
 import { StudioQuality } from './StudioQuality';
 import type { Quality } from '../preferences/quality';
 import { StudioArrival, StudioRoom } from './StudioRoom';
 import { preloadRoom } from '../universe/interiors/shellFiles';
-import { AnimatedAvatar, createAvatarSample, seatProgress } from './AnimatedAvatar';
+import { AnimatedAvatar, AvatarArrival, createAvatarSample, seatProgress } from './AnimatedAvatar';
 import { AVATAR_FRAME, avatarSeatOffset, STRIDE_LENGTH } from './avatar-fit';
 
 const colors = { floor: '#504840', wall: '#383738', wood: '#976745', equipment: '#24252a' };
@@ -555,6 +555,7 @@ export default function StudioCanvas({
   onPropFailure: () => void;
 }) {
   const high = quality === 'high';
+  const isLate = usePatience();
   // The canvas starts its physics first, so ask for the room now.
   useEffect(() => { void preloadRoom('studio', high); }, [high]);
   return (
@@ -570,6 +571,7 @@ export default function StudioCanvas({
           <Room interaction={interaction} high={high} onPropFailure={onPropFailure} />
           <Avatar input={input} interaction={interaction} onArtFailure={onPropFailure} />
           <StudioArrival high={high} />
+          {!isLate && <HoldScene><AvatarArrival /></HoldScene>}
           <CanvasStatus onReady={onReady} onFailure={onFailure} />
         </Physics>
       </Suspense>

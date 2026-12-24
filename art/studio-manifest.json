@@ -8,16 +8,35 @@
   "assets": [
     {
       "id": "studio-room",
-      "glbPath": "art/exports/studio/room.glb",
-      "previewPath": "docs/reviews/visual-overhaul/display/desk.jpg",
-      "sourcePath": "art/source/blender/studio-room.blend",
+      "glbPath": "art/exports/rooms/studio/high.glb",
+      "previewPath": "docs/reviews/rooms-v2/studio-spawn.jpg",
+      "sourcePath": "art/source/blender/rooms-v2/studio.py",
       "anchors": ["Spawn_Player", "PC_Interact", "Seat_Approach", "Seat_Root", "Seat_Exit", "Monitor_Surface", "Camera_Desktop", "Power_Button"],
       "clips": [],
-      "origin": "Studio floor centre, Y=0",
-      "dimensions": [6.28, 3.1, 7.34],
-      "bytes": 1273540,
-      "triangles": 38404,
-      "meshDraws": 54,
+      "origin": "Centre of the whole room, 1.5 m behind the origin of src/world/room.ts, Y=0",
+      "dimensions": [6, 3, 8],
+      "bytes": 901316,
+      "triangles": 64464,
+      "meshDraws": 29,
+      "textureMaxPx": 2560,
+      "low": {
+        "glbPath": "art/exports/rooms/studio/low.glb",
+        "bytes": 437988,
+        "triangles": 20814,
+        "meshDraws": 29
+      }
+    },
+    {
+      "id": "studio-computer",
+      "glbPath": "art/exports/studio/pc.glb",
+      "previewPath": "docs/reviews/rooms-v2/studio-desk.jpg",
+      "sourcePath": "art/source/blender/rooms-v2/studio_pc.py",
+      "anchors": ["Power_Button"],
+      "clips": [],
+      "origin": "Middle of the computer case's foot",
+      "bytes": 117652,
+      "triangles": 3826,
+      "meshDraws": 6,
       "textureMaxPx": 0
     },
     {

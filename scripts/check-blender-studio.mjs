@@ -2,20 +2,23 @@ import assert from 'node:assert/strict';
 import console from 'node:console';
 import { readFile } from 'node:fs/promises';
 import { URL } from 'node:url';
-import { AnimationMixer, Box3, FrontSide, Triangle, Vector3 } from 'three';
+import { AnimationMixer, Box3, Triangle, Vector3 } from 'three';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { dressSurfaces } from '../src/world/studioMaterials.ts';
-import { anchors, MONITOR_SIZE } from '../src/world/room.ts';
+import { anchors, blocks, colliders, MONITOR_SIZE, ROOM_MIDDLE } from '../src/world/room.ts';
+import { checkWalks } from './check-studio-walks.mjs';
 import { avatarSeatOffset } from '../src/world/avatar-fit.ts';
 
 const { assets } = JSON.parse(await readFile(new URL('../art/studio-manifest.json', import.meta.url), 'utf8'));
 const roomSpec = assets.find(({ id }) => id === 'studio-room');
+const computerSpec = assets.find(({ id }) => id === 'studio-computer');
 const avatarSpec = assets.find(({ id }) => id === 'studio-avatar');
 
-const loader = new GLTFLoader();
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 
-async function readModel(id, spec) {
-  const file = await readFile(new URL(`../art/exports/studio/${id}.glb`, import.meta.url));
+async function readModel(path, spec) {
+  const file = await readFile(new URL(`../${path}`, import.meta.url));
   const model = await loader.parseAsync(Uint8Array.from(file).buffer, '');
   let triangles = 0;
   let meshes = 0;
@@ -24,10 +27,10 @@ async function readModel(id, spec) {
     meshes += 1;
     triangles += (node.geometry.index?.count ?? node.geometry.attributes.position.count) / 3;
   });
-  console.log(`${id}: ${file.length} bytes, ${triangles} triangles, ${meshes} meshes`);
-  assert.equal(file.length, spec.bytes, id + ' byte count');
-  assert.equal(triangles, spec.triangles, id + ' triangle count');
-  assert.equal(meshes, spec.meshDraws, id + ' mesh count');
+  console.log(`${path}: ${file.length} bytes, ${triangles} triangles, ${meshes} meshes`);
+  assert.equal(file.length, spec.bytes, path + ' byte count');
+  assert.equal(triangles, spec.triangles, path + ' triangle count');
+  assert.equal(meshes, spec.meshDraws, path + ' mesh count');
   return model;
 }
 
@@ -54,81 +57,95 @@ function checkFinish(root, name) {
   assert.equal(target.material, material);
 }
 
-const room = await readModel('room', roomSpec);
-checkFinish(room.scene, 'Oiled walnut');
-const extent = new Box3().setFromObject(room.scene);
-assert.ok(extent.getSize(new Vector3()).distanceTo(new Vector3(...roomSpec.dimensions)) < 1e-4);
-assert.ok(Math.abs(extent.min.y) < 1e-4, 'Floor must be at Y=0');
-assert.ok(room.scene.getObjectByName('Floor')?.geometry.hasAttribute('color'), 'Missing baked floor shading');
-const cameraWall = room.scene.getObjectByName('Camera_wall');
-assert.ok(cameraWall?.isMesh, 'Missing inward-facing camera wall');
-assert.equal(cameraWall.material.side, FrontSide, 'The wall must not block the camera from outside');
-const normals = cameraWall.geometry.getAttribute('normal');
-for (let i = 0; i < normals.count; i++) {
-  assert.ok(normals.getZ(i) < 0, 'Camera wall normals must face the desk');
-}
-const chair = room.scene.getObjectByName('Chair_details');
-assert.ok(chair, 'Missing chair wheels and support');
-const chairBounds = new Box3().setFromObject(chair, true);
-assert.ok(Math.abs(chairBounds.min.y) < 1e-4, 'Wheels must touch the floor');
-const accessories = room.scene.getObjectByName('Desk_accessories');
-assert.ok(accessories, 'Missing desk equipment');
-const powerButton = new Vector3(...anchors.Power_Button);
-const screen = new Box3().setFromCenterAndSize(new Vector3(...anchors.Monitor_Surface), new Vector3(MONITOR_SIZE.width, MONITOR_SIZE.height, 0.006));
-room.scene.updateMatrixWorld(true);
-const harness = room.scene.getObjectByName('Workstation_cable_harness');
-assert.ok(harness, 'Missing workstation cable routing');
-assert.ok(new Box3().setFromObject(harness).max.z < -1.4, 'Desk routing crosses the accessible aisle');
-const alcove = room.scene.getObjectByName('Workstation_alcove');
-assert.ok(alcove, 'Missing workstation alcove');
-assert.ok(new Box3().setFromObject(alcove).max.z < -2.30, 'Wall fittings intrude into the workstation');
-const slats = room.scene.getObjectByName('Walnut_acoustic_slats');
-assert.ok(slats?.isMesh && slats.geometry.hasAttribute('color'), 'Missing baked cove wash');
-const shelf = room.scene.getObjectByName('Recessed_shelf_lights');
-assert.ok(shelf, 'Missing recessed shelf lighting');
-const shelfBounds = new Box3().setFromObject(shelf);
-assert.ok(shelfBounds.min.x > 1.86 && shelfBounds.max.x < 2.48 && shelfBounds.max.z < -1.22,
-  'Shelf lighting exceeds its cabinet footprint');
-const studies = room.scene.getObjectByName('Cabinet_material_studies');
-assert.ok(studies, 'Missing cabinet material studies');
-const studyBounds = new Box3().setFromObject(studies);
-assert.ok(studyBounds.min.x > 1.90 && studyBounds.max.x < 2.44 &&
-  studyBounds.min.y > 0.07 && studyBounds.max.y < 1.72 &&
-  studyBounds.min.z > -1.65 && studyBounds.max.z < -1.22, 'Display objects leave the cabinet interior');
-const nearTowers = room.scene.getObjectByName('Near_towers');
-const distantTowers = room.scene.getObjectByName('Distant_blue-hour_roofs');
-assert.ok(nearTowers && distantTowers, 'Missing city depth layers');
-assert.ok(new Box3().setFromObject(nearTowers).max.x < new Box3().setFromObject(distantTowers).min.x,
-  'City layers are not separated in depth');
-for (const dressing of [accessories, harness]) {
-  dressing.traverse((mesh) => {
-    if (!mesh.isMesh) return;
+const middle = new Vector3(0, 0, ROOM_MIDDLE);
+const box = (from, to) => new Box3(new Vector3(...from), new Vector3(...to));
+
+/** Names the finish of the first triangle that reaches into `space`, in room.ts coordinates. */
+function intruder(scene, space, ignore = []) {
+  const triangle = new Triangle();
+  const bounds = new Box3();
+  for (const mesh of scene.getObjectsByProperty('isMesh', true)) {
+    if (ignore.includes(mesh.userData.finish) || !bounds.setFromObject(mesh).translate(middle).intersectsBox(space)) continue;
     const { index, attributes: { position } } = mesh.geometry;
-    const triangle = new Triangle();
-    const nearest = new Vector3();
-    const vertex = (out, i) => out.fromBufferAttribute(position, index ? index.getX(i) : i).applyMatrix4(mesh.matrixWorld);
-    for (let i = 0; i < (index?.count ?? position.count); i += 3) {
-      vertex(triangle.a, i);
-      vertex(triangle.b, i + 1);
-      vertex(triangle.c, i + 2);
-      assert.ok(!screen.intersectsTriangle(triangle), 'Desk accessory intrudes into the monitor surface');
-      triangle.closestPointToPoint(powerButton, nearest);
-      assert.ok(nearest.distanceToSquared(powerButton) > 0.04 ** 2, 'Power button clearance');
+    const corner = (out, i) => out.fromBufferAttribute(position, index.getX(i)).applyMatrix4(mesh.matrixWorld).add(middle);
+    for (let i = 0; i < index.count; i += 3) {
+      corner(triangle.a, i);
+      corner(triangle.b, i + 1);
+      corner(triangle.c, i + 2);
+      if (space.intersectsTriangle(triangle)) return mesh.userData.finish;
     }
-  });
-}
-const lamp = room.scene.getObjectByName('Task_lamp');
-assert.ok(lamp, 'Missing task lamp');
-const lampBounds = new Box3().setFromObject(lamp);
-assert.ok(Math.abs(lampBounds.min.y - 0.76) < 1e-4, 'Task lamp must rest on the desk');
-assert.ok(lampBounds.max.x < -0.37, 'Lamp overlaps monitor');
-for (const [name, position] of Object.entries(anchors)) {
-  const node = room.scene.getObjectByName(name);
-  assert.ok(node, `Missing room anchor: ${name}`);
-  assert.ok(node.getWorldPosition(new Vector3()).distanceTo(new Vector3(...position)) < 1e-4, `Drifted room anchor: ${name}`);
+  }
+  return null;
 }
 
-const avatar = await readModel('avatar', avatarSpec);
+function checkRoom(scene, tier) {
+  scene.updateMatrixWorld(true);
+  const clear = (space, message) => assert.equal(intruder(scene, space), null, `${tier}: ${message}`);
+  const floor = new Box3().setFromObject(scene.getObjectsByProperty('isMesh', true).find(({ userData }) => userData.finish === 'Oak boards')).translate(middle);
+  assert.ok(Math.abs(floor.max.y) < 1e-3, 'Floor must be at Y=0');
+  assert.ok(floor.min.x < -3 && floor.max.x > 3 && floor.min.z < -2.5 && floor.max.z > 5.5, 'The floor must reach under every step');
+
+  const { width, height } = MONITOR_SIZE;
+  const [x, y, z] = anchors.Monitor_Surface;
+  clear(box([x - width / 2, y - height / 2, z - 0.003], [x + width / 2, y + height / 2, z + 0.6]), 'something hides the screen');
+  const [bx, by, bz] = anchors.Power_Button;
+  clear(box([bx - 0.04, by - 0.04, bz + 0.012], [bx + 0.04, by + 0.04, bz + 0.2]), 'something stands before the power button');
+
+  // The visitor walks up beside the chair, then slides into it from the side. So it has no arms.
+  const [ax, , az] = anchors.Seat_Approach;
+  const [ex, , ez] = anchors.Seat_Exit;
+  const [sx, sy, sz] = anchors.Seat_Root;
+  clear(box([ax - 0.25, 0.02, ez - 0.25], [ex + 0.25, 1.8, az + 0.25]), 'the approach to the chair is blocked');
+  clear(box([sx - 0.6, sy + 0.05, sz - 0.2], [sx + 0.6, 1.8, sz + 0.12]), 'the way into the seat is blocked');
+  assert.ok(intruder(scene, box([sx - 0.15, sy - 0.05, sz - 0.1], [sx + 0.15, sy + 0.02, sz + 0.1])), `${tier}: there is no seat under the sitter`);
+  assert.ok(intruder(scene, box([sx - 0.35, -0.005, sz - 0.35], [sx + 0.35, 0.004, sz + 0.35]), ['Oak boards', 'Loom rug', 'Carpet']), `${tier}: the chair's wheels must touch the floor`);
+}
+
+const roomManifest = JSON.parse(await readFile(new URL('../art/exports/rooms/studio/manifest.json', import.meta.url), 'utf8'));
+const toWorld = ([x, y, z]) => new Vector3(x, y, z).add(middle);
+for (const [name, position] of Object.entries(anchors)) {
+  const placed = roomManifest.anchors[name];
+  assert.ok(placed, `Missing room anchor: ${name}`);
+  assert.ok(toWorld(placed.position).distanceTo(new Vector3(...position)) < 1e-3, `Drifted room anchor: ${name}`);
+}
+
+// Rapier reads room.ts and Blender drew the furniture. Whatever a walking visitor can touch must be in both, at the same place.
+const shell = new Set(['Floor', 'Rear wall', 'Left wall', 'Right wall', 'Front wall']);
+const corners = (centre, [x, y, z], turn = 0) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) =>
+  new Vector3(a * x / 2, y / 2, b * z / 2).applyAxisAngle(new Vector3(0, 1, 0), turn).add(centre));
+const furniture = colliders.filter(({ name }) => !shell.has(name))
+  .map(({ name, position, size, turn }) => ({ name, spots: corners(new Vector3(...position), size, turn) }));
+const drawn = roomManifest.solids.map(({ half, position, turn }) => corners(toWorld(position), half.map((value) => value * 2), turn));
+// A box turned by a quarter names its corners in another order, so each corner looks for its nearest.
+const apart = (a, b) => Math.max(...a.map((spot) => Math.min(...b.map((other) => spot.distanceTo(other)))));
+for (const { name, spots } of furniture) {
+  assert.ok(drawn.some((other) => apart(spots, other) < 0.02), `Nothing is drawn where room.ts has "${name}"`);
+}
+for (const spots of drawn) {
+  assert.ok(furniture.some(({ spots: other }) => apart(spots, other) < 0.02), `room.ts lacks the furniture with a corner at ${spots[0].toArray()}`);
+}
+await checkWalks();
+
+const room = await readModel(roomSpec.glbPath, roomSpec);
+checkRoom(room.scene, 'High');
+checkRoom((await readModel(roomSpec.low.glbPath, roomSpec.low)).scene, 'Low');
+assert.ok(new Vector3(...roomManifest.size).distanceTo(new Vector3(...roomSpec.dimensions)) < 1e-4);
+
+const computer = await readModel(computerSpec.glbPath, computerSpec);
+const pcCase = blocks.find(({ name }) => name === 'PC case');
+const foot = new Vector3(pcCase.position[0], pcCase.position[1] - pcCase.size[1] / 2, pcCase.position[2]);
+const partBox = (name) => {
+  const part = computer.scene.getObjectByName(name);
+  assert.ok(part, `The computer has no ${name}`);
+  return new Box3().setFromObject(part, true).translate(foot);
+};
+assert.ok(partBox('Power_Button').getCenter(new Vector3()).distanceTo(new Vector3(...anchors.Power_Button)) < 0.01, 'The power button left its anchor');
+const shellBox = new Box3().setFromCenterAndSize(new Vector3(...pcCase.position), new Vector3(...pcCase.size)).expandByScalar(0.005);
+for (const name of ['PC_Fan_1', 'PC_Fan_2', 'PC_Fan_3', 'PC_Fan_4', 'PC_Fan_Rings', 'Power_Button']) {
+  assert.ok(shellBox.containsBox(partBox(name)), `${name} leaves the computer's case`);
+}
+
+const avatar = await readModel(avatarSpec.glbPath, avatarSpec);
 const { scene, animations } = avatar;
 checkFinish(scene, 'Avatar black hoodie');
 const expected = ['Idle', 'Walk', 'SitDown', 'SeatedIdle', 'PowerOn', 'StandUp'];

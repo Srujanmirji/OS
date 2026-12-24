@@ -9,6 +9,7 @@ import bpy
 import numpy as np
 
 GAP_PX = 3  # Between charts: one for the bilinear tap, two for WebP's half-size colour planes.
+MANY_CHARTS = 4000  # Beyond this the convex packer takes minutes. Boxes take a tenth of a second and pack as tightly.
 SLIM_PX = 2.2  # A chart thinner than this could fall between texel centres and never be baked.
 
 
@@ -40,12 +41,12 @@ def islands(corners, uv, starts, totals):
     return np.unique(roots, return_inverse=True)[1].reshape(-1)
 
 
-def pack(size):
+def pack(size, charts):
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.uv.select_all(action="SELECT")
     bpy.ops.uv.pack_islands(rotate=True, rotate_method="AXIS_ALIGNED", scale=True, margin_method="FRACTION",
-                            margin=GAP_PX / size / 2, shape_method="CONVEX")
+                            margin=GAP_PX / size / 2, shape_method="AABB" if charts > MANY_CHARTS else "CONVEX")
     bpy.ops.object.mode_set(mode="OBJECT")
 
 
@@ -83,7 +84,7 @@ def unwrap(points, faces, parts, density, size):
     uv = uv * density[order][:, None]
     layer.data.foreach_set("uv", uv.ravel())
     for _ in range(2):  # The packer sets the scale, so slim charts can only be widened after a first pass.
-        pack(size)
+        pack(size, owner.max() + 1)
         flat = np.zeros(count * 2)
         mesh.uv_layers["Lightmap"].data.foreach_get("uv", flat)
         uv = flat.reshape(-1, 2)
@@ -96,7 +97,7 @@ def unwrap(points, faces, parts, density, size):
         middle = (low + high) / 2
         uv = middle[owner] + (uv - middle[owner]) * grow[owner]
         mesh.uv_layers["Lightmap"].data.foreach_set("uv", uv.ravel())
-    pack(size)
+    pack(size, total)
     flat = np.zeros(count * 2)
     mesh.uv_layers["Lightmap"].data.foreach_get("uv", flat)
     uv = flat.reshape(-1, 2)

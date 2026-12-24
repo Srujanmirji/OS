@@ -1,9 +1,7 @@
 import { FootShadow } from './StudioFloor';
-import { StudioLights } from './StudioLights';
-import { StudioReflections } from './StudioReflections';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import {
-  CapsuleCollider, CuboidCollider, interactionGroups, Physics, RigidBody, useBeforePhysicsStep, useRapier,
+  CapsuleCollider, CuboidCollider, Physics, RigidBody, useBeforePhysicsStep, useRapier,
 } from '@react-three/rapier';
 import type { RapierCollider, RapierRigidBody } from '@react-three/rapier';
 import { Suspense, useEffect, useMemo, useRef } from 'react';
@@ -11,12 +9,12 @@ import { MathUtils, Vector3 } from 'three';
 import type { Group, MeshStandardMaterial, PerspectiveCamera, PointLight } from 'three';
 import type { Advance, Sequence } from '../interactions/sequence';
 import { canReachPC, cinematicDelta, timing } from '../interactions/sequence';
-import { routeLength, seatRoutes } from '../interactions/seat';
-import { boomLift, runningFov, stepBoom } from '../character/followCamera';
+import { routeLength, seatRoutes, seatWaypoints } from '../interactions/seat';
+import { boomLift, ROOMY, runningFov, stepBoom, swingAside } from '../character/followCamera';
 import { damp, facingGoal, headingOf, stepFacing, stepSpring, STROLL_SPEED, turnThrottle } from '../character/locomotion';
 import { createMotionState, movementInput, RUN_SPEED, stepCapsule, turnDirection, wantsRun, WALK_SPEED } from '../character/movement';
 import type { Input } from '../character/movement';
-import { anchors, blocks, MONITOR_SIZE, CAPSULE_CENTER, CAPSULE_HALF_SEGMENT, CAPSULE_RADIUS, colliders, STEP } from './room';
+import { anchors, blocks, MONITOR_SIZE, CAPSULE_CENTER, CAPSULE_HALF_SEGMENT, CAPSULE_RADIUS, colliders, LANDING, loungeExits, STEP } from './room';
 import type { Point } from './room';
 import { makeMonitor } from './monitor';
 import { StudioProps } from './StudioProps';
@@ -25,14 +23,15 @@ import { Effects, STUDIO_LOOK } from './Effects';
 import { Grade } from './grade';
 import { StudioQuality } from './StudioQuality';
 import type { Quality } from '../preferences/quality';
-import { BlenderRoom } from './BlenderRoom';
+import { StudioArrival, StudioRoom } from './StudioRoom';
+import { preloadRoom } from '../universe/interiors/shellFiles';
 import { AnimatedAvatar, createAvatarSample, seatProgress } from './AnimatedAvatar';
 import { AVATAR_FRAME, avatarSeatOffset, STRIDE_LENGTH } from './avatar-fit';
 
 const colors = { floor: '#504840', wall: '#383738', wood: '#976745', equipment: '#24252a' };
-const frontCameraGroups = interactionGroups(0, [0]);
 const followDistance = 3.04;
 const FOV = 53;
+const UP = new Vector3(0, 1, 0);
 // Leave space for the recessed window trim and the avatar when the camera
 // swings toward the right wall.
 const windowCameraLimit = 2.15;
@@ -59,7 +58,7 @@ export type Interaction = {
   reducedMotion: () => boolean;
 };
 
-function Room({ interaction, onPropFailure }: { interaction: Interaction; onPropFailure: () => void }) {
+function Room({ interaction, high, onPropFailure }: { interaction: Interaction; high: boolean; onPropFailure: () => void }) {
   const canvas = useThree(({ gl }) => gl.domElement);
   const monitor = useMemo(makeMonitor, []);
   const paintState = useRef<'off' | 'boot' | 'plaza'>('off');
@@ -97,8 +96,8 @@ function Room({ interaction, onPropFailure }: { interaction: Interaction; onProp
     },
     onPointerOut() { canvas.style.removeProperty('cursor'); },
   };
-  const renderBlock = ({ name, material, position, size }: (typeof blocks)[number]) => material && (
-    <mesh key={name} name={name} position={position} {...(name === 'PC case' ? pcEvents : {})}>
+  const renderBlock = ({ name, material, position, size, turn = 0 }: (typeof blocks)[number]) => material && (
+    <mesh key={name} name={name} position={position} rotation-y={turn} {...(name === 'PC case' ? pcEvents : {})}>
       <boxGeometry args={size} />
       <meshStandardMaterial
         ref={name === 'PC case' ? caseMaterial : undefined}
@@ -110,16 +109,12 @@ function Room({ interaction, onPropFailure }: { interaction: Interaction; onProp
   return (
     <>
       <pointLight ref={spill} position={[0, 1.18, -1.37]} color="#b3d4ff" intensity={0} distance={1.55} />
-      <StudioAsset fallback={blocks.filter(({ reviewProp }) => !reviewProp).map(renderBlock)} onFailure={onPropFailure}>
-        <BlenderRoom />
-      </StudioAsset>
-      <StudioProps interaction={interaction} fallback={blocks.filter(({ reviewProp }) => reviewProp).map(renderBlock)} onFailure={onPropFailure} />
+      <StudioRoom high={high} greybox={blocks.filter(({ material }) => material !== 'wall' && material !== 'floor').map(renderBlock)} onFailure={onPropFailure} />
+      <StudioProps interaction={interaction} events={pcEvents} onFailure={onPropFailure} />
       <RigidBody type="fixed" colliders={false}>
-        {colliders.map(({ name, position, size: [x, y, z] }) => (
-          <CuboidCollider
-            key={name} args={[x / 2, y / 2, z / 2]} position={position}
-            collisionGroups={name === 'Front boundary' ? interactionGroups(1, [0]) : undefined}
-          />
+        {/* Leave out collisionGroups altogether: passing undefined means group 0, which the camera's sweep ignores. */}
+        {colliders.map(({ name, position, size: [x, y, z], turn = 0 }) => (
+          <CuboidCollider key={name} args={[x / 2, y / 2, z / 2]} position={position} rotation={[0, turn, 0]} />
         ))}
       </RigidBody>
       {Object.entries(anchors).map(([name, position]) => name === 'Monitor_Surface' ? (
@@ -150,6 +145,7 @@ function Avatar({ input, interaction, onArtFailure }: {
   const alignLimit = useRef(0);
   const settled = useRef(0);
   const parked = useRef<Point>([0, 0, 0]);
+  const hasSat = useRef(false);
   const frameState = useRef({ phase: 'loading', time: 0 });
   const cameraStart = useMemo(() => new Vector3(), []);
   const lookStart = useMemo(() => new Vector3(), []);
@@ -182,6 +178,7 @@ function Avatar({ input, interaction, onArtFailure }: {
     cameraPosition: new Vector3(),
     sphere: new rapier.Ball(0.17),
     distance: followDistance,
+    swing: 0,
   }), [rapier]);
 
   useEffect(() => {
@@ -220,7 +217,8 @@ function Avatar({ input, interaction, onArtFailure }: {
           return !hit;
         });
       };
-      const route = seatRoutes(start).find(isClear);
+      const around = loungeExits(start).map((exit) => [...exit, ...seatWaypoints(exit.at(-1)!)]);
+      const route = [...seatRoutes(start), ...around].find(isClear);
       if (!route) {
         interaction.hint('The path to the chair is blocked. Approach from the front of the desk.');
         return;
@@ -251,7 +249,9 @@ function Avatar({ input, interaction, onArtFailure }: {
         new rapier.Ray(position, target.normalize()), rayLength - 0.05, true,
         undefined, undefined, playerCollider, player,
       );
-      const inRange = canReachPC(eligible.current, distance, visible);
+      // Whoever just got up from the chair is still at the computer, on whichever side of it he stands.
+      const inRange = canReachPC(eligible.current || hasSat.current, distance, visible);
+      hasSat.current = false;
       if (eligible.current !== inRange) {
         eligible.current = inRange;
         interaction.eligibility(inRange);
@@ -275,6 +275,7 @@ function Avatar({ input, interaction, onArtFailure }: {
     stride.current = 0;
     animation.current.turn = 0;
     if (sequence.phase !== 'align') {
+      hasSat.current = true;
       pace.current = 0;
       state.current = createMotionState();
       return;
@@ -351,12 +352,18 @@ function Avatar({ input, interaction, onArtFailure }: {
       const [c, s] = [Math.cos(turn), Math.sin(turn)];
       const hit = world.castShape(
         view.target, { x: 0, y: 0, z: 0, w: 1 }, { x: x * c + z * s, y, z: z * c - x * s }, view.sphere,
-        0, requestedDistance, true, undefined, frontCameraGroups, capsule.current ?? undefined, player,
+        0, requestedDistance, true, undefined, undefined, capsule.current ?? undefined, player,
       );
       return hit ? Math.max(0.035, hit.time_of_impact - 0.03) : requestedDistance;
     };
-    const clear = clearance(0);
-    view.distance = reduced ? clear : stepBoom(view.distance, clear, Math.min(clearance(0.25), clearance(-0.25)), dt);
+    // The lounge ends at a wall, so there the camera slides along it as in the plaza's rooms. By the desk it never needs to.
+    const aside = view.target.z > LANDING ? swingAside(clearance, view.swing) : 0;
+    const eased = damp(view.swing, aside, 10, dt);
+    const isHidden = clearance(eased) < Math.min(ROOMY, clearance(aside));
+    view.swing = reduced || (aside && isHidden) ? aside : eased;
+    const clear = clearance(view.swing);
+    view.distance = reduced ? clear : stepBoom(view.distance, clear, aside ? clear : Math.min(clearance(0.25), clearance(-0.25)), dt);
+    view.direction.applyAxisAngle(UP, view.swing);
     const lift = boomLift(view.distance);
     view.cameraPosition.copy(view.target).addScaledVector(view.direction, view.distance);
     view.cameraPosition.y += lift * 0.75;
@@ -389,12 +396,13 @@ function Avatar({ input, interaction, onArtFailure }: {
     let seating = 0;
     cameraLook.copy(view.target);
     const framing = Math.min(1, view.distance / followDistance);
-    cameraLook.x -= Math.cos(azimuth) * 0.42 * framing;
-    cameraLook.z += Math.sin(azimuth) * 0.42 * framing;
+    const bearing = azimuth + view.swing;
+    cameraLook.x -= Math.cos(bearing) * 0.42 * framing;
+    cameraLook.z += Math.sin(bearing) * 0.42 * framing;
     // With a wall close behind, look past the player instead of down at the crown of the head.
-    cameraLook.x -= Math.sin(azimuth) * lift * 1.8;
+    cameraLook.x -= Math.sin(bearing) * lift * 1.8;
     cameraLook.y += lift * 0.3;
-    cameraLook.z -= Math.cos(azimuth) * lift * 1.8;
+    cameraLook.z -= Math.cos(bearing) * lift * 1.8;
 
     if (stage === 'sit' || stage === 'boot' || stage === 'handoff' || stage === 'exit') {
       const { sit, boot, handoff, exitCamera, stand } = timing;
@@ -530,19 +538,21 @@ export default function StudioCanvas({
   onPropFailure: () => void;
 }) {
   const high = quality === 'high';
+  // The canvas starts its physics first, so ask for the room now.
+  useEffect(() => { void preloadRoom('studio', high); }, [high]);
   return (
     <Canvas
       frameloop={paused ? 'never' : 'always'} dpr={high ? [1, 1.5] : 1} shadows={high ? 'percentage' : false}
-      camera={{ near: 0.025, far: 30, fov: FOV, position: [0, 2.5, 4.7] }} gl={{ toneMapping: Grade, toneMappingExposure: 1.45 }}
+      camera={{ near: 0.025, far: 60, fov: FOV, position: [0, 2.5, 4.7] }} gl={{ toneMapping: Grade, toneMappingExposure: 1.45 }}
     >
-      <StudioLights high={high} />
-      <StudioReflections enabled={high} />
+      <color attach="background" args={['#1b1d26']} />
       <Effects enabled={high} look={STUDIO_LOOK} />
       <StudioQuality active={adaptive && !paused} high={high} report={reportQuality} />
       <Suspense fallback={null}>
         <Physics timeStep={STEP} colliders={false} updatePriority={AVATAR_FRAME.physics}>
-          <Room interaction={interaction} onPropFailure={onPropFailure} />
+          <Room interaction={interaction} high={high} onPropFailure={onPropFailure} />
           <Avatar input={input} interaction={interaction} onArtFailure={onPropFailure} />
+          <StudioArrival high={high} />
           <CanvasStatus onReady={onReady} onFailure={onFailure} />
         </Physics>
       </Suspense>

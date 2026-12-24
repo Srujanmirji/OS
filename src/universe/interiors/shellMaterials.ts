@@ -25,7 +25,9 @@ const DIRECT = `
   ).replace(/(roomOpen = [^;]*;)/, `$1
 		roomBlocked += directLight.color * saturate( dot( nonPerturbedNormal, directLight.direction ) ) * ( 1. - roomOpen );
 		directLight.color *= roomOpen;`)}
-  reflectedLight.directDiffuse = vec3( 0. );`;
+  reflectedLight.directDiffuse = vec3( 0. );
+  // Nor may an ambient or hemisphere light meant for the visitor brighten the room.
+  irradiance = vec3( 0. );`;
 
 /**
  * The lightmap holds t = sqrt(B / (B + 1)), where B is what a white wall would send back (see rooms-v2/STYLE.md).

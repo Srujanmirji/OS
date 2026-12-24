@@ -5,7 +5,7 @@ education boards, oldest on the left. Two reading tables leave an aisle that lea
 """
 import math
 
-from architecture import SMALL_CORNICE, ceiling, coffers, cornice, door, floor, panelling, socket, switch, wall
+from architecture import SMALL_CORNICE, ceiling, coffers, cornice, door, floor, socket, switch, wall
 import fittings as fit
 import furniture as fur
 import institute_finish as wear
@@ -17,12 +17,13 @@ FINISHES = {
     **wear.FINISHES,
     "Old carpet": {"color": "#ffffff", "roughness": 1, "map": "institute-rug-d", "use": "the long carpet in the aisle"},
     "Wool": {"color": "#ffffff", "roughness": 1, "map": "fabric-d", "tile": .32, "use": "curtains, cushions and the plain rug"},
-    "Opal glass": {"color": "#ffd9a8", "glow": 3.2, "use": "the ceiling lamps"},
+    "Opal glass": {"color": "#ffdcae", "glow": 1.7, "use": "the ceiling lamps"},
 }
 LICENCES = wear.LICENCES
 WALLS, TRIM, CEILING, CLOTH, HIDE = "#838270", "#cfc8b8", "#ddd6c8", "#4a5652", "#84553a"
+SASH = "#a89f8d"  # The same paint as the ceiling after more sun and more hands. Brighter, it outshines the dusk.
 BAY, NICHE = .66, 2.32
-SHEET, PAPER = (1.76, 1.12), "#b7a685"  # The page in Institute.tsx has the same proportions and colour.
+SHEET, PAPER = (1.50, .94), "#a89672"  # The page in Institute.tsx has the same proportions and colour.
 WINDOWS = [(-1.35, .74, 1.5, 2.6), (2.35, .74, 1.5, 2.6)]
 EXIT = (0, 0, 1.7, 2.3)
 KEY = 230  # Watts of the lamp that throws the visitor's shadow.
@@ -71,17 +72,17 @@ def shell(room):
     coffers(room, 3, 3, depth=.24, tint=TRIM)
     cornice(room, SMALL_CORNICE, tint=TRIM, z=room.size[1] - .24)
     with room.wall("left"):
-        panelling(room, 0, room.size[2], .70, 13, finish="Oak", tint=own.TIMBER, rail=False)
+        own.dado(room, 0, room.size[2], .70, 13, rail=False)
     with room.wall("front"):
         for x in (-2.87, 2.87):
-            panelling(room, x, 3.86, .92, 5, finish="Oak", tint=own.TIMBER)
-        door(room, width=EXIT[2], height=EXIT[3], leaves=2, finish="Oak", tint=own.TIMBER)
+            own.dado(room, x, 3.86, .92, 5)
+        door(room, width=EXIT[2], height=EXIT[3], leaves=2, finish="Walnut", tint=own.WALNUT)
         for x in (-.425, .425):
             room.box("Brass", (x, .074, .17), (.74, .006, .20), .002, omit="back")  # Kick plates, for the trolley and for boots.
         switch(room, 1.25, 1.2)
         fit.framed_panel(room, "Exit", 0, 2.62, 1.2, .375, frame="Black metal", bar=.018, depth=.03, paint="#1c1c22", finish="Sign")
     with room.wall("right"):
-        panelling(room, 3.55, 2.5, .92, 3, finish="Oak", tint=own.TIMBER)
+        own.dado(room, 3.445, 2.71, .92, 4)
 
 
 def far_wall(room):
@@ -120,7 +121,8 @@ def book_wall(room):
         for index, x in enumerate(middles):
             own.bay(room, x, width, seed=61 + index, shelves=6 if room.high else 5)
         run = width * count
-        own.entablature(room, start + run / 2 - .19, run + .38, [(x, .7, 24) for x in middles])
+        own.entablature(room, start + run / 2 - .19, run + .38, [(x, .7, 24) for x in middles], returned=True)
+        own.gable(room, start + run)
         own.ladder(room, middles[2] - .25, start + .1, start + run - .08)
         own.catalogue(room, 3.55)
         with room.at((3.12, -.22, 1.18)):
@@ -134,7 +136,7 @@ def book_wall(room):
 def window_wall(room):
     with room.wall("left"):
         for hole in WINDOWS:
-            wear.window(room, *hole, own.TIMBER, WALLS, CLOTH, light=15)
+            wear.window(room, *hole, SASH, WALLS, CLOTH, light=15)
         wear.street(room)
         wear.shelved(room, .5, 1.36, 3.0, .34, 7, "Oak", own.TIMBER, .9, 3)
         socket(room, -2.9)

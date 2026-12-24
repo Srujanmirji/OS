@@ -268,6 +268,19 @@
   },
   {
    "half": [
+    0.176,
+    1.56,
+    0.013
+   ],
+   "position": [
+    4.624,
+    1.56,
+    2.063
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
     0.25,
     0.65,
     0.195
@@ -583,32 +596,32 @@
   "Panel 1": {
    "position": [
     -2.98,
-    2.12,
-    -4.63
+    2.135,
+    -4.634
    ],
    "yaw": 0,
-   "width": 1.76,
-   "height": 1.12
+   "width": 1.508,
+   "height": 0.948
   },
   "Panel 2": {
    "position": [
     0,
-    2.12,
-    -4.63
+    2.135,
+    -4.634
    ],
    "yaw": 0,
-   "width": 1.76,
-   "height": 1.12
+   "width": 1.508,
+   "height": 0.948
   },
   "Panel 3": {
    "position": [
     2.98,
-    2.12,
-    -4.63
+    2.135,
+    -4.634
    ],
    "yaw": 0,
-   "width": 1.76,
-   "height": 1.12
+   "width": 1.508,
+   "height": 0.948
   },
   "Blackboard": {
    "position": [
@@ -631,7 +644,24 @@
    "height": 0.8
   }
  },
- "anchors": {},
+ "anchors": {
+  "Pane -1": {
+   "position": [
+    -5.02,
+    2.04,
+    1.35
+   ],
+   "yaw": 1.5708
+  },
+  "Pane +2": {
+   "position": [
+    -5.02,
+    2.04,
+    -2.35
+   ],
+   "yaw": 1.5708
+  }
+ },
  "lights": [
   {
    "kind": "point",
@@ -642,8 +672,8 @@
    ],
    "color": [
     1,
-    0.74,
-    0.48
+    0.79,
+    0.57
    ],
    "candela": 7.321
   },
@@ -656,8 +686,8 @@
    ],
    "color": [
     1,
-    0.74,
-    0.48
+    0.79,
+    0.57
    ],
    "candela": 7.321
   },
@@ -670,8 +700,8 @@
    ],
    "color": [
     1,
-    0.74,
-    0.48
+    0.79,
+    0.57
    ],
    "candela": 7.321
   },
@@ -777,9 +807,17 @@
    "normalScale": 0.6,
    "armMap": "institute-wood-arm"
   },
+  "Dry oak": {
+   "color": "#ffffff",
+   "roughness": 1.4,
+   "map": "institute-wood-d",
+   "normalMap": "institute-wood-n",
+   "normalScale": 0.7,
+   "armMap": "institute-wood-arm"
+  },
   "Old walnut": {
-   "color": "#a08a8c",
-   "roughness": 0.7,
+   "color": "#94797a",
+   "roughness": 0.62,
    "map": "institute-wood-d",
    "normalMap": "institute-wood-n",
    "normalScale": 0.4,
@@ -817,7 +855,8 @@
   },
   "Street": {
    "color": "#ffffff",
-   "glow": 0.72,
+   "glow": 1.25,
+   "exact": true,
    "map": "institute-outlook-d"
   },
   "Old carpet": {
@@ -831,18 +870,18 @@
    "map": "fabric-d"
   },
   "Opal glass": {
-   "color": "#ffd9a8",
-   "glow": 3.2
+   "color": "#ffdcae",
+   "glow": 1.7
   }
  },
  "tiers": {
   "high": {
    "lightmap": 2048,
-   "texelsPerMetre": 59.9
+   "texelsPerMetre": 58.8
   },
   "low": {
    "lightmap": 1024,
-   "texelsPerMetre": 24.9
+   "texelsPerMetre": 24.1
   }
  },
  "licences": {
@@ -867,8 +906,8 @@
    "source": "https://polyhaven.com/a/brown_leather"
   },
   "institute-outlook-d": {
-   "licence": "CC0-1.0",
-   "source": "This project's own campus model, rendered by institute_outlook.py under https://polyhaven.com/a/kloppenheim_07_puresky"
+   "licence": "project",
+   "source": "This project's own plaza, photographed in the game by institute_outlook.mjs"
   },
   "institute-parquet-arm": {
    "licence": "project",

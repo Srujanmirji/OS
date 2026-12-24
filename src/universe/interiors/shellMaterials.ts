@@ -69,7 +69,7 @@ export const makePlace = () => ({
 });
 export type Place = ReturnType<typeof makePlace>;
 
-function wearLight(material: Material, place: Place) {
+export function wearLight(material: Material, place: Place) {
   material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
     Object.assign(shader.uniforms, place);
     shader.fragmentShader = [

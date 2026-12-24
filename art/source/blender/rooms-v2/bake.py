@@ -207,8 +207,25 @@ def save_png(rows, path):
     bpy.data.images.remove(image)
 
 
+def grow(light, covered):
+    """Give every empty texel beside a chart the mean of its lit neighbours."""
+    color, count = np.zeros_like(light), np.zeros(covered.shape, np.float32)
+    for shift in ((0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (1, -1), (-1, 1), (-1, -1)):
+        near = np.roll(covered, shift, (0, 1))
+        color += np.where(near[..., None], np.roll(light, shift, (0, 1)), 0)
+        count += near
+    rim = ~covered & (count > 0)
+    return np.where(rim[..., None], color / np.maximum(count, 1)[..., None], light), covered | rim
+
+
 def fill(light, covered):
-    """Grow charts into the empty texels, coarse to fine, so filtering and WebP never pull in black."""
+    """Grow charts into the empty texels, so filtering and WebP never pull in black.
+
+    First two texels outwards, each chart from its own edge: the coarse steps below average whole blocks, neighbours
+    included, and left on their own they drew dotted lines along window bars, folds and mouldings.
+    """
+    for _ in range(2):
+        light, covered = grow(light, covered)
     levels = [(np.where(covered[..., None], light, 0), covered.astype(np.float32))]
     while levels[-1][1].shape[0] > 1:
         color, weight = levels[-1]

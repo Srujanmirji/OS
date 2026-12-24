@@ -8,16 +8,21 @@ import random
 
 from mathutils import Vector
 
+import architecture as arch
 import fittings as fit
 import furniture as fur
 import institute_finish as wear
 
-TIMBER = "#b4b3b8"  # Takes the yellow out of pale oak: a century of polish and smoke.
+# Three woods, so that the joinery reads as built and not as one sheet: waxed oak frames, drier and paler oak in their
+# fields, and dark polished walnut where hands and boots go, under and over them.
+TIMBER, FIELD = "#aeabac", "#d3ccc2"
 CUPBOARD, DEPTH, HEAD, CROWN = .82, .34, 3.12, 3.38
 FACE = .16  # How far the back of a board's niche stands off the wall.
 CROWNING = [(0, 0), (.012, .004), (.016, .03), (.03, .04), (.05, .075), (.088, .10), (.092, .13), (.104, .134), (.104, .15), (0, .15)]
 WALNUT = "#cbd6dc"  # Less red than the scan, which glows like cherry under warm lamps.
-OPTIONS = dict(tint=TIMBER)
+BAIZE = "#4c5a50"
+LAMPLIGHT = (1, .79, .57)  # A shade cooler than the picture lights, so the room is not all one amber.
+OPTIONS, POLISHED = dict(tint=TIMBER), dict(tint=WALNUT)
 
 
 # ---- built-in joinery -----------------------------------------------------------
@@ -32,15 +37,71 @@ def cupboards(room, width):
     """The closed foot of the joinery, 0.82 m high: plinth, framed doors and a thick top that runs on from bay to bay."""
     base, count = .09, max(1, round(width / .5))
     with room.lightmap(1.1):
-        room.box("Oak", (0, -DEPTH / 2 - .006, CUPBOARD - .017), (width, DEPTH + .012, .034), .004, omit="back left right", **OPTIONS)
-    room.box("Oak", (0, -DEPTH / 2 + .012, base / 2), (width, DEPTH - .024, base), omit="back bottom top left right", **OPTIONS)
-    room.panel("Oak", 0, base, width, CUPBOARD - base, -DEPTH + .02, **OPTIONS)
+        room.box("Walnut", (0, -DEPTH / 2 - .010, CUPBOARD - .017), (width, DEPTH + .020, .034), .006, omit="back left right", **POLISHED)
+    room.box("Walnut", (0, -DEPTH / 2 + .012, base / 2), (width, DEPTH - .024, base), omit="back bottom top left right", **POLISHED)
+    room.panel("Oak", 0, base, width, CUPBOARD - base, -DEPTH + .02, tint="#5d5650")  # Seen only in the gaps between doors.
     wide, tall = width / count, CUPBOARD - base - .036
     for i in range(count):
         with room.at((-width / 2 + (i + .5) * wide, -DEPTH + .016, base)):
-            fur.front(room, wide - .004, tall, "Oak", TIMBER, handle="")
+            leaf(room, wide - .004, tall)
             knob(room, (wide / 2 - .03) * (1 if i % 2 == 0 else -1), tall * .62, -.02)
     room.solid((0, -DEPTH / 2, CUPBOARD / 2), (width, DEPTH, CUPBOARD))
+
+
+def leaf(room, width, height, rail=.06):
+    """A cupboard door: four rails with the grain along each, a bead, and a sunken field sawn from the middle of the log."""
+    room.panel("Dry oak", 0, rail, width - rail * 2, height - rail * 2, -.006, grain=2, tint=FIELD)
+    for side in (-1, 1):
+        room.box("Oak", (side * (width - rail) / 2, -.01, height / 2), (rail, .02, height), .003, omit="back", **OPTIONS)
+        room.box("Oak", (0, -.0095, height / 2 + side * (height - rail) / 2), (width - rail * 2, .019, rail), .003, omit="back left right", grain=0, **OPTIONS)
+    if room.high:
+        _bead(room, -width / 2 + rail, width / 2 - rail, rail, height - rail, -.017, -.006, .010)
+
+
+def _bead(room, left, right, low, high, near, far, size):
+    outer = [(left, near, low), (right, near, low), (right, near, high), (left, near, high)]
+    inner = [(left + size, far, low + size), (right - size, far, low + size), (right - size, far, high - size), (left + size, far, high - size)]
+    for i in range(4):
+        j = (i + 1) % 4
+        room.quad("Walnut", outer[i], outer[j], inner[j], inner[i], **POLISHED)
+
+
+def dado(room, x, width, height, count, rail=True):
+    """Framed oak round the foot of a wall, on a walnut skirting and under a walnut cap. Reaches 34 mm into the room."""
+    left, stile, thick, foot = x - width / 2, .09, .024, .15
+    step, tall = width / count, height - stile - foot
+    with room.lightmap(.8):
+        room.box("Walnut", (x, -thick / 2 - .003, foot / 2), (width, thick + .006, foot), .006, omit="back", **POLISHED)
+        room.box("Oak", (x, -thick / 2, height - stile / 2), (width, thick, stile), .004, omit="back", **OPTIONS)
+        for i in range(count + 1):
+            at = left + min(max(i * step, stile / 2), width - stile / 2)
+            room.box("Oak", (at, -thick / 2, foot + tall / 2), (stile, thick, tall), .004, omit="back", **OPTIONS)
+        for i in range(count):
+            low, high = left + (stile if i == 0 else i * step + stile / 2), left + (width - stile if i == count - 1 else (i + 1) * step - stile / 2)
+            room.panel("Dry oak", (low + high) / 2, foot, high - low, tall, -.006, grain=0 if high - low > tall else 2, tint=FIELD)
+            if room.high:
+                _bead(room, low, high, foot, foot + tall, -.024, -.006, .014)
+    if rail:
+        room.extrude("Walnut", [(out, height + up) for out, up in arch.RAIL], [(left, 0), (left + width, 0)], **POLISHED)
+
+
+def gable(room, x):
+    """The panelled end of a run of cases, from the floor to the entablature. Called on the wall; faces its right."""
+    width, thick, stile = DEPTH + .012, .026, .068
+    with room.at((x, -DEPTH / 2 - .006, 0), math.pi / 2):
+        inner = width - stile * 2
+        for side in (-1, 1):
+            room.box("Oak", (side * (width - stile) / 2, -thick / 2, HEAD / 2), (stile, thick, HEAD), .005, omit="back top bottom", **OPTIONS)
+        rails = [(.0, .16), (CUPBOARD - .07, CUPBOARD + .05), (1.94, 2.04), (HEAD - .10, HEAD)]
+        for low, high in rails:
+            room.box("Oak", (0, -thick / 2, (low + high) / 2), (inner, thick - .002, high - low), .004, omit="back left right", grain=0, **OPTIONS)
+        for (_, low), (high, _) in zip(rails, rails[1:]):
+            room.panel("Dry oak", 0, low, inner, high - low, -.008, grain=2, tint=FIELD)
+            if room.high:
+                _bead(room, -inner / 2, inner / 2, low, high, -.024, -.008, .012)
+        room.box("Walnut", (0, -thick / 2 - .004, .055), (width + .012, thick + .008, .11), .006, omit="back bottom", **POLISHED)
+        room.box("Walnut", (0, -thick / 2 - .005, CUPBOARD - .017), (width + .020, thick + .010, .034), .006, omit="back", **POLISHED)
+        room.solid((0, -thick / 2, HEAD / 2), (width, thick, HEAD))
 
 
 def bay(room, x, width, seed, shelves=6, fill=.93):
@@ -54,15 +115,16 @@ def bay(room, x, width, seed, shelves=6, fill=.93):
             room.box("Oak", (side * (width / 2 - .032), -DEPTH - .006, CUPBOARD + tall / 2), (.064, .026, tall - .02), .004, omit="back top bottom", **OPTIONS)
 
 
-def entablature(room, x, width, lamps=()):
-    """The beam that ties a run of cases together, its crown, and brass lamps at the given x."""
-    depth = DEPTH + .055
+def entablature(room, x, width, lamps=(), returned=False):
+    """The beam that ties a run of cases together, its crown, and brass lamps at the given x. returned=True finishes its right end."""
+    depth, hide = DEPTH + .055, "back left" if returned else "back left right"
+    left, right = x - width / 2, x + width / 2
     with room.lightmap(.8):
-        room.box("Oak", (x, -depth / 2, (HEAD + CROWN) / 2), (width, depth, CROWN - HEAD), .005, omit="back top left right", **OPTIONS)
-        room.box("Oak", (x, -depth - .008, HEAD + .03), (width, .018, .022), .005, omit="back left right", **OPTIONS)
-        ends = (x - width / 2, -depth), (x + width / 2, -depth)
-        room.extrude("Oak", [(out, CROWN - .03 + up) for out, up in CROWNING], ends, caps=False, **OPTIONS)
-    room.box("Oak", (x, -depth / 2 - .05, CROWN + .118), (width, depth + .1, .004), omit="back front left right bottom", **OPTIONS)
+        room.box("Walnut", (x, -depth / 2, (HEAD + CROWN) / 2), (width, depth, CROWN - HEAD), .005, omit=hide + " top", **POLISHED)
+        room.box("Oak", (x, -depth / 2 - .008, HEAD + .03), (width + .016 * returned, depth + .016, .022), .005, omit=hide, **OPTIONS)
+        path = [(left, -depth), (right, -depth)] + ([(right, 0)] if returned else [])
+        room.extrude("Walnut", [(out, CROWN - .03 + up) for out, up in CROWNING], path, caps=False, **POLISHED)
+    room.box("Oak", (x, -depth / 2 - .05, CROWN + .118), (width + .1 * returned, depth + .1, .004), omit="back front left right bottom", **OPTIONS)
     for at, wide, power in lamps:
         with room.at((0, -depth - .01, 0)):
             wear.picture_light(room, at, HEAD + .15, wide, power, reach=.24, target=1.9)
@@ -74,24 +136,25 @@ def niche(room, name, x, width, sheet, paint, power):
         cupboards(room, width)
         with room.at((0, -FACE, 0)):
             _back(room, width)
-            wear.museum_panel(room, name, 1.56, sheet, paint, WALNUT)
+            wear.museum_panel(room, name, 1.665, sheet, paint, WALNUT)
             wear.picture_light(room, 0, 2.93, 1.1, power, reach=.24, target=.80)
             room.spot(name, (0, -1.75))
 
 
-def _back(room, width):
-    """Raised fields below the board and a plain field round it."""
+def _back(room, width, rail=1.36):
+    """Raised fields under the board, and round it a field of green baize, so the frame does not hang wood on wood."""
     with room.lightmap(.9):
-        room.panel("Oak", 0, CUPBOARD, width, HEAD - CUPBOARD, 0, grain=2, **OPTIONS)
-        rail = dict(omit="back left right", **OPTIONS)
-        room.box("Oak", (0, -.009, CUPBOARD + .045), (width, .018, .09), .004, **rail)
-        room.box("Oak", (0, -.009, 1.36), (width, .018, .08), .004, **rail)
-        tall, low = 1.32 - CUPBOARD - .09, CUPBOARD + .09
-        count = 3
+        room.panel("Wool", 0, rail, width, HEAD - rail, 0, tint=BAIZE)
+        room.panel("Oak", 0, CUPBOARD, width, rail - CUPBOARD, 0, **OPTIONS)
+        flat = dict(omit="back left right", **OPTIONS)
+        room.box("Oak", (0, -.009, CUPBOARD + .045), (width, .018, .09), .004, **flat)
+        room.box("Walnut", (0, -.011, rail), (width, .022, .07), .006, omit="back left right", **POLISHED)
+        room.box("Oak", (0, -.009, HEAD - .02), (width, .018, .05), .004, **flat)
+        tall, low, count = rail - .04 - CUPBOARD - .09, CUPBOARD + .09, 3
+        wide = (width - .09 * (count + 1)) / count
         for i in range(count):
-            wide = (width - .09 * (count + 1)) / count
             at = -width / 2 + .09 + wide / 2 + i * (wide + .09)
-            room.box("Oak", (at, -.008, low + tall / 2), (wide - .07, .016, tall - .07), .008, omit="back", grain=0, **OPTIONS)
+            room.box("Dry oak", (at, -.008, low + tall / 2), (wide - .06, .016, tall - .06), .010, omit="back", grain=0, tint=FIELD)
         for i in range(count + 1):
             at = -width / 2 + .045 + i * (width - .09) / count
             room.box("Oak", (at, -.009, low + tall / 2), (.09, .018, tall), .004, omit="back top bottom", **OPTIONS)
@@ -109,14 +172,14 @@ def ladder(room, x, rail_from, rail_to):
     along = high - low
     for side in (-1, 1):
         off = Vector((x + side * .21, 0, 0))
-        room.bar("Oak", low + off, high + off, .03, .075, .005, tint="#a99b8b")
+        room.bar("Oak", low + off, high + off, .03, .075, .005, tint="#948c86")
         with room.at(tuple(low + off + Vector((0, 0, -.012))), roll=math.pi / 2):
             room.lathe("Black metal", [(0, -.012), (.032, -.012), (.038, -.006), (.038, .006), (.032, .012), (0, .012)], segments=16)
         room.curve("Brass", [low.lerp(high, .93) + off, (x + side * .21, face - .10, top + .07), (x + side * .21, face - .05, top + .02)], .009, 4, segments=8)
     steps = 9
     for i in range(1, steps + 1):
         at = low + along * (i / (steps + .6))
-        room.box("Oak", (x, at.y, at.z), (.40, .10, .024), .004, omit="left right", grain=0, tint="#a99b8b")
+        room.box("Oak", (x, at.y, at.z), (.40, .10, .024), .004, omit="left right", grain=0, tint="#948c86")
     # Two boxes follow the slope, so the camera can still swing over the foot.
     room.solid((x, face - foot * .76, .65), (.5, foot * .5, 1.3))
     room.solid((x, face - foot * .3, 1.4), (.5, foot * .6, 2.8))
@@ -128,7 +191,7 @@ def catalogue(room, x, columns=6, rows=5):
     cell, tall = (width - .07) / columns, (height - low - .07) / rows
     with room.at((x, 0, 0)):
         with room.lightmap(1.2):
-            room.box("Oak", (0, -depth / 2 - .008, height - .014), (width + .03, depth + .016, .028), .006, omit="back", **OPTIONS)
+            room.box("Walnut", (0, -depth / 2 - .008, height - .014), (width + .03, depth + .016, .028), .006, omit="back", **POLISHED)
         room.box("Oak", (0, -depth / 2, (low + height - .028) / 2), (width, depth - .02, height - .028 - low), .004, omit="back top front", grain=0, **OPTIONS)
         room.panel("Oak", 0, low, width, height - .028 - low, -depth + .01, tint="#5d5650")  # Seen only in the gaps between drawers.
         for i in range(columns):
@@ -181,7 +244,9 @@ def chalkboard(room, x, z, width, height):
 def reading_lamp(room, power=11, tint="#23392f", length=.30):
     """A brass library lamp with an enamelled trough shade, for the middle of a long table."""
     room.lathe("Brass", [(.092, 0), (.094, .006), (.088, .014), (.062, .020), (.056, .030), (.024, .038), (.016, .055), (0, .055)], segments=28)
-    room.lathe("Brass", [(.010, .05), (.010, .15), (.017, .158), (.017, .170), (.010, .178), (.010, .33)], segments=12)
+    room.lathe("Brass", [(.010, .05), (.010, .15), (.017, .158), (.017, .170), (.010, .178)], segments=12)
+    # Next to the bulb the baked light would turn bright brass into a candle, so this length is as brown as old lacquer.
+    room.lathe("Brass", [(.010, .178), (.010, .33)], segments=12, tint="#6e5a44")
     room.tube("Brass", [(-length / 2 + .03, 0, .335), (length / 2 - .03, 0, .335)], .009, 8)
     half, n = length / 2, 9 if room.high else 5
     arc = [(math.cos(a) * .088, math.sin(a) * .062) for a in (math.radians(-8 + 196 * i / (n - 1)) for i in range(n))]
@@ -191,9 +256,10 @@ def reading_lamp(room, power=11, tint="#23392f", length=.30):
         inside = [(x * .985, y * .955, z * .955) for x, y, z in points]
         room.add("Enamel", points, faces, [(0, y / .088, z / .062) for _ in range(2) for y, z in arc], tint=tint)
         room.add("Enamel", inside, faces, [(0, -y, -z) for _ in range(2) for y, z in arc], tint="#f1e6cf")
+        crown = [(y, z) for y, z in arc if z > .030]  # The ends are open below this, so the tube shows and explains the light.
         for side in (-1, 1):
-            room.add("Enamel", [(side * half, y, z) for y, z in arc], [tuple(range(n))], [(side, 0, 0)] * n, tint=tint)
-            room.add("Enamel", [(side * half * .985, y * .955, z * .955) for y, z in arc], [tuple(range(n))], [(-side, 0, 0)] * n, tint="#f1e6cf")
+            room.add("Enamel", [(side * half, y, z) for y, z in crown], [tuple(range(len(crown)))], [(side, 0, 0)] * len(crown), tint=tint)
+            room.add("Enamel", [(side * half * .985, y * .955, z * .955) for y, z in crown], [tuple(range(len(crown)))], [(-side, 0, 0)] * len(crown), tint="#f1e6cf")
         for i in (0, n - 1):
             room.tube("Brass", [(-half, *arc[i]), (half, *arc[i])], .0045, 6)
         room.lathe("Brass", [(.013, .06), (.013, .072), (.007, .082), (0, .084)], segments=12)
@@ -201,7 +267,8 @@ def reading_lamp(room, power=11, tint="#23392f", length=.30):
         for side in (-1, 1):
             room.spotlight((side * half * .5, 0, -.004), (side * half * .7, 0, -1), power * 1.6, 142, .8, fit.SOFT, .02)
     # What the pale inside of the shade throws back on the faces of readers and the nearest books.
-    room.lamp((0, 0, .27), power * .22, fit.SOFT, .04)
+    for y in (-.2, .2):
+        room.lamp((0, y, .24), power * .11, fit.SOFT, .04)
 
 
 def school_lamp(room, drop, power, avatar=False):
@@ -210,8 +277,15 @@ def school_lamp(room, drop, power, avatar=False):
     room.tube("Brass", [(0, 0, -.03), (0, 0, -drop + .15)], .009, 8)
     with room.at((0, 0, -drop)):
         room.lathe("Brass", [(.070, .098), (.076, .104), (.076, .128), (.050, .142), (.020, .165), (0, .168)], segments=24)
-        room.lathe("Opal glass", [(0, -.105), (.05, -.10), (.115, -.072), (.160, -.022), (.163, .02), (.128, .062), (.080, .086), (.070, .102)], segments=24)
-        room.lamp((0, 0, -.01), power, fit.SOFT, .13, avatar)
+        glass, start = room.groups["Opal glass"], len(room.groups["Opal glass"].points)
+        room.lathe("Opal glass", [(0, -.105), (.05, -.10), (.115, -.072), (.160, -.022), (.163, .02), (.128, .062), (.080, .086), (.070, .102)],
+                   segments=44 if room.high else 60, soft=True)
+        middle = room.world((0, 0, 0)).z
+        # The bulb sits in the belly of the glass: brightest there, dimmer towards the brass and the foot.
+        for i in range(start, len(glass.points)):
+            shine = math.exp(-((glass.points[i].z - middle + .012) / .062) ** 2)
+            glass.tints[i] = tuple(low + (1 - low) * shine for low in (.42, .33, .24))
+        room.lamp((0, 0, -.01), power, LAMPLIGHT, .13, avatar)
 
 
 # ---- instruments and things people left ------------------------------------------------

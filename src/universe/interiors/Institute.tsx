@@ -3,6 +3,7 @@ import { makeSign } from '../sign';
 import { board, entries } from './InstituteBoards';
 import { blackboard, elevation } from './InstituteDrawings';
 import { InstituteFooting } from './InstituteFooting';
+import { InstitutePanes } from './InstitutePanes';
 import { usePrints } from './prints';
 import { RoomShell } from './RoomShell';
 import { readManifest } from './shellFiles';
@@ -22,6 +23,7 @@ function Scene({ high }: { high: boolean }) {
   return (
     <>
       <RoomShell room={room} high={high} prints={usePrints(makePrints)} />
+      <InstitutePanes room={room} high={high} />
       {/* Low already draws a soft shadow of its own under the visitor. */}
       {high && <InstituteFooting />}
     </>

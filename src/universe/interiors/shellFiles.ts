@@ -106,9 +106,13 @@ const roomKey = ({ id }: RoomManifest, high: boolean) => `${id} ${high}`;
 /** The room's files, fetched once. A failure is kept until `forgetRoom`, or React would fetch again on every render. */
 export function loadRoom(room: RoomManifest, high: boolean) {
   const key = roomKey(room, high);
-  const loading = rooms.get(key) ?? fetchRoom(room, high).catch((cause: unknown) => {
+  const known = rooms.get(key);
+  if (known) return known;
+  const loading = fetchRoom(room, high).catch((cause: unknown) => {
     throw new Error(`The files of the room ${room.id} did not load.`, { cause });
   });
+  // `use` reads a promise marked like this at once. Unmarked, even a preloaded room shows its plain walls for 300 ms.
+  loading.then((value) => Object.assign(loading, { status: 'fulfilled', value }), () => undefined);
   rooms.set(key, loading);
   return loading;
 }

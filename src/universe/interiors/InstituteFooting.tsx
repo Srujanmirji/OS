@@ -1,7 +1,8 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
-import { CanvasTexture, SkinnedMesh, Vector3 } from 'three';
-import type { Bone, Group, Mesh, MeshBasicMaterial, Scene } from 'three';
+import { CanvasTexture, Vector3 } from 'three';
+import type { Group, Mesh, MeshBasicMaterial, Object3D } from 'three';
+import { findBones } from '../../character/bones';
 
 /** Just above the carpet, which is the highest thing on the floor. */
 const ABOVE_FLOOR = 0.014;
@@ -24,12 +25,15 @@ function softSpot() {
   return new CanvasTexture(canvas);
 }
 
-function findFeet(scene: Scene) {
-  let feet: Bone[] = [];
-  scene.traverse((object) => {
-    if (!feet.length && object instanceof SkinnedMesh) feet = object.skeleton.bones.filter(({ name }) => /^Foot\.?[LR]$/.test(name));
-  });
-  return feet.length === 2 ? feet : null;
+function findFeet(scene: Object3D) {
+  const { footL, footR } = findBones(scene);
+  return footL && footR ? [footL, footR] as const : null;
+}
+
+function isIn(scene: Object3D, object?: Object3D) {
+  let top = object;
+  while (top?.parent) top = top.parent;
+  return top === scene;
 }
 
 /** The darkness where shoes meet the floor. One lamp's shadow map leaves it out, and without it a visitor seems to hover. */
@@ -38,13 +42,13 @@ export function InstituteFooting() {
   const spot = useMemo(softSpot, []);
   useEffect(() => () => spot.dispose(), [spot]);
   const group = useRef<Group>(null);
-  const feet = useRef<Bone[] | null>(null);
+  const feet = useRef<ReturnType<typeof findFeet>>(null);
   const places = useMemo(() => [new Vector3(), new Vector3()] as const, []);
   useFrame(() => {
     const spots = group.current;
     if (!spots) return;
-    // The avatar may arrive after the room, or be replaced.
-    if (!feet.current?.[0]?.parent) feet.current = findFeet(scene);
+    // The avatar may arrive after the room, or be replaced by a quality change.
+    if (!isIn(scene, feet.current?.[0])) feet.current = findFeet(scene);
     spots.visible = Boolean(feet.current);
     if (!feet.current) return;
     feet.current.forEach((bone, index) => {

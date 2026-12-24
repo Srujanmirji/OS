@@ -1,7 +1,7 @@
 """Generate the Institute's own textures: carpet, polished timber, worn walls, floor wax, leather and window view.
 
     python3 institute_textures.py POLY_HAVEN_FOLDER [name ...]      (system Python with numpy and Pillow; no downloads)
-    python3 institute_textures.py POLY_HAVEN_FOLDER outlook OUT_FOLDER      (after institute_outlook.py)
+    python3 institute_textures.py POLY_HAVEN_FOLDER outlook OUT_FOLDER      (after institute_outlook.mjs)
 """
 import math
 from pathlib import Path
@@ -13,6 +13,7 @@ from PIL import Image
 import textures as kit
 
 kit.OUT = OUT = Path(__file__).resolve().parents[4] / "art/exports/rooms/institute"
+TIMBER = (1.24, .62)  # Metres along and across the grain; institute_finish.py has the same.
 WIDTH, HEIGHT = 240, 384  # Knots. The carpet is 2.1 x 3.36 m, so a knot is about 9 mm.
 MADDER, INDIGO, IVORY, GOLD, OLIVE, DARK = ((104, 48, 38), (38, 46, 60), (168, 150, 120), (138, 104, 62), (84, 84, 62), (40, 28, 26))
 
@@ -116,26 +117,30 @@ def rug():
 
 
 def wood():
-    """Quarter-stained oak for the whole room, grain along U, tile 1.1 m; finishes tint it to oak or walnut.
+    """Fumed oak for all the joinery, grain along U, tile TIMBER metres; finishes tint it to oak or walnut.
 
-    Growth rings are the contours of one smooth, much stretched field: straight at the edges of a board, pointed flames in
-    the middle. The fine figure is the CC0 walnut veneer scan. Pores are short grooves, so they are dark, rough and sunk.
+    One tile is one flat-sawn board, cut the way a board really is: every ring is a circle round a pith that lies below the
+    face and drifts in depth, so the grain runs straight and close at the edges (V = 0) and opens into pointed flames in the
+    middle (V = .5). institute_finish.py lays rails and stiles on the edge and panels on the middle. The fine figure is the
+    CC0 walnut veneer scan. Pores are short grooves, so they are dark, rough and sunk.
     """
-    size = 1024
-    v = np.arange(size)[:, None] / size
-    rings = v * 46 + kit.noise(size, 3.6, 1, 5, 201, (3.4, 1)) * 34 + kit.noise(size, 2.2, 3, 60, 202, (9, 1)) * 1.6
+    size, ring = 1024, .0046
+    v, u = np.mgrid[0:size, 0:size] / size
+    pith = .060 + .030 * np.sin((u + .12) * math.tau) + .006 * np.sin((u * 2 + .4) * math.tau) + .0016 * np.sin((u * 7 + .7) * math.tau)
+    across = (v - .5) * TIMBER[1] + (kit.noise(size, 3.4, 1, 4, 201, (2, 1)) - .5) * .020
+    rings = np.hypot(across, pith) / ring + (kit.noise(size, 2.0, 4, 80, 202, (9, 1)) - .5) * 1.4
     phase = rings % 1
-    year = np.random.default_rng(208).uniform(.35, 1, 200)[np.floor(rings).astype(int) % 46]
-    late = kit.smooth(.15, .9, phase) * kit.smooth(1, .93, phase) * year
-    pores = kit.smooth(.66, .92, kit.noise(size, .1, 60, 512, 203, (22, 1))) * (1 - late * .7)
-    fibre, cloud = kit.noise(size, .7, 20, 480, 204, (24, 1)), kit.noise(size, 2.4, 1, 14, 205, (3, 1))
-    ray = kit.smooth(.80, .97, kit.noise(size, 1.1, 10, 200, 209, (1.2, 2.6)))
+    year = np.random.default_rng(208).uniform(.15, 1, 200)[np.floor(rings).astype(int) % 200]
+    late = kit.smooth(.10, .88, phase) * kit.smooth(1, .92, phase) * year
+    pores = kit.smooth(.68, .93, kit.noise(size, .1, 60, 512, 203, (14, 1))) * (1 - late * .7)
+    fibre, cloud = kit.noise(size, .7, 20, 480, 204, (16, 1)), kit.noise(size, 2.4, 1, 14, 205, (3, 1))
+    ray = kit.smooth(.82, .97, kit.noise(size, 1.1, 14, 220, 209, (1.2, 2.6))) * kit.smooth(.22, .40, np.abs(v - .5))
     scan = kit.load("american_walnut_veneer_diff").mean(-1)
-    tone = 1.10 - late * .15 - pores * .30 + ray * .07 + (fibre - .5) * .26 + (cloud - .5) * .30 + (scan / scan.mean() - 1) * 1.6
-    pale, deep = kit.rgb("ab8c68"), kit.rgb("8f6d4b")
-    kit.save("institute-wood-d", kit.mix(pale, deep, np.clip(late * .6 + (cloud - .5) * .7 + .3, 0, 1)) * tone[..., None], quality=58)
-    height = late * .0005 - pores * .0011 + (fibre - .5) * .0007 + (scan - scan.mean()) * .0022 + cloud * .0012
-    kit.save("institute-wood-n", kit.normal_map(height, 1.1, 1.5), 512, 82)
+    tone = 1.09 - late * .17 - pores * .30 + ray * .08 + (fibre - .5) * .24 + (cloud - .5) * .20 + (scan / scan.mean() - 1) * 1.2
+    pale, deep = kit.rgb("ab8f6e"), kit.rgb("8a6a4a")
+    kit.save("institute-wood-d", kit.mix(pale, deep, np.clip(late * .7 + (cloud - .5) * .6 + .25, 0, 1)) * tone[..., None], 768, 60)
+    height = late * .00018 - pores * .0006 + (fibre - .5) * .0004 + (scan - scan.mean()) * .0012 + cloud * .0007
+    kit.save("institute-wood-n", kit.normal_map(height, TIMBER[1], 1.5), 512, 80)
     # Beeswax and hands: smooth in broad patches, dull where it has dried out or lies in a pore.
     wax, smear = kit.noise(size, 2.3, 1, 24, 206), kit.noise(size, 1.4, 6, 160, 207, (3, 1))
     kit.arm("institute-wood", np.clip(.50 + (wax - .5) * .34 + (smear - .5) * .16 + pores * .20 - late * .05, 0, 1), 1 - pores * .25, 512, 74)
@@ -151,15 +156,15 @@ def parquet():
 
 
 def wall():
-    """Distemper on the walls, floor to ceiling in one tile of 4.1 m: roller marks, scuffs above the dado, soot under the cornice."""
+    """Distemper on the walls, floor to ceiling in one tile of 4.1 m: roller marks, a few rubs where shoulders and chair backs pass, soot under the cornice."""
     size = 1024
     up = 4.1 * (1 - (np.arange(size)[:, None] + .5) / size)
     roller, cloud = kit.noise(size, .9, 30, 420, 221, (2.4, 1)), kit.noise(size, 2.5, 1, 16, 222)
-    drips, scuffs = kit.noise(size, 1.2, 6, 120, 223, (1, .10)), kit.noise(size, 1.0, 16, 260, 224, (.35, 2.2))
-    height = np.exp(-((up - 1.04) / .16) ** 2)
+    drips, rubs = kit.noise(size, 1.2, 6, 120, 223, (1, .10)), kit.noise(size, 2.6, 2, 24, 224, (1, 2))
+    height = np.exp(-((up - 1.12) / .20) ** 2)
     tone = .945 + (roller - .5) * .050 + (cloud - .5) * .115
     tone = tone - kit.smooth(2.7, 3.9, up) * .10 - kit.smooth(.62, .95, drips) * .035 * kit.smooth(1.4, 3.4, up)
-    tone = tone - kit.smooth(.70, .92, scuffs) * height * .16 - height * .035
+    tone = tone - kit.smooth(.62, .95, rubs) * height * .07 - height * .025
     kit.save("institute-wall-d", kit.mix(kit.rgb("fbf8f2"), kit.rgb("d8c9ae"), np.clip((cloud - .4) * .6 + kit.smooth(2.6, 4, up) * .35, 0, 1)) * tone[..., None], 768, 88)
 
 
@@ -174,16 +179,34 @@ def leather():
 
 
 def outlook(folder):
-    """Three upright pictures side by side, and the ground below them. institute.py reads the same cells."""
+    """Three upright pictures side by side, and the ground below them, laid flat. institute_finish.py reads the same cells."""
     wide, tall, low = OUTLOOK
-    sheet = Image.new("RGB", (wide * 3, tall + low), (24, 26, 34))
-    for index, name in enumerate(("left", "middle", "right")):
-        sheet.paste(Image.open(Path(folder) / f"{name}.png").convert("RGB").resize((wide, tall), Image.LANCZOS), (wide * index, 0))
-    sheet.paste(Image.open(Path(folder) / "ground.png").convert("RGB").resize((wide * 2, low), Image.LANCZOS), (0, tall))
-    sheet.save(OUT / "institute-outlook-d.webp", quality=66, method=6)
+    sheet = Image.new("RGB", (wide * 3, tall + low))
+    shots = [[Image.open(Path(folder) / f"{name}-{part}.png").convert("RGB") for part in ("view", "ground")] for name in ("left", "middle", "right")]
+    for index, (view, _) in enumerate(shots):
+        sheet.paste(view.resize((wide, tall), Image.LANCZOS), (wide * index, 0))
+    sheet.paste(ground([np.asarray(part, float) for _, part in shots], wide * 3, low), (0, tall))
+    sheet.save(OUT / "institute-outlook-d.webp", quality=64, method=6)
 
 
-OUTLOOK = (576, 499, 288)  # Pixels: width and height of an upright picture, height of the ground.
+def ground(shots, width, height, reach=7.0, eye=2.0, deepest=12.0):
+    """The paving seen from the middle of the wall, stretched back to a plan of it: wall along the bottom, 4 half-pictures wide."""
+    half = reach * math.tan(math.radians(30))
+    x, y = np.meshgrid(((np.arange(width) + .5) / width - .5) * half * 4, (1 - (np.arange(height) + .5) / height) * reach)
+    plan = np.zeros((height, width, 3))
+    for index, shot in enumerate(shots):
+        turn = math.radians(60) * (1 - index)
+        ahead, aside = y * math.cos(turn) - x * math.sin(turn), x * math.cos(turn) + y * math.sin(turn)
+        ahead = np.maximum(ahead, .01)
+        mine = np.abs(aside / ahead) <= math.tan(math.radians(30.5))
+        rows, columns = shot.shape[:2]
+        across = np.clip((aside / ahead * reach / half + 1) / 2 * columns, 0, columns - 1).astype(int)
+        down = np.clip((eye * reach / ahead - eye) / (deepest - eye) * rows, 0, rows - 1).astype(int)
+        plan[mine] = shot[down, across][mine]
+    return Image.fromarray(plan.astype(np.uint8))
+
+
+OUTLOOK = (608, 527, 400)  # Pixels: width and height of an upright picture, height of the ground.
 GENERATORS = (rug, wood, parquet, wall, leather)
 
 if __name__ == "__main__":

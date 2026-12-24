@@ -10,6 +10,7 @@ from mathutils import Vector
 
 import fittings as fit
 import furniture as fur
+import institute_finish as wear
 
 TIMBER = "#b4b3b8"  # Takes the yellow out of pale oak: a century of polish and smoke.
 CUPBOARD, DEPTH, HEAD, CROWN = .82, .34, 3.12, 3.38
@@ -24,7 +25,7 @@ OPTIONS = dict(tint=TIMBER)
 def knob(room, x, z, y=0.0):
     """A small turned brass knob. There are dozens, so each is cheap."""
     with room.at((x, y, z), tilt=math.pi / 2), room.lightmap(.5):
-        room.lathe("Brass", [(.007, 0), (.008, .012), (.015, .020), (.009, .030), (0, .030)], segments=7)
+        room.lathe("Brass", [(.008, 0), (.015, .019), (0, .030)], segments=7)
 
 
 def cupboards(room, width):
@@ -48,7 +49,7 @@ def bay(room, x, width, seed, shelves=6, fill=.93):
     with room.at((x, 0, 0)):
         cupboards(room, width)
         with room.at((0, 0, CUPBOARD)):
-            fur.bookcase(room, 0, width, tall, DEPTH, shelves, "Oak", TIMBER, fill, seed)
+            wear.shelved(room, 0, width, tall, DEPTH, shelves, "Oak", TIMBER, fill, seed)
         for side in (-1, 1):
             room.box("Oak", (side * (width / 2 - .032), -DEPTH - .006, CUPBOARD + tall / 2), (.064, .026, tall - .02), .004, omit="back top bottom", **OPTIONS)
 
@@ -64,17 +65,17 @@ def entablature(room, x, width, lamps=()):
     room.box("Oak", (x, -depth / 2 - .05, CROWN + .118), (width, depth + .1, .004), omit="back front left right bottom", **OPTIONS)
     for at, wide, power in lamps:
         with room.at((0, -depth - .01, 0)):
-            fit.picture_light(room, at, HEAD + .15, wide, power, reach=.24, target=1.9)
+            wear.picture_light(room, at, HEAD + .15, wide, power, reach=.24, target=1.9)
 
 
-def niche(room, name, x, width, picture, power):
+def niche(room, name, x, width, sheet, paint, power):
     """Cupboards, a panelled back, and one of the game's boards in a mount under its own lamp."""
     with room.at((x, 0, 0)):
         cupboards(room, width)
         with room.at((0, -FACE, 0)):
             _back(room, width)
-            fit.framed_panel(room, name, 0, 1.46, *picture, frame="Walnut", tint=WALNUT, bar=.05, depth=.045, paint="#ddd1b8")
-            fit.picture_light(room, 0, 3.02, 1.0, power, reach=.22, target=.92)
+            wear.museum_panel(room, name, 1.56, sheet, paint, WALNUT)
+            wear.picture_light(room, 0, 2.93, 1.1, power, reach=.24, target=.80)
             room.spot(name, (0, -1.75))
 
 
@@ -125,15 +126,15 @@ def catalogue(room, x, columns=6, rows=5):
     """A library card catalogue: small drawers, each with a brass label frame and pull. The cards are blank."""
     width, depth, low, height = 1.62, .46, .3, 1.18
     cell, tall = (width - .07) / columns, (height - low - .07) / rows
-    rng = random.Random(6)
     with room.at((x, 0, 0)):
         with room.lightmap(1.2):
             room.box("Oak", (0, -depth / 2 - .008, height - .014), (width + .03, depth + .016, .028), .006, omit="back", **OPTIONS)
-        room.box("Oak", (0, -depth / 2, (low + height - .028) / 2), (width, depth - .02, height - .028 - low), .004, omit="back top", grain=0, **OPTIONS)
+        room.box("Oak", (0, -depth / 2, (low + height - .028) / 2), (width, depth - .02, height - .028 - low), .004, omit="back top front", grain=0, **OPTIONS)
+        room.panel("Oak", 0, low, width, height - .028 - low, -depth + .01, tint="#5d5650")  # Seen only in the gaps between drawers.
         for i in range(columns):
             for j in range(rows):
                 # One drawer was left open by whoever used it last.
-                pull = .16 if (i, j) == (3, 3) else rng.choice((0, 0, 0, .004, .008))
+                pull = {(3, 3): .16, (1, 1): .03}.get((i, j), 0)
                 with room.at((-width / 2 + .035 + (i + .5) * cell, -depth + .01 - pull, low + .03 + j * tall)):
                     _drawer(room, cell - .012, tall - .012, pull)
         for sx in (-1, 1):
@@ -145,15 +146,21 @@ def catalogue(room, x, columns=6, rows=5):
 
 
 def _drawer(room, width, height, pull):
-    room.box("Oak", (0, -.006, height / 2), (width, .02, height), .003, omit="back", grain=0, **OPTIONS)
-    if pull > .05:
+    """The front is one sloped-edge face: sides a few millimetres deep would be too thin for the lightmap and glow."""
+    outer = [(-width / 2, 0, 0), (width / 2, 0, 0), (width / 2, 0, height), (-width / 2, 0, height)]
+    face = [(x * (1 - .016 / width), -.008, .008 + z * (1 - .016 / height)) for x, _, z in outer]
+    slopes = [(0, -1, -1), (1, -1, 0), (0, -1, 1), (-1, -1, 0)]
+    room.add("Oak", face + [p for i in range(4) for p in (outer[i], outer[(i + 1) % 4], face[(i + 1) % 4], face[i])],
+             [(0, 1, 2, 3)] + [tuple(4 + i * 4 + k for k in range(4)) for i in range(4)], [(0, -1, 0)] * 4 + [n for n in slopes for _ in range(4)], grain=0, **OPTIONS)
+    if pull:
         for side in (-1, 1):
-            room.box("Oak", (side * (width / 2 - .012), pull / 2, height * .42), (.01, pull, height * .7), omit="back front", **OPTIONS)
-        room.box("Paper", (0, pull / 2, height * .38), (width - .05, pull - .02, height * .62), omit="bottom", tint="#cfc3a6")
+            x = side * (width / 2 - .004)
+            room.quad("Oak", (x, 0, 0), (x, pull, 0), (x, pull, height * .86), (x, 0, height * .86), **OPTIONS)
+        room.quad("Paper", (-width / 2 + .01, 0, height * .74), (width / 2 - .01, 0, height * .74), (width / 2 - .01, pull, height * .74), (-width / 2 + .01, pull, height * .74), tint="#b9ac8d")
     with room.lightmap(.5):
-        room.panel("Paper", 0, height * .52, .07, .034, -.0168, tint="#dccfb0")
-        room.box("Brass", (0, -.019, height * .52 - .004), (.086, .008, .012), 0, omit="back bottom left right")
-        knob(room, 0, height * .28, -.016)
+        room.panel("Paper", 0, height * .52, .07, .034, -.0086, tint="#cdbf9e")
+        room.box("Brass", (0, -.011, height * .52 - .004), (.086, .008, .012), 0, omit="back bottom left right")
+        knob(room, 0, height * .28, -.008)
 
 
 def chalkboard(room, x, z, width, height):

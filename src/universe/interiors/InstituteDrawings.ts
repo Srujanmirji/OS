@@ -27,11 +27,13 @@ function stroke({ context, random }: Hand, dots: readonly Dot[], width = 3.4, co
   dots.slice(1).forEach(([x, y], index) => {
     const [fromX, fromY] = dots[index]!;
     const steps = Math.max(1, Math.round(Math.hypot(x - fromX, y - fromY) / 1.1));
+    // A hand presses hardest as it sets off, and eases as the stick turns.
+    const press = 0.62 + 0.38 * Math.abs(Math.cos(index * 0.7 + dx)) * (0.7 + random() * 0.3);
     for (let step = 0; step <= steps; step += 1) {
       for (let dab = 0; dab < 3; dab += 1) {
         const pressure = random();
         if (pressure < 0.24) continue;
-        context.globalAlpha = 0.25 + pressure * 0.55;
+        context.globalAlpha = (0.25 + pressure * 0.6) * (press - step / steps * 0.16);
         const size = 0.7 + random() * 1.3;
         const spread = () => (random() - 0.5) * width;
         context.fillRect(fromX + (x - fromX) * step / steps + spread() + dx, fromY + (y - fromY) * step / steps + spread() + dy, size, size);
@@ -85,6 +87,34 @@ function slate({ context, random }: Hand) {
   }
 }
 
+/** A line somebody wiped with a sleeve: still there, smeared sideways, with the dust gathered below. */
+function halfErased(hand: Hand) {
+  const { context, random } = hand;
+  stroke(hand, Array.from({ length: 30 }, (_, i) => [846 + i * 4.4, 118 + Math.cos(i / 4) * 34] as const), 3);
+  letters(hand, 'y=x', 852, 176, 34);
+  for (let wipe = 0; wipe < 9; wipe += 1) {
+    const y = 74 + wipe * 17 + random() * 8;
+    context.strokeStyle = 'rgba(39, 48, 45, 0.52)';
+    context.lineWidth = 26;
+    context.beginPath();
+    context.moveTo(836 + random() * 16, y);
+    context.quadraticCurveTo(910, y - 12, 984 + random() * 14, y + 4);
+    context.stroke();
+    context.strokeStyle = 'rgba(222, 222, 210, 0.045)';
+    context.lineWidth = 16 + random() * 14;
+    context.stroke();
+  }
+}
+
+/** Chalk falls: a pale bloom along the ledge. */
+function dust({ context }: Hand) {
+  const fall = context.createLinearGradient(0, BOARD.height - 90, 0, BOARD.height);
+  fall.addColorStop(0, 'rgba(214, 214, 202, 0)');
+  fall.addColorStop(1, 'rgba(214, 214, 202, 0.13)');
+  context.fillStyle = fall;
+  context.fillRect(0, BOARD.height - 90, BOARD.width, 90);
+}
+
 function sine(hand: Hand) {
   stroke(hand, [[60, 60], [60, 252]]);
   stroke(hand, [[44, 158], [398, 156]]);
@@ -102,12 +132,13 @@ function triangle(hand: Hand) {
   letters(hand, 'a', 52, 374, 28);
   letters(hand, 'b', 176, 480, 28);
   letters(hand, 'c', 204, 352, 28);
-  letters(hand, 'a', 300, 330, 38, OCHRE);
-  letters(hand, '2', 328, 318, 20, OCHRE);
-  letters(hand, '+b', 350, 330, 38, OCHRE);
-  letters(hand, '2', 408, 318, 20, OCHRE);
-  letters(hand, '=c', 430, 330, 38, OCHRE);
-  letters(hand, '2', 490, 318, 20, OCHRE);
+  // Above the triangle's slope, clear of the gate's inputs.
+  letters(hand, 'a', 216, 268, 38, OCHRE);
+  letters(hand, '2', 244, 256, 20, OCHRE);
+  letters(hand, '+b', 266, 268, 38, OCHRE);
+  letters(hand, '2', 324, 256, 20, OCHRE);
+  letters(hand, '=c', 346, 268, 38, OCHRE);
+  letters(hand, '2', 406, 256, 20, OCHRE);
 }
 
 function tree(hand: Hand) {
@@ -144,11 +175,11 @@ function gate(hand: Hand) {
 export const blackboard = () => paint(BOARD.width, BOARD.height, (context) => {
   const hand = { context, random: seeded(7) };
   slate(hand);
-  [sine, triangle, tree, gate].forEach((draw) => draw(hand));
+  [dust, halfErased, sine, triangle, tree, gate].forEach((draw) => draw(hand));
 });
 
 /** A sheet behind a cut card mount: the pale line is the bevel of the cut, the dark one its shadow on the paper. */
-export function drawMount(context: CanvasRenderingContext2D, width: number, height: number, paper: string, card = '#cfc1a4') {
+function drawMount(context: CanvasRenderingContext2D, width: number, height: number, paper: string, card = '#cfc1a4') {
   const inset = Math.round(width * 0.03);
   context.fillStyle = card;
   context.fillRect(0, 0, width, height);
@@ -165,7 +196,7 @@ const SHEET = { width: 768, height: 512 };
 
 /** An ink elevation of this very building, as an architect would pin it up: two storeys, four columns and a clock. */
 export const elevation = () => paint(SHEET.width, SHEET.height, (context) => {
-  drawMount(context, SHEET.width, SHEET.height, '#ded3ba');
+  drawMount(context, SHEET.width, SHEET.height, '#cabd9f', '#a99d83');
   context.strokeStyle = '#2e261c';
   const frame = (x: number, y: number, width: number, height: number, weight = 1.6) => {
     context.lineWidth = weight * 1.7;

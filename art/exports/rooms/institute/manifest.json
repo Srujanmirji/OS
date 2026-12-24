@@ -320,6 +320,32 @@
   },
   {
    "half": [
+    1.1,
+    0.38,
+    0.1
+   ],
+   "position": [
+    -4.7,
+    0.38,
+    1.35
+   ],
+   "turn": 1.5708
+  },
+  {
+   "half": [
+    1.1,
+    0.38,
+    0.1
+   ],
+   "position": [
+    -4.7,
+    0.38,
+    -2.35
+   ],
+   "turn": 1.5708
+  },
+  {
+   "half": [
     0.68,
     1.5,
     0.17
@@ -557,32 +583,32 @@
   "Panel 1": {
    "position": [
     -2.98,
-    2.16,
-    -4.629
+    2.12,
+    -4.63
    ],
    "yaw": 0,
-   "width": 2.12,
-   "height": 1.4
+   "width": 1.76,
+   "height": 1.12
   },
   "Panel 2": {
    "position": [
     0,
-    2.16,
-    -4.629
+    2.12,
+    -4.63
    ],
    "yaw": 0,
-   "width": 2.12,
-   "height": 1.4
+   "width": 1.76,
+   "height": 1.12
   },
   "Panel 3": {
    "position": [
     2.98,
-    2.16,
-    -4.629
+    2.12,
+    -4.63
    ],
    "yaw": 0,
-   "width": 2.12,
-   "height": 1.4
+   "width": 1.76,
+   "height": 1.12
   },
   "Blackboard": {
    "position": [
@@ -610,97 +636,75 @@
   {
    "kind": "point",
    "position": [
-    -1.6,
+    2.4,
     3.19,
-    1.6
+    2.2
    ],
    "color": [
     1,
     0.74,
     0.48
    ],
-   "candela": 5.73
+   "candela": 5.57
   },
   {
    "kind": "point",
    "position": [
-    1.6,
+    -2.4,
     3.19,
-    1.6
+    -2.4
    ],
    "color": [
     1,
     0.74,
     0.48
    ],
-   "candela": 5.73
+   "candela": 5.57
+  },
+  {
+   "kind": "point",
+   "position": [
+    2.4,
+    3.19,
+    -2.4
+   ],
+   "color": [
+    1,
+    0.74,
+    0.48
+   ],
+   "candela": 5.57
   },
   {
    "kind": "spot",
    "position": [
     0,
-    4.08,
-    -0.4
+    3.08,
+    -0.2
    ],
    "color": [
     1,
     0.74,
     0.48
    ],
-   "candela": 11.141,
+   "candela": 18.303,
    "target": [
     0,
-    0,
-    -0.4
+    0.86,
+    -0.2
    ],
-   "angle": 1.0472,
-   "penumbra": 0.7,
+   "angle": 1.1345,
+   "penumbra": 0.35,
    "key": true
   }
  ],
  "finishes": {
-  "Walnut": {
-   "color": "#ffffff",
-   "roughness": 0.62,
-   "map": "walnut-d",
-   "normalMap": "walnut-n",
-   "armMap": "wood-arm"
-  },
-  "Oak": {
-   "color": "#ffffff",
-   "roughness": 0.72,
-   "map": "oak-d",
-   "normalMap": "walnut-n",
-   "armMap": "wood-arm"
-  },
-  "Painted wood": {
-   "color": "#ffffff",
-   "roughness": 0.55,
-   "normalMap": "walnut-n",
-   "normalScale": 0.35,
-   "armMap": "wood-arm"
-  },
-  "Parquet": {
-   "color": "#ffffff",
-   "roughness": 0.62,
-   "map": "parquet-d",
-   "normalMap": "parquet-n",
-   "armMap": "parquet-arm"
-  },
   "Plaster": {
    "color": "#ffffff",
    "roughness": 0.93,
    "map": "plaster-d",
    "normalMap": "plaster-n",
    "normalScale": 0.45
-  },
-  "Leather": {
-   "color": "#ffffff",
-   "roughness": 0.72,
-   "map": "leather-d",
-   "normalMap": "leather-n",
-   "normalScale": 0.7,
-   "armMap": "leather-arm"
   },
   "Brass": {
    "color": "#b08a4e",
@@ -760,21 +764,61 @@
    "glow": 1,
    "exact": true
   },
-  "Outlook": {
-   "color": "#ffffff",
-   "glow": 0.8,
-   "map": "outlook-d"
-  },
   "Glass": {
    "color": "#9fb4bf",
    "roughness": 0.05,
    "opacity": 0.12
   },
+  "Smoked oak": {
+   "color": "#ffffff",
+   "roughness": 0.96,
+   "map": "institute-wood-d",
+   "normalMap": "institute-wood-n",
+   "normalScale": 0.6,
+   "armMap": "institute-wood-arm"
+  },
+  "Old walnut": {
+   "color": "#a08a8c",
+   "roughness": 0.7,
+   "map": "institute-wood-d",
+   "normalMap": "institute-wood-n",
+   "normalScale": 0.4,
+   "armMap": "institute-wood-arm"
+  },
+  "Waxed parquet": {
+   "color": "#ffffff",
+   "roughness": 1,
+   "map": "parquet-d",
+   "normalMap": "parquet-n",
+   "normalScale": 0.6,
+   "armMap": "institute-parquet-arm"
+  },
+  "Old paint": {
+   "color": "#ffffff",
+   "roughness": 1,
+   "normalMap": "institute-wood-n",
+   "normalScale": 0.2,
+   "armMap": "institute-wood-arm"
+  },
+  "Tan hide": {
+   "color": "#ffffff",
+   "roughness": 1,
+   "map": "institute-leather-d",
+   "normalMap": "institute-leather-n",
+   "normalScale": 0.8,
+   "armMap": "institute-leather-arm"
+  },
   "Distemper": {
    "color": "#ffffff",
    "roughness": 0.95,
+   "map": "institute-wall-d",
    "normalMap": "plaster-n",
-   "normalScale": 0.18
+   "normalScale": 0.3
+  },
+  "Street": {
+   "color": "#ffffff",
+   "glow": 0.72,
+   "map": "institute-outlook-d"
   },
   "Old carpet": {
    "color": "#ffffff",
@@ -787,18 +831,18 @@
    "map": "fabric-d"
   },
   "Opal glass": {
-   "color": "#ffdfb4",
-   "glow": 1.35
+   "color": "#ffd9a8",
+   "glow": 3.2
   }
  },
  "tiers": {
   "high": {
    "lightmap": 2048,
-   "texelsPerMetre": 57.3
+   "texelsPerMetre": 59.9
   },
   "low": {
    "lightmap": 1024,
-   "texelsPerMetre": 25.7
+   "texelsPerMetre": 24.9
   }
  },
  "licences": {
@@ -810,39 +854,51 @@
    "licence": "CC0-1.0",
    "source": "https://polyhaven.com/a/terlenka"
   },
+  "institute-leather-arm": {
+   "licence": "CC0-1.0",
+   "source": "https://polyhaven.com/a/brown_leather"
+  },
+  "institute-leather-d": {
+   "licence": "CC0-1.0",
+   "source": "https://polyhaven.com/a/brown_leather"
+  },
+  "institute-leather-n": {
+   "licence": "CC0-1.0",
+   "source": "https://polyhaven.com/a/brown_leather"
+  },
+  "institute-outlook-d": {
+   "licence": "CC0-1.0",
+   "source": "This project's own campus model, rendered by institute_outlook.py under https://polyhaven.com/a/kloppenheim_07_puresky"
+  },
+  "institute-parquet-arm": {
+   "licence": "project",
+   "source": "Generated by art/source/blender/rooms-v2/institute_textures.py"
+  },
   "institute-rug-d": {
    "licence": "project",
    "source": "Generated by art/source/blender/rooms-v2/institute_textures.py"
+  },
+  "institute-wall-d": {
+   "licence": "project",
+   "source": "Generated by art/source/blender/rooms-v2/institute_textures.py"
+  },
+  "institute-wood-arm": {
+   "licence": "project",
+   "source": "Generated by art/source/blender/rooms-v2/institute_textures.py"
+  },
+  "institute-wood-d": {
+   "licence": "CC0-1.0",
+   "source": "https://polyhaven.com/a/american_walnut_veneer, redrawn by art/source/blender/rooms-v2/institute_textures.py"
+  },
+  "institute-wood-n": {
+   "licence": "CC0-1.0",
+   "source": "https://polyhaven.com/a/american_walnut_veneer, redrawn by art/source/blender/rooms-v2/institute_textures.py"
   },
   "leaf-d": {
    "licence": "project",
    "source": "Generated by art/source/blender/rooms-v2/textures.py"
   },
-  "leather-arm": {
-   "licence": "CC0-1.0",
-   "source": "https://polyhaven.com/a/brown_leather"
-  },
-  "leather-d": {
-   "licence": "CC0-1.0",
-   "source": "https://polyhaven.com/a/brown_leather"
-  },
-  "leather-n": {
-   "licence": "CC0-1.0",
-   "source": "https://polyhaven.com/a/brown_leather"
-  },
   "metal-arm": {
-   "licence": "project",
-   "source": "Generated by art/source/blender/rooms-v2/textures.py"
-  },
-  "oak-d": {
-   "licence": "CC0-1.0",
-   "source": "https://polyhaven.com/a/american_walnut_veneer"
-  },
-  "outlook-d": {
-   "licence": "CC0-1.0",
-   "source": "This project's own campus model, rendered by outlook.py under https://polyhaven.com/a/kloppenheim_07_puresky"
-  },
-  "parquet-arm": {
    "licence": "project",
    "source": "Generated by art/source/blender/rooms-v2/textures.py"
   },
@@ -859,18 +915,6 @@
    "source": "Generated by art/source/blender/rooms-v2/textures.py"
   },
   "plaster-n": {
-   "licence": "project",
-   "source": "Generated by art/source/blender/rooms-v2/textures.py"
-  },
-  "walnut-d": {
-   "licence": "CC0-1.0",
-   "source": "https://polyhaven.com/a/american_walnut_veneer"
-  },
-  "walnut-n": {
-   "licence": "CC0-1.0",
-   "source": "https://polyhaven.com/a/american_walnut_veneer"
-  },
-  "wood-arm": {
    "licence": "project",
    "source": "Generated by art/source/blender/rooms-v2/textures.py"
   }

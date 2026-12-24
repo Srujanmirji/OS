@@ -400,7 +400,7 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - PASS — `check_clipping.py` now tests sleeves against the torso with a 12 mm limit. The previous export failed it in Mouse, PowerOn, Typing, Run and Sprint (13 to 41 mm); all 18 clips pass now. Idle sits at the limit, inside the soft cloth under the arm.
 - PASS — `check-character-production.mjs` now fails when a sleeve ends before the wrist. An intermediate export had lost its cuffs and passed every older check.
 - PASS — Movement, contact, interaction and studio Playwright files in hardware Chrome with longer limits: 35 passed, 1 skipped, 1 failed. The failure is the 20-cycle focus test, which ran out of time on a busy Mac (load 14), as the build from before this pass also does. With the limits CI uses it passes in 5.2 minutes. The other spec files were not run.
-- OPEN — Owner review. The chair strips and the seated still in the captures folder were taken before this pass.
+- OPEN — Owner review. The chair strips in the captures folder were taken before this pass.
 
 ### Srujan Universe U8 contact, prompts and hints
 

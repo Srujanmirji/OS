@@ -214,7 +214,7 @@ def lounge(room):
         fur.pillow(room, (.02, -.05, .45), .36, .2, -.3, tint="#5b6a72")
     with room.at((-3.62, 1.95, 0)):
         fur.round_table(room, .24, .5)
-        with room.at((-.04, .03, .5), .5, -math.pi / 2):
+        with room.at((.035, -.105, .5), .5, -math.pi / 2):
             gear.sleeve(room, 1)
         with room.at((.10, -.10, .505), 1.2):
             fit.mug(room, "#5b6a6c")

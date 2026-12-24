@@ -2,9 +2,11 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo } from 'react';
 import {
   AdditiveBlending, BackSide, BoxGeometry, CircleGeometry, Color, HalfFloatType,
-  InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, PerspectiveCamera,
+  InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, NoBlending, PerspectiveCamera,
   PlaneGeometry, PMREMGenerator, Scene, ShaderMaterial, SphereGeometry, Vector3, WebGLRenderTarget,
 } from 'three';
+import type { Texture, WebGLRenderer } from 'three';
+import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { AFTERGLOW, air, makeNoise, MOON, SKY } from './atmosphere';
 import { drawsInSoftware } from '../world/gpu';
 import { buildings, doorstep, lamps } from './buildings';
@@ -166,6 +168,40 @@ export function Dusk({ high, reducedMotion }: { high: boolean; reducedMotion: ()
   );
 }
 
+/** Pulls a reflection out towards the viewer, as rough wet paving does. Each tap reads the mip that spans the gap to the next. */
+function makeStreaks(mirror: Texture) {
+  const target = new WebGLRenderTarget(512, 256, { type: HalfFloatType, depthBuffer: false });
+  const material = new ShaderMaterial({
+    depthTest: false, depthWrite: false, blending: NoBlending, uniforms: { mirror: { value: mirror } },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
+    fragmentShader: /* glsl */ `
+      varying vec2 vUv; uniform sampler2D mirror;
+      void main() {
+        vec3 sum = vec3(0.); float total = 0.;
+        for (int i = -10; i <= 10; i++) {
+          // A bright core with long tails.
+          float weight = 1. / (1. + float(i * i) * .16);
+          sum += weight * min(textureLod(mirror, vUv + vec2(0., float(i) * .0125), 2.7).rgb, 24.);
+          total += weight;
+        }
+        gl_FragColor = vec4(sum / total, 1.);
+      }`,
+  });
+  const quad = new FullScreenQuad(material);
+  return {
+    texture: target.texture,
+    draw(gl: WebGLRenderer) {
+      gl.setRenderTarget(target);
+      quad.render(gl);
+    },
+    dispose() {
+      target.dispose();
+      material.dispose();
+      quad.dispose();
+    },
+  };
+}
+
 /**
  * Draws the plaza from below the ground for the wet stone to sample.
  * Mount it after the player so it runs once the follow camera has moved.
@@ -174,17 +210,20 @@ export function WetStoneMirror() {
   const target = useMemo(() => new WebGLRenderTarget(1024, 512, {
     type: HalfFloatType, samples: 2, generateMipmaps: true, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter,
   }), []);
+  const streaks = useMemo(() => makeStreaks(target.texture), [target]);
   const mirror = useMemo(() => ({ camera: new PerspectiveCamera(), direction: new Vector3() }), []);
 
   useEffect(() => {
     wetStone.map.value = target.texture;
+    wetStone.streaks.value = streaks.texture;
     wetStone.mirrored.value = 1;
     return () => {
-      wetStone.map.value = null;
+      wetStone.map.value = wetStone.streaks.value = null;
       wetStone.mirrored.value = 0;
+      streaks.dispose();
       target.dispose();
     };
-  }, [target]);
+  }, [streaks, target]);
 
   useFrame(({ gl, scene, camera }) => {
     const { ground } = wetStone;
@@ -207,6 +246,7 @@ export function WetStoneMirror() {
     gl.setRenderTarget(target);
     gl.clear();
     gl.render(scene, below);
+    streaks.draw(gl);
     gl.setRenderTarget(previous);
     gl.shadowMap.autoUpdate = updateShadows;
     for (const mesh of ground) mesh.visible = true;

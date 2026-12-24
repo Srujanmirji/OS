@@ -9,6 +9,8 @@ import { buildingById, buildings, doorstep, lamps } from './buildings';
  */
 export const wetStone = {
   map: { value: null as Texture | null },
+  /** The same view drawn out into tall soft streaks, for stone that is damp but holds no water. */
+  streaks: { value: null as Texture | null },
   matrix: { value: new Matrix4() },
   /** 1 while the mirror pass runs; 0 works out a simpler reflection from the layout. */
   mirrored: { value: 0 },
@@ -79,6 +81,7 @@ export function pooledShader(shader: Shader) {
 export function wetShader(shader: Shader) {
   place(shader);
   shader.uniforms.uMirror = wetStone.map;
+  shader.uniforms.uStreaks = wetStone.streaks;
   shader.uniforms.uMirrorMatrix = wetStone.matrix;
   shader.uniforms.uMirrored = wetStone.mirrored;
   shader.vertexShader = shader.vertexShader
@@ -86,7 +89,7 @@ export function wetShader(shader: Shader) {
     .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMirrorUv = uMirrorMatrix * modelMatrix * vec4(position, 1.);');
   shader.fragmentShader = shader.fragmentShader
     .replace('void main() {', `
-      varying vec4 vMirrorUv; uniform sampler2D uMirror; uniform float uMirrored;
+      varying vec4 vMirrorUv; uniform sampler2D uMirror, uStreaks; uniform float uMirrored;
       ${HORIZON}
       /** Rings from drizzle landing in a puddle: x and y tilt, for one drop per cell. */
       vec2 ringTilt(vec2 p, float seed) {
@@ -148,6 +151,8 @@ export function wetShader(shader: Shader) {
       float fresnel = .10 + .90 * pow(1. - facing, 3.);
       vec2 tilt = (texture2D(uNoise, at * .9 + uTime * .013).rg + texture2D(uNoise, at * 1.7 - uTime * .017).ba - 1.) * .5;
       float near = smoothstep(15., 3., span);
+      // A ring narrower than a couple of pixels would only sparkle.
+      near *= smoothstep(.030, .012, length(fwidth(at)));
       if (near * wet > .01) tilt += (ringTilt(at * 1.6, 0.) + ringTilt(at * 2.3 + .5, 11.)) * near * .9;
       float film = mix(.42 + .34 * worn.b, 1., wet);
       vec3 reflected;
@@ -156,12 +161,11 @@ export function wetShader(shader: Shader) {
         reflected = facadeReflection(vWorld, ray);
       } else {
         vec2 mirrorUv = vMirrorUv.xy / vMirrorUv.w + (tilt + (grit.ab - .5) * (1. - wet)) * mix(.020, .010, wet);
-        // Rough stone reads lower mips, and smears towards the viewer the way real wet paving does.
-        float blur = mix(2.3 + worn.b, .1, wet), stretch = mix(.050, .007, wet);
-        float dither = cellHash(gl_FragCoord.xy) - .5;
-        reflected = vec3(0.);
-        for (int i = -2; i <= 2; i++) reflected += min(textureLod(uMirror, mirrorUv + vec2(0., (float(i) + dither) * stretch), blur).rgb, 6.);
-        reflected /= 5.;
+        // Every tap overlaps the next. Spread wider they would need noise to hide the gaps, and noise boils as the view moves.
+        vec3 pooled = vec3(0.);
+        for (int i = -1; i <= 1; i++) pooled += textureLod(uMirror, mirrorUv + vec2(0., float(i) * .003), .6).rgb;
+        // Rain keeps even a puddle moving, so its lights draw out too.
+        reflected = mix(texture2D(uStreaks, mirrorUv).rgb, min(pooled / 3., 6.), wet * .68);
       }
       outgoingLight = mix(outgoingLight, reflected, fresnel * film * upward * .92);
       #include <opaque_fragment>`);

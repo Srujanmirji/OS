@@ -21,7 +21,9 @@ FACE = .16  # How far the back of a board's niche stands off the wall.
 CROWNING = [(0, 0), (.012, .004), (.016, .03), (.03, .04), (.05, .075), (.088, .10), (.092, .13), (.104, .134), (.104, .15), (0, .15)]
 WALNUT = "#cbd6dc"  # Less red than the scan, which glows like cherry under warm lamps.
 BAIZE = "#4c5a50"
-LAMPLIGHT = (1, .79, .57)  # A shade cooler than the picture lights, so the room is not all one amber.
+BEAD = "#6b5550"  # Walnut, but unpolished: a waxed edge this thin turns into a white wire under the lamps.
+OLD_BRASS = "#cbbda6"
+LAMPLIGHT = (1, .84, .66)  # A shade cooler than the picture lights, so the room is not all one amber.
 OPTIONS, POLISHED = dict(tint=TIMBER), dict(tint=WALNUT)
 
 
@@ -63,7 +65,7 @@ def _bead(room, left, right, low, high, near, far, size):
     inner = [(left + size, far, low + size), (right - size, far, low + size), (right - size, far, high - size), (left + size, far, high - size)]
     for i in range(4):
         j = (i + 1) % 4
-        room.quad("Walnut", outer[i], outer[j], inner[j], inner[i], **POLISHED)
+        room.quad("Dry oak", outer[i], outer[j], inner[j], inner[i], tint=BEAD)
 
 
 def dado(room, x, width, height, count, rail=True):
@@ -241,34 +243,45 @@ def chalkboard(room, x, z, width, height):
 
 # ---- light ------------------------------------------------------------------------
 
-def reading_lamp(room, power=11, tint="#23392f", length=.30):
-    """A brass library lamp with an enamelled trough shade, for the middle of a long table."""
-    room.lathe("Brass", [(.092, 0), (.094, .006), (.088, .014), (.062, .020), (.056, .030), (.024, .038), (.016, .055), (0, .055)], segments=28)
-    room.lathe("Brass", [(.010, .05), (.010, .15), (.017, .158), (.017, .170), (.010, .178)], segments=12)
+def reading_lamp(room, power=11, tint="#2a4a3b", length=.30):
+    """A brass library lamp with a green glass shade, for the middle of a long table.
+
+    The shade is closed at both ends, as they are, and its white lining shows only as a lit lip along the foot. An open
+    end shows the tube and a lining a hand's breadth from it, which no camera set for the room can hold.
+    """
+    room.lathe("Brass", [(.092, 0), (.094, .006), (.088, .014), (.062, .020), (.056, .030), (.024, .038), (.016, .055), (0, .055)], segments=28, tint=OLD_BRASS)
+    room.lathe("Brass", [(.010, .05), (.010, .15), (.017, .158), (.017, .170), (.010, .178)], segments=12, tint=OLD_BRASS)
     # Next to the bulb the baked light would turn bright brass into a candle, so this length is as brown as old lacquer.
-    room.lathe("Brass", [(.010, .178), (.010, .33)], segments=12, tint="#6e5a44")
-    room.tube("Brass", [(-length / 2 + .03, 0, .335), (length / 2 - .03, 0, .335)], .009, 8)
-    half, n = length / 2, 9 if room.high else 5
-    arc = [(math.cos(a) * .088, math.sin(a) * .062) for a in (math.radians(-8 + 196 * i / (n - 1)) for i in range(n))]
-    with room.at((0, 0, .322)):
-        points = [(sx * half, y, z) for sx in (-1, 1) for y, z in arc]
-        faces = [(i, i + 1, n + i + 1, n + i) for i in range(n - 1)]
-        inside = [(x * .985, y * .955, z * .955) for x, y, z in points]
-        room.add("Enamel", points, faces, [(0, y / .088, z / .062) for _ in range(2) for y, z in arc], tint=tint)
-        room.add("Enamel", inside, faces, [(0, -y, -z) for _ in range(2) for y, z in arc], tint="#f1e6cf")
-        crown = [(y, z) for y, z in arc if z > .030]  # The ends are open below this, so the tube shows and explains the light.
+    room.lathe("Brass", [(.010, .178), (.010, .37)], segments=12, tint="#6e5a44")
+    with room.at((0, 0, .350)):
+        _shade(room, length, tint)
+        room.lathe("Brass", [(.013, .06), (.013, .072), (.007, .082), (0, .084)], segments=12, tint=OLD_BRASS)
         for side in (-1, 1):
-            room.add("Enamel", [(side * half, y, z) for y, z in crown], [tuple(range(len(crown)))], [(side, 0, 0)] * len(crown), tint=tint)
-            room.add("Enamel", [(side * half * .985, y * .955, z * .955) for y, z in crown], [tuple(range(len(crown)))], [(-side, 0, 0)] * len(crown), tint="#f1e6cf")
-        for i in (0, n - 1):
-            room.tube("Brass", [(-half, *arc[i]), (half, *arc[i])], .0045, 6)
-        room.lathe("Brass", [(.013, .06), (.013, .072), (.007, .082), (0, .084)], segments=12)
-        room.tube("Bulb", [(-half * .72, 0, .014), (half * .72, 0, .014)], .013, 8)
-        for side in (-1, 1):
-            room.spotlight((side * half * .5, 0, -.004), (side * half * .7, 0, -1), power * 1.6, 142, .8, fit.SOFT, .02)
-    # What the pale inside of the shade throws back on the faces of readers and the nearest books.
+            room.spotlight((side * length * .25, 0, -.024), (side * length * .35, 0, -1), power * .85, 150, .9, fit.SOFT, .03)
+    # What the table throws back on the faces of readers and the nearest books.
     for y in (-.2, .2):
-        room.lamp((0, y, .24), power * .11, fit.SOFT, .04)
+        room.lamp((0, y, .27), power * .08, fit.SOFT, .05)
+
+
+def _shade(room, length, tint):
+    """Half a barrel of cased glass that draws in towards its ends, and the lit edge of its white lining under it."""
+    n = 11 if room.high else 6
+    rings = [(-.5, .80), (-.485, .93), (-.44, 1), (.44, 1), (.485, .93), (.5, .80)] if room.high else [(-.5, .9), (-.45, 1), (.45, 1), (.5, .9)]
+    turns = [math.radians(180 * i / (n - 1)) for i in range(n)]
+    points, normals = [], []
+    for step, (along, size) in enumerate(rings):
+        before, after = rings[max(0, step - 1)], rings[min(len(rings) - 1, step + 1)]
+        lean = -(after[1] - before[1]) * .075 / ((after[0] - before[0]) * length)
+        for a in turns:
+            points.append((along * length, math.cos(a) * .088 * size, math.sin(a) * .064 * size))
+            normals.append((lean, math.cos(a) * .064 / .075, math.sin(a) * .088 / .075))
+    with room.lightmap(2):
+        room.add("Enamel", points, [(r * n + i, r * n + i + 1, (r + 1) * n + i + 1, (r + 1) * n + i) for r in range(len(rings) - 1) for i in range(n - 1)], normals, tint=tint)
+        for side, first in ((-1, 0), (1, (len(rings) - 1) * n)):
+            room.add("Enamel", points[first:first + n], [tuple(range(n))], [(side, 0, 0)] * n, tint=tint)
+    lip, foot = [(sx * length * .485, sy * .088 * .95) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))], -.011
+    for (ax, ay), (bx, by) in zip(lip, lip[1:] + lip[:1]):
+        room.quad("Opal glass", (ax * .97, ay * .95, foot), (bx * .97, by * .95, foot), (bx, by, 0), (ax, ay, 0), tint="#b89a72")
 
 
 def school_lamp(room, drop, power, avatar=False):
@@ -332,8 +345,12 @@ def plinth(room, height=.94, width=.36):
     room.solid((0, 0, height / 2), (width + .04, width + .04, height))
 
 
+PAGES = {"left": (0, .5, .5, 1), "right": (.5, .5, 1, 1), "notes": (0, 0, .5, .5), "typed": (.5, 0, 1, .5)}  # Cells of institute-page-d.
+PAGE = "#b3a78e"  # Old paper. Anything paler clips to flat white under a reading lamp.
+
+
 def open_book(room, width=.30, height=.215, cover="#5a2f28", seed=1):
-    """A book lying open, its pages rising from the gutter. Lines of grey stand for print and say nothing."""
+    """A book lying open, its pages rising from the gutter."""
     rng, half = random.Random(seed), width / 2
     room.box("Leather", (0, 0, .004), (width + .012, height + .012, .008), .002, omit="bottom", tint=cover)
     steps = 7 if room.high else 3
@@ -341,38 +358,30 @@ def open_book(room, width=.30, height=.215, cover="#5a2f28", seed=1):
         thick = rng.uniform(.012, .022)
         rise = [(side * half * i / steps, .008 + thick * (1 - (1 - min(1, i / steps * 2.6)) ** 2) - .004 * (i / steps) ** 2) for i in range(steps + 1)]
         points = [(x, y * height / 2, z) for x, z in rise for y in (-1, 1)]
-        normals = []
+        normals, uvs = [], []
+        u0, v0, u1, v1 = PAGES["right" if side > 0 else "left"]
         for i in range(steps + 1):
             a, b = rise[max(0, i - 1)], rise[min(steps, i + 1)]
             normals += [(-(b[1] - a[1]) * side, 0, abs(b[0] - a[0]))] * 2
-        room.add("Paper", points, [(2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1) for i in range(steps)], normals, tint="#e3d8bf")
+            across = i / steps if side > 0 else 1 - i / steps
+            uvs += [(u0 + (u1 - u0) * across, v) for v in (v0, v1)]
+        with room.lightmap(1.5):
+            room.add("Page", points, [(2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1) for i in range(steps)], normals, uvs, tint=PAGE)
         for y in (-1, 1):
             edge = [(x, y * height / 2, z) for x, z in rise] + [(side * half, y * height / 2, .008), (0, y * height / 2, .008)]
-            room.add("Paper", edge, [tuple(range(len(edge)))], [(0, y, 0)] * len(edge), tint="#c9bc9f")
-        room.quad("Paper", (side * half, -height / 2, .008), (side * half, height / 2, .008), (side * half, height / 2, rise[-1][1]), (side * half, -height / 2, rise[-1][1]), tint="#c9bc9f")
-        if room.high:
-            _print_lines(room, rise, side, half, height, rng)
+            room.add("Paper", edge, [tuple(range(len(edge)))], [(0, y, 0)] * len(edge), tint="#93866c")
+        room.quad("Paper", (side * half, -height / 2, .008), (side * half, height / 2, .008), (side * half, height / 2, rise[-1][1]), (side * half, -height / 2, rise[-1][1]), tint="#93866c")
 
 
-def _print_lines(room, rise, side, half, height, rng):
-    top = rise[-3][1]
-    slope = (rise[-1][1] - top) / (abs(rise[-1][0] - rise[-3][0]))
-    with room.lightmap(.2):
-        for line in range(13):
-            y = height / 2 - .026 - line * .0128
-            long = half * (.62 if line % 5 != 4 else rng.uniform(.25, .5))
-            a, b = side * half * .24, side * (half * .24 + long)
-            if side < 0:
-                a, b = -half * .86, -half * .86 + long
-            z = lambda x: top + slope * (abs(x) - abs(rise[-3][0])) + .0016 if abs(x) > abs(rise[-3][0]) else _height(rise, abs(x)) + .0016
-            room.quad("Paper", (a, y - .0022, z(a)), (b, y - .0022, z(b)), (b, y + .0022, z(b)), (a, y + .0022, z(a)), tint="#8d8574")
-
-
-def _height(rise, x):
-    for (a, za), (b, zb) in zip(rise, rise[1:]):
-        if abs(a) <= x <= abs(b):
-            return max(za + (zb - za) * (x - abs(a)) / (abs(b) - abs(a)), 0)
-    return rise[-1][1]
+def sheets(room, kinds=("typed", "notes", "typed"), seed=1, size=(.21, .297)):
+    """Loose papers, the last on top, each put down a little differently. Their lines say nothing."""
+    rng, (w, d) = random.Random(seed), (size[0] / 2, size[1] / 2)
+    for i, kind in enumerate(kinds):
+        u0, v0, u1, v1 = PAGES[kind]
+        z = .0012 + .0016 * i
+        with room.at((rng.uniform(-.035, .035), rng.uniform(-.03, .03), 0), rng.uniform(-.28, .28)), room.lightmap(1.5):
+            room.quad("Page", (-w, -d, z), (w, -d, z), (w, d, z), (-w, d, z), uvs=[(u0, v0), (u1, v0), (u1, v1), (u0, v1)],
+                      tint=("#aea48f", "#a99a7c", "#b3a994")[i % 3])
 
 
 def satchel(room, tint="#6d452c"):

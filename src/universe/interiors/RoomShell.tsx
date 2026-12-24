@@ -1,7 +1,7 @@
-import { useThree } from '@react-three/fiber';
-import { Suspense, use, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import { Suspense, use, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { BackSide, Color, Group, Mesh, PMREMGenerator, PointLight, SpotLight, Vector3 } from 'three';
-import type { Material, Scene, Texture } from 'three';
+import type { Material, Scene, ShaderMaterial, Texture } from 'three';
 import { drawsInSoftware } from '../../world/gpu';
 import { StudioAsset } from '../../world/StudioAsset';
 import { forgetRoom, loadRoom } from './shellFiles';
@@ -80,7 +80,7 @@ function useReflections(group: { current: Group | null }, enabled: boolean, look
   }, [enabled, gl, group, look, scene]);
 }
 
-function Shell({ room, high, prints }: { room: RoomManifest; high: boolean; prints: Prints }) {
+function Shell({ room, high, prints, onReady }: { room: RoomManifest; high: boolean; prints: Prints; onReady: () => void }) {
   const files = use(loadRoom(room, high));
   const gl = useThree((state) => state.gl);
   const software = drawsInSoftware(gl);
@@ -100,6 +100,7 @@ function Shell({ room, high, prints }: { room: RoomManifest; high: boolean; prin
     for (const { value } of Object.values(look.place)) group.current?.localToWorld(value);
   }, [look, room]);
   useReflections(group, !software, look);
+  useLayoutEffect(onReady, [onReady]);
   // The files stay cached, so the next visit uploads them again without a download.
   useEffect(() => () => {
     look.materials.forEach((material) => material.dispose());
@@ -136,6 +137,45 @@ export function PlainRoom({ room: { size: [width, height, depth], prints: boards
   );
 }
 
+/** Seconds a visitor may wait in the dark before the bare room has to do, and seconds the dark takes to lift. */
+const LONGEST_WAIT = 6;
+const LIFT = 0.45;
+const NIGHT = { uniforms: { uStrength: { value: 0 } }, transparent: true, depthTest: false, depthWrite: false };
+const nightVertex = 'void main() { gl_Position = vec4( position.xy, 0., 1. ); }';
+const nightFragment = /* glsl */ `
+  uniform float uStrength;
+  void main() {
+    gl_FragColor = vec4( .007, .0075, .0116, uStrength );
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+  }`;
+
+/** On a slow line the fade from the plaza would lift before the room is there. This holds the night until it is. */
+function Night({ ready }: { ready: { readonly current: boolean } }) {
+  const mesh = useRef<Mesh>(null);
+  const wait = useRef({ seconds: 0, strength: 1, isOver: false });
+  useFrame((_, delta) => {
+    if (!mesh.current) return;
+    const state = wait.current;
+    const step = Math.min(delta, 0.1);
+    if (ready.current && !state.isOver) {
+      // Files that came ahead of the visitor need no cover. Late ones replace the bare room behind it.
+      Object.assign(state, { isOver: true, strength: state.seconds > 0 ? 1 : 0 });
+    } else if (state.isOver || state.seconds > LONGEST_WAIT) {
+      state.strength = Math.max(0, state.strength - step / LIFT);
+    }
+    if (!state.isOver) state.seconds += delta;
+    mesh.current.visible = state.strength > 0;
+    (mesh.current.material as ShaderMaterial).uniforms.uStrength!.value = state.strength;
+  });
+  return (
+    <mesh ref={mesh} visible={false} frustumCulled={false} renderOrder={1000}>
+      <planeGeometry args={[2, 2]} />
+      <shaderMaterial args={[NIGHT]} vertexShader={nightVertex} fragmentShader={nightFragment} />
+    </mesh>
+  );
+}
+
 const NO_PRINTS: Prints = {};
 const ignore = () => undefined;
 
@@ -148,10 +188,15 @@ export function RoomShell({ room, high, prints = NO_PRINTS, onFailure = ignore }
 }) {
   // A new quality loads behind the current one, so the visitor never sees the bare room again.
   const tier = useDeferredValue(high);
+  const ready = useRef(false);
+  const settle = useCallback(() => { ready.current = true; }, []);
   const plain = <PlainRoom room={room} prints={prints} />;
   return (
-    <StudioAsset fallback={plain} onFailure={() => { forgetRoom(room, tier); onFailure(); }}>
-      <Suspense fallback={plain}><Shell room={room} high={tier} prints={prints} /></Suspense>
-    </StudioAsset>
+    <>
+      <StudioAsset fallback={plain} onFailure={() => { settle(); forgetRoom(room, tier); onFailure(); }}>
+        <Suspense fallback={plain}><Shell room={room} high={tier} prints={prints} onReady={settle} /></Suspense>
+      </StudioAsset>
+      <Night ready={ready} />
+    </>
   );
 }

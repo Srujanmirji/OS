@@ -21,12 +21,12 @@ FINISHES = {
 }
 LICENCES = wear.LICENCES
 WALLS, TRIM, CEILING, CLOTH, HIDE = "#838270", "#cfc8b8", "#ddd6c8", "#4a5652", "#84553a"
-SASH = "#a89f8d"  # The same paint as the ceiling after more sun and more hands. Brighter, it outshines the dusk.
+SASH = "#9a9088"  # Oak that has had a century of sun.
 BAY, NICHE = .66, 2.32
 SHEET, PAPER = (1.50, .94), "#a89672"  # The page in Institute.tsx has the same proportions and colour.
 WINDOWS = [(-1.35, .74, 1.5, 2.6), (2.35, .74, 1.5, 2.6)]
 EXIT = (0, 0, 1.7, 2.3)
-KEY = 230  # Watts of the lamp that throws the visitor's shadow.
+KEY = 400  # Watts of the lamp that throws the visitor's shadow.
 VIEWS = {
     "back": ("back", (.6, 2.6, 1.8), (-.2, -4.8, 1.3), 60),
     "left": ("left", (1.6, .9, 1.7), (-4.8, .5, 1.35), 60),
@@ -123,7 +123,8 @@ def book_wall(room):
         run = width * count
         own.entablature(room, start + run / 2 - .19, run + .38, [(x, .7, 24) for x in middles], returned=True)
         own.gable(room, start + run)
-        own.ladder(room, middles[2] - .25, start + .1, start + run - .08)
+        # Beside a board, and out of the way of the camera that follows a reader there.
+        own.ladder(room, middles[1] - .20, start + .1, start + run - .08)
         own.catalogue(room, 3.55)
         with room.at((3.12, -.22, 1.18)):
             fit.table_lamp(room, .52, 20, tint="#5a6158")
@@ -136,7 +137,7 @@ def book_wall(room):
 def window_wall(room):
     with room.wall("left"):
         for hole in WINDOWS:
-            wear.window(room, *hole, SASH, WALLS, CLOTH, light=15)
+            wear.window(room, *hole, SASH, CLOTH, light=26)
         wear.street(room)
         wear.shelved(room, .5, 1.36, 3.0, .34, 7, "Oak", own.TIMBER, .9, 3)
         socket(room, -2.9)
@@ -189,8 +190,8 @@ def right_work(room):
     with room.at((-.1, -.24, 0), .12):
         own.open_book(room)
     with room.at((.28, -.27, 0), -.25):
-        fit.papers(room, 4)
-    with room.at((.30, -.25, .007), .5):
+        own.sheets(room, ("typed", "typed", "notes"), seed=1)
+    with room.at((.30, -.25, .006), .5):
         room.tube("Walnut", [(-.08, 0, .004), (.08, 0, .004)], .004, 6)
     fur.stack(room, .93, .2, seed=4, count=4)
     fur.stack(room, .96, -.22, seed=9, count=2)
@@ -209,7 +210,7 @@ def left_work(room):
     fur.stack(room, .35, -.24, seed=12, count=5)
     fur.stack(room, -.98, .16, seed=19, count=3)
     with room.at((-.86, -.24, 0), .3):
-        fit.papers(room, 3, seed=5)
+        own.sheets(room, ("notes", "typed", "typed"), seed=5)
     with room.at((.92, .28, 0)):
         fit.pen_pot(room)
     with room.at((.42, .3, 0), 2):
@@ -219,7 +220,7 @@ def left_work(room):
 def corner(room):
     """Two old armchairs by the window, and a bag somebody will come back for."""
     with room.at((-3.45, -3.15, 0), .05):
-        fit.rug(room, 2.3, 2.4, "#6a5148", "Wool")
+        wear.striped_rug(room, 2.3, 2.4)
     with room.at((-4.05, -3.05, 0), math.pi / 2 + .22):
         fur.armchair(room, tint=HIDE)
         fur.pillow(room, (.03, -.05, .45), .36, .25, -.3, "Wool", CLOTH)
@@ -242,8 +243,8 @@ def lights(room):
     top = room.size[1]
     for index, (x, y) in enumerate(((-2.4, -2.2), (2.4, -2.2), (-2.4, 2.4), (2.4, 2.4))):
         with room.at((x, y, top - .24)):
-            own.school_lamp(room, .66, 92, avatar=index > 0)
+            own.school_lamp(room, .66, 90, avatar=index > 0)
     # The middle lamp is the strongest and gives the visitor his shadow.
     with room.at((0, .2, top - .24)):
         own.school_lamp(room, .66, 30)
-        room.spotlight((0, 0, -.78), (0, 0, -3), KEY, 130, .6, fit.SOFT, .12, key=True)
+        room.spotlight((0, 0, -.78), (0, 0, -3), KEY, 146, .35, own.LAMPLIGHT, .12, key=True)

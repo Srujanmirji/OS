@@ -426,9 +426,17 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - PASS — Review fixes: matt leaves, sharper signs centred on phones, a signpost clear of the Workshop path and the camera, colliders that follow the planters, shrubs and bikes, relief on the nearest city block, a varied lawn, and no thin light strips in the puddle mirror.
 - PASS — Second review: the signpost no longer covers the Workshop sign, leaves and trunks no longer block or pull in the camera, hedges are solid, and the lawn has mowing stripes and planted beds. The street has sixteen illustrated shops and fuller trees, and the second line on the signs is larger. The check script now fails on low leaves and on a signpost plate in front of a door sign; both checks failed on the previous campus.
 - PASS — All four doors reached with real key presses. A missing campus file or texture falls back to the plain plaza with a message.
-- OPEN — The first-screen stills in `src/app/hero/` still show the old plaza. Recapture them once the lighting and character branches are merged.
+- RESOLVED — The first-screen stills in `src/app/hero/` were recaptured with the new plaza and character. See U10.
 - PASS — Wet stone reflects lamps as smooth streaks. While walking, speckled ground pixels fell from 5.4% to 2.1%, against 1.5% with no reflections at all.
 - PASS — High plaza view: 159 to 131 draws and 619,044 to 361,057 triangles per frame, by drawing still shadows once and mirroring the Low campus. Frame times were not measurable on the busy Mac.
 - PASS — Holding Shift sprints in the plaza at 4.7 m/s, tested in `tests/movement.spec.ts`. There is no touch sprint.
 - PASS — The skyline's lit bands sit in their parapets.
 - OPEN — Playwright suite not run on this branch. Owner review, physical phone, Safari and Firefox are pending.
+
+### Srujan Universe U10 homepage title card
+
+- [x] Replace the first screen, which still showed the old character and building. The name stands in the dusk sky and the avatar stands in front of it, as a cut-out of the same in-engine render. Key lights were added for the picture only; they are not in the live plaza.
+- PASS — Checked at nine sizes from 320x568 to 2560x1080 with no sideways overflow. [Captures](docs/reviews/homepage/title-card.jpg).
+- PASS — Small text measures at least 4.8:1 on the rendered picture. At most 1.2% of the name's edge falls under 3:1, where it crosses lamps. Every keyboard stop shows a 3px ring and is at least 44px high. Reduced motion removes the opening move.
+- PASS — Full Playwright suite in hardware Chrome: 56 passed. Four outdated expectations were corrected first: the studio's front limit now comes from the wall itself, and the studio loads three models, not seven.
+- OPEN — Safari, Firefox and a physical phone. `public/projects/srujan-os*` pictures still show the earlier look.

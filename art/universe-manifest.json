@@ -50,7 +50,7 @@
   "textureMaxPx": 2048,
   "dimensions": [252, 78.799, 252],
   "anchors": ["Spawn_Plaza", "Plaza_Signpost", "Institute_Door", "Institute_Sign", "Company_Door", "Company_Sign", "Workshop_Door", "Workshop_Sign", "Contact_Door", "Contact_Sign"],
-  "bytes": 3375796,
+  "bytes": 3375724,
   "tiers": {
     "high": {
       "triangles": 177861,
@@ -63,6 +63,6 @@
   },
   "textures": 39,
   "textureBytes": 3196756,
-  "downloadBytes": 6572552,
+  "downloadBytes": 6572480,
   "colliders": 132
 }

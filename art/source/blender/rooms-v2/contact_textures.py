@@ -1,4 +1,4 @@
-"""The Contact room's own pictures: record sleeves, lit dials and the rug. Everything is generated here.
+"""The Contact room's own pictures: record sleeves, lit dials, the rug and foam. Everything is generated here.
 
     python3 contact_textures.py      (system Python with numpy and Pillow)
 """
@@ -85,7 +85,7 @@ def sleeves():
         ring.ellipse((i * 256 + 14, 270, i * 256 + 242, 498), outline=60, width=3)
         ring.rectangle((i * 256, 256, i * 256 + 255, 511), outline=120, width=3)
     picture.paste((222, 214, 198), mask=wear.filter(ImageFilter.GaussianBlur(1.6)))
-    save("contact-sleeves", grain(picture, 5, 3))
+    save("contact-sleeves", grain(picture, 4, 3), 70)
 
 
 # ---- dials: what glows on the equipment. No words, and only tick marks for numbers ----
@@ -160,10 +160,41 @@ def rug():
     dye = np.asarray(Image.fromarray((rng.random((64, 3)) * 255).astype(np.uint8)).resize((wide, tall), Image.BICUBIC), float) / 255
     blotch = np.asarray(Image.fromarray((rng.random((12, 8)) * 255).astype(np.uint8)).resize((wide, tall), Image.BICUBIC), float) / 255
     result = base * (weave * yarn * (1 + (dye - .5) * .07) * (1 + (blotch - .5) * .2))[..., None]
-    save("contact-rug", Image.fromarray(np.clip(result, 0, 255).astype(np.uint8)), 72)
+    save("contact-rug", Image.fromarray(np.clip(result, 0, 255).astype(np.uint8)), 58)
+
+
+# ---- foam: open cells about 2 mm across, 0.16 m to the tile ----
+
+def foam():
+    size = 256
+    rng = np.random.default_rng(31)
+    y, x = np.mgrid[0:size, 0:size].astype(float)
+    near = np.full((size, size), 1e9)
+    # Distance to the nearest of many pores, wrapped so that the tile repeats.
+    grid = 56
+    for i in range(grid):
+        for j in range(grid):
+            px, py = ((i + rng.random()) * size / grid, (j + rng.random()) * size / grid)
+            reach = 9
+            xs = (np.arange(int(px) - reach, int(px) + reach + 1)) % size
+            ys = (np.arange(int(py) - reach, int(py) + reach + 1)) % size
+            dx = (xs - px + size / 2) % size - size / 2
+            dy = (ys - py + size / 2) % size - size / 2
+            patch = np.hypot(dx[None, :], dy[:, None]) * rng.uniform(.8, 1.35)
+            near[np.ix_(ys, xs)] = np.minimum(near[np.ix_(ys, xs)], patch)
+    height = np.clip(near / 3.2, 0, 1) ** .8
+    spread = np.fft.ifft2(np.fft.fft2(rng.normal(0, 1, (size, size))) * np.exp(-(np.hypot(*np.meshgrid(np.fft.fftfreq(size), np.fft.fftfreq(size))) * 34) ** 2)).real
+    tone = 176 + 62 * height + 16 * spread / np.abs(spread).max()
+    save("contact-foam", Image.fromarray(np.clip(np.repeat(tone[..., None], 3, 2), 0, 255).astype(np.uint8)), 60)
+    dx = np.roll(height, -1, 1) - np.roll(height, 1, 1)
+    dy = np.roll(height, -1, 0) - np.roll(height, 1, 0)
+    normal = np.dstack((-dx, dy, np.full_like(dx, 1.6)))
+    normal /= np.linalg.norm(normal, axis=2, keepdims=True)
+    save("contact-foam-n", Image.fromarray(np.round(normal * 127.5 + 127.5).astype(np.uint8)), 60)
 
 
 OUT.mkdir(parents=True, exist_ok=True)
 sleeves()
 dials()
 rug()
+foam()

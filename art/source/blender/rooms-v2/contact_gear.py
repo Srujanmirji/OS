@@ -2,6 +2,7 @@
 
 Like the kit's parts, each stands on z = 0 with its front towards -y. Equipment carries no names or labels.
 """
+from contextlib import contextmanager
 import math
 import random
 
@@ -10,7 +11,19 @@ from mathutils import Vector
 # Cells of contact-dials.webp and contact-sleeves.webp: (u0, v0, u1, v1).
 METERS = ((.008, .762, .359, .992), (.383, .762, .734, .992))
 TIMELINE, LAMPS = (0, .002, 1, .498), (.764, .858, .996, .966)
-FOAM, CASE, DARK = "#51545a", "#26282b", "#1c1d1f"
+FOAM, CASE, DARK = "#47474a", "#26282b", "#1c1d1f"
+
+
+@contextmanager
+def graded(room, finish, shade):
+    """Multiply the tint of whatever is added to `finish` inside by shade(point), a number or an (r, g, b). Points are in room coordinates."""
+    group = room.groups[finish]
+    start = len(group.tints)
+    yield
+    for i in range(start, len(group.tints)):
+        by = shade(group.points[i])
+        by = by if isinstance(by, tuple) else (by,) * 3
+        group.tints[i] = tuple(min(1, v * b) for v, b in zip(group.tints[i], by))
 
 
 def ladder(first, count):
@@ -44,7 +57,7 @@ def knob(room, at, radius=.008, height=.014, tint="#2a2b2d", mark=True):
     if not room.high:
         room.box("Plastic", (x, y, z + height / 2), (radius * 1.7, radius * 1.7, height), omit="bottom", tint=tint)
         return
-    room.lathe("Plastic", [(radius, 0), (radius * .96, height * .9), (radius * .8, height), (0, height)], (x, y, z), 10, tint=tint)
+    room.lathe("Plastic", [(radius, 0), (radius * .96, height * .9), (radius * .8, height), (0, height)], (x, y, z), 8, tint=tint)
     if mark:
         room.quad("Plastic", *[(x + a, y + b, z + height + .0004) for a, b in ((-.001, 0), (.001, 0), (.001, radius * .8), (-.001, radius * .8))], tint="#e8dfcc")
 
@@ -98,11 +111,11 @@ def headphones(room, pads="#2a2a2c", shell="#1f2022"):
     """Standing on its cups, band up, facing -y. Lay it down with a tilt."""
     band = [(math.cos(a) * .078, 0, .105 + math.sin(a) * .088) for a in (math.pi * i / 14 for i in range(15))]
     room.tube("Black metal", [(.082, 0, .055), *band, (-.082, 0, .055)], .0065, 8)
-    room.tube("Leather", [(x * .97, y, z - .008) for x, y, z in band[4:11]], .013, 8, tint="#4a4440")
+    room.tube("Hide", [(x * .97, y, z - .008) for x, y, z in band[4:11]], .013, 8, tint="#4a4440")
     for side in (-1, 1):
         with room.at((side * .072, 0, .052), roll=side * math.pi / 2):
             room.lathe("Plastic", [(.034, .006), (.041, .012), (.041, .022), (.033, .032), (0, .034)], segments=22, tint=shell)
-            room.lathe("Leather", [(.016, -.016), (.030, -.020), (.043, -.012), (.043, .004), (.034, .010)], segments=22, soft=True, tint=pads)
+            room.lathe("Hide", [(.016, -.016), (.030, -.020), (.043, -.012), (.043, .004), (.034, .010)], segments=22, soft=True, tint=pads)
             room.disc("Fabric", (0, 0, -.012), .024, 16, down=True, tint="#26272a")
 
 
@@ -320,6 +333,44 @@ def tape_boxes(room, count=6, seed=1):
         x += thick
 
 
+# ---- lamps with cloth shades ---------------------------------------------------------
+
+def cloth_shade(room, low_radius, top_radius, low, top, bulb):
+    """Cloth lit from inside: hottest beside the bulb, dimmer and redder towards the hoops."""
+    base = room.world((0, 0, 0)).z
+    steps = 6 if room.high else 5
+
+    def glow(point):
+        away = abs(point.z - base - bulb) / (top - low)
+        heat = .24 + .76 * math.exp(-(away / .34) ** 2)
+        return heat, heat ** 1.14, heat ** 1.4
+
+    with graded(room, "Lit cloth", glow):
+        for side in (1, .985):
+            rows = [(side * (low_radius + (top_radius - low_radius) * i / steps), low + (top - low) * i / steps) for i in range(steps + 1)]
+            room.lathe("Lit cloth", rows if side == 1 else rows[::-1], segments=28)
+    for radius, z in ((low_radius, low), (top_radius, top)):
+        room.lathe("Fabric", [(radius + .0005, z - .006), (radius + .003, z - .004), (radius + .003, z + .004), (radius + .0005, z + .006)], segments=28, tint="#b59a72")
+
+
+def floor_lamp(room, height=1.62, power=46, radius=.21):
+    """The kit's lamp with a graded shade and a collider as wide as the shade."""
+    low, top = height - .30, height
+    room.lathe("Black metal", [(.14, 0), (.142, .008), (.135, .02), (.03, .03), (.012, .05), (.010, height - .3), (.010, height - .05)], segments=28)
+    cloth_shade(room, radius, radius * .78, low, top, low + .14)
+    room.lathe("Bulb", [(0, low + .06), (.03, low + .08), (.03, low + .12), (.014, low + .16)], segments=12)
+    room.lamp((0, 0, low + .14), power, (1, .74, .48), .06)
+    room.solid((0, 0, height / 2), (radius * 2, radius * 2, height))
+
+
+def table_lamp(room, height=.5, power=12, tint="#3d4f52", radius=.15):
+    body = height * .52
+    room.lathe("Ceramic", [(.05, 0), (.055, .008), (.05, .02), (.085, body * .4), (.075, body * .7), (.022, body), (.014, body + .02)], segments=32, soft=True, tint=tint)
+    room.tube("Brass", [(0, 0, body), (0, 0, height - .05)], .006, 8)
+    cloth_shade(room, radius, radius * .72, height * .56, height, height * .74)
+    room.lamp((0, 0, height * .74), power, (1, .74, .48), .05)
+
+
 # ---- walls and floor --------------------------------------------------------------
 
 def foam(room, x, z, columns, rows, tile=.5, tint=FOAM, seed=1):
@@ -336,6 +387,7 @@ def foam(room, x, z, columns, rows, tile=.5, tint=FOAM, seed=1):
 
 def _wedges(room, tile, ridges, deep, back, color):
     half, step = tile / 2, tile / ridges
+    flat = .0035 if room.high else 0  # Cut foam has a soft tip, not a knife edge.
     points, faces = [], []
 
     def face(*corners):
@@ -344,13 +396,20 @@ def _wedges(room, tile, ridges, deep, back, color):
 
     for k in range(ridges):
         a, m, b = -half + k * step, -half + (k + .5) * step, -half + (k + 1) * step
-        face((a, -back, -half), (m, -deep, -half), (m, -deep, half), (a, -back, half))
-        face((m, -deep, -half), (b, -back, -half), (b, -back, half), (m, -deep, half))
+        l, r = m - flat, m + flat
+        face((a, -back, -half), (l, -deep, -half), (l, -deep, half), (a, -back, half))
+        face((r, -deep, -half), (b, -back, -half), (b, -back, half), (r, -deep, half))
+        if flat:
+            face((l, -deep, -half), (r, -deep, -half), (r, -deep, half), (l, -deep, half))
         for z, order in ((-half, 1), (half, -1)):
-            face(*[(a, 0, z), (b, 0, z), (b, -back, z), (m, -deep, z), (a, -back, z)][::order])
+            tip = [(r, -deep, z), (l, -deep, z)] if flat else [(m, -deep, z)]
+            face(*[(a, 0, z), (b, 0, z), (b, -back, z), *tip, (a, -back, z)][::order])
     face((-half, 0, -half), (-half, -back, -half), (-half, -back, half), (-half, 0, half))
     face((half, -back, -half), (half, 0, -half), (half, 0, half), (half, -back, half))
-    room.add("Fabric", points, faces, [n for f in faces for n in [_normal([points[i] for i in f])] * len(f)], tint=color)
+    # Dust and handling pale the ridges; the valleys stay dark.
+    inverse = room.frame.inverted()
+    with graded(room, "Open-cell foam", lambda p: .72 + .50 * max(0, (-(inverse @ p).y - back) / (deep - back))):
+        room.add("Open-cell foam", points, faces, [n for f in faces for n in [_normal([points[i] for i in f])] * len(f)], tint=color)
 
 
 def _normal(corners):
@@ -365,6 +424,12 @@ def _normal(corners):
 def _linear(color):
     from mesh import linear
     return linear(color)
+
+
+def notebook(room, tint):
+    """The kit's notebook, bound in this room's leather."""
+    room.box("Hide", (0, 0, .008), (.15, .21, .016), .003, omit="bottom", tint=tint)
+    room.box("Paper", (.0015, 0, .008), (.15, .202, .010), omit="bottom top left", tint="#e6dcc6")
 
 
 def cable_coil(room, radius=.13, turns=4, tint="#161616"):

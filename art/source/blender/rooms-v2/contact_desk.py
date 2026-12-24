@@ -74,32 +74,32 @@ def _things(room):
         return room.at(spot(angle, radius, z), angle + turn)
 
     # The presenter's side is +y, so equipment is turned round.
-    with on(.20, 1.80, math.pi - .04):
+    with on(.33, 1.86, math.pi + .12):
         gear.mixer(room)
-    with on(-.22, 1.78, math.pi + .12):
+    with on(-.30, 1.80, math.pi + .10):
         _laptop(room)
-    with on(-.03, 1.60, math.pi + .1):
+    with on(-.08, 1.64, math.pi + .1):
         fit.papers(room, 4, seed=3)
-    with on(.47, 1.63, 0):
+    with on(.10, 1.60, 0):
         # The presenter's own microphone, swung in from the right.
-        gear.boom_arm(room, (.05, .02, .46), (-.46, .10, .40), math.pi / 2)
+        gear.boom_arm(room, (.10, .02, .46), (-.24, .08, .56), math.pi / 2)
     with on(-.50, 2.06, 0):
         # The guest's: it points at whoever stands in front of the desk.
         gear.boom_arm(room, (-.02, .16, .42), (.34, -.02, .37), -math.pi / 2 - .35, tint="#66676a")
     with on(-.36, 2.09, .5):
         with room.at((0, 0, .022), tilt=-math.pi / 2 + .08):
             gear.headphones(room)
-    with on(.40, 2.08, -.3):
-        fit.notebook(room, "#6d3527")
+    with on(.02, 2.02, .35):
+        gear.notebook(room, "#6d3527")
         with room.at((.02, 0, .017), .7):
             room.tube("Plastic", [(-.07, 0, .004), (.07, 0, .004)], .004, 6, tint="#1d2b3f")
-    with on(.06, 2.14, .2):
+    with on(-.10, 2.12, .2):
         fit.papers(room, 2, seed=8)
-    with on(-.075, 2.10, 0):
+    with on(.115, 2.10, 0):
         fit.mug(room, "#8d4a2c", handle=2.4)
-    with on(.53, 2.02, 0):
+    with on(.60, 2.10, 0):
         fit.mug(room, "#d5ccba", handle=.6)
-    with on(.63, 1.80, math.pi * .62):
+    with on(.63, 1.72, math.pi * .62):
         fit.desk_lamp(room, 11, tint="#1d1f22", reach=.27)
     with on(-.62, 1.72, 0):
         fit.pen_pot(room, "#33383a")

@@ -54,10 +54,10 @@ const orbits: Draw = (context) => {
     const angle = turn * Math.PI / 3 + 0.26;
     context.lineWidth = 2.6;
     context.beginPath();
-    context.ellipse(0, 0, 88, 27, angle, 0, Math.PI * 2);
+    context.ellipse(0, 0, 66, 21, angle, 0, Math.PI * 2);
     context.stroke();
     const at = turn * 2.1 + 0.6;
-    const [u, v] = [Math.cos(at) * 88, Math.sin(at) * 27];
+    const [u, v] = [Math.cos(at) * 66, Math.sin(at) * 21];
     context.beginPath();
     context.arc(u * Math.cos(angle) - v * Math.sin(angle), u * Math.sin(angle) + v * Math.cos(angle), 6, 0, Math.PI * 2);
     context.fill();

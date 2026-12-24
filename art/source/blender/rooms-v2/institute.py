@@ -134,7 +134,7 @@ def book_wall(room):
 def window_wall(room):
     with room.wall("left"):
         for hole in WINDOWS:
-            wear.window(room, *hole, own.TIMBER, WALLS, CLOTH, light=24)
+            wear.window(room, *hole, own.TIMBER, WALLS, CLOTH, light=15)
         wear.street(room)
         wear.shelved(room, .5, 1.36, 3.0, .34, 7, "Oak", own.TIMBER, .9, 3)
         socket(room, -2.9)
@@ -240,8 +240,8 @@ def lights(room):
     top = room.size[1]
     for index, (x, y) in enumerate(((-2.4, -2.2), (2.4, -2.2), (-2.4, 2.4), (2.4, 2.4))):
         with room.at((x, y, top - .24)):
-            own.school_lamp(room, .66, 70, avatar=index > 0)
+            own.school_lamp(room, .66, 92, avatar=index > 0)
     # The middle lamp is the strongest and gives the visitor his shadow.
     with room.at((0, .2, top - .24)):
         own.school_lamp(room, .66, 30)
-        room.spotlight((0, 0, -.78), (0, 0, -3), KEY, 130, .35, fit.SOFT, .12, key=True)
+        room.spotlight((0, 0, -.78), (0, 0, -3), KEY, 130, .6, fit.SOFT, .12, key=True)

@@ -645,7 +645,7 @@
     0.74,
     0.48
    ],
-   "candela": 5.57
+   "candela": 7.321
   },
   {
    "kind": "point",
@@ -659,7 +659,7 @@
     0.74,
     0.48
    ],
-   "candela": 5.57
+   "candela": 7.321
   },
   {
    "kind": "point",
@@ -673,7 +673,7 @@
     0.74,
     0.48
    ],
-   "candela": 5.57
+   "candela": 7.321
   },
   {
    "kind": "spot",
@@ -694,7 +694,7 @@
     -0.2
    ],
    "angle": 1.1345,
-   "penumbra": 0.35,
+   "penumbra": 0.6,
    "key": true
   }
  ],

@@ -584,10 +584,25 @@ test('the high quality plaza compiles its shaders and reflects again on a second
     }, png.toString('base64'));
   };
 
+  // Largest change in average brightness between frames drawn one after another. A still view changes by about 0.01 of 255.
+  const flicker = () => plaza.locator('canvas').evaluate(async (canvas) => {
+    const frame = () => new Promise<number>((resolve) => { requestAnimationFrame(() => {
+      const context = new OffscreenCanvas(320, 180).getContext('2d');
+      if (!context) throw new Error('Unable to sample the plaza.');
+      context.drawImage(canvas as HTMLCanvasElement, 0, 0, 320, 180);
+      const { data } = context.getImageData(0, 0, 320, 180);
+      resolve(data.reduce((sum, value) => sum + value, 0) / data.length);
+    }); });
+    const levels: number[] = [];
+    while (levels.length < 6) levels.push(await frame());
+    return Math.max(...levels.slice(1).map((level, index) => Math.abs(level - levels[index]!)));
+  });
+
   for (const visit of [1, 2]) {
     await enter.click({ timeout: limit(15000) });
     await expect(plaza.getByText('WASD or arrows to walk. Shift to sprint. Drag to look. Press E at a door.')).toBeVisible({ timeout: limit(15000) });
     await expect.poll(brightStone, { message: `reflections on visit ${visit}`, timeout: limit(10000) }).toBeGreaterThan(0.05);
+    await expect.poll(flicker, { message: `steady shadows on visit ${visit}`, timeout: limit(10000) }).toBeLessThan(0.1);
     await studio.getByRole('button', { name: 'Leave' }).click();
     await studio.getByRole('button', { name: 'Release movement' }).click();
   }

@@ -1,7 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo } from 'react';
 import type { RefObject } from 'react';
-import { Mesh, PlaneGeometry, ShaderMaterial } from 'three';
+import { DoubleSide, Mesh, PlaneGeometry, ShaderMaterial } from 'three';
 import type { DirectionalLight, WebGLRenderer, RenderTarget } from 'three';
 import { MOVING_CASTER, still, STILL_CASTER } from './shadowLayers';
 
@@ -18,6 +18,8 @@ function readRawDepth(gl: WebGLRenderer, { depthTexture }: RenderTarget) {
 /** A caster that fills the whole shadow map with depths drawn earlier. */
 function makeStamp() {
   const material = new ShaderMaterial({
+    // The shadow pass draws a front side as a back side by changing the material, and this one is both, so it would flip every frame.
+    side: DoubleSide,
     uniforms: { depths: { value: null } },
     vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
     fragmentShader: `varying vec2 vUv; uniform highp sampler2D depths;

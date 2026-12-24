@@ -826,7 +826,8 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
   pointer-events: none;
 }
 
-.controls-hint .world-hint { margin: 0; max-inline-size: 30rem; min-block-size: var(--tap); align-content: center; opacity: 0; }
+/* Narrow enough to stop short of the sign over a door, which hangs in the middle of the view. */
+.controls-hint .world-hint { margin: 0; max-inline-size: 15rem; min-block-size: var(--tap); align-content: center; opacity: 0; }
 .controls-hint[data-shown] .world-hint { opacity: 1; }
 
 .controls-help {
@@ -954,6 +955,8 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
 .universe-panel .portfolio-section { margin-block-start: 0; }
 .universe-panel .portfolio-section h2 { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .universe[data-open] :is(.universe-prompt, .controls-hint) { visibility: hidden; }
+/* He is walking himself in, so there is nothing to explain and the shot stays clear. */
+.universe[data-entering] .controls-hint { visibility: hidden; }
 /* Not display: none, which would play the card again when the board closes. */
 .universe[data-open] .place-card { opacity: 0; }
 

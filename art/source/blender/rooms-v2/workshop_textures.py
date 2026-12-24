@@ -38,26 +38,32 @@ def brick():
     grit = load("brushed_concrete_diff").mean(-1)
     grit = np.roll(grit / grit.mean(), 211, 1)
     fine, cloud = noise(size, .5, 60, 500, 303), noise(size, 1.8, 2, 60, 304)
-    shades = np.array([rgb(name) for name in BRICKS])[rng.integers(len(BRICKS), size=count)]
-    burnt = rng.random(count) < .035
-    shades = np.where(burnt[:, None], shades * .66, shades)
+    # Close in tone, so no brick is a landmark that gives the repeat away. The wall's tints carry its ageing.
+    kiln = np.array([rgb(name) for name in BRICKS])
+    kiln = (kiln.mean(0) + (kiln - kiln.mean(0)) * .42) * 1.12
+    kiln = kiln * .92 + kiln.mean(1, keepdims=True) * .08
+    shades = kiln[rng.integers(len(BRICKS), size=count)]
+    burnt = rng.random(count) < .022
+    shades = np.where(burnt[:, None], shades * .74, shades)
     pits = smooth(.80, .95, noise(size, .7, 30, 300, 305))
-    clay = shades[identity] * (pick(.88, 1.1) * (.80 + .20 * grit + (fine - .5) * .26 + (cloud - .5) * .22) * (1 - pits * .38))[..., None]
-    lime = rgb("a89d8e") * (.74 + fine * .30 + (cloud - .5) * .24)[..., None]
+    clay = shades[identity] * (pick(.93, 1.06) * (.80 + .20 * grit + (fine - .5) * .28 + (cloud - .5) * .10) * (1 - pits * .24))[..., None]
+    lime = rgb("a2978a") * (.80 + fine * .30 + (cloud - .5) * .10)[..., None]
     # Lime smears where the joints were pointed by hand, and soot settles on some courses.
     smear = smooth(.62, .95, noise(size, 1.6, 3, 90, 306)) * smooth(.030, .006, edge) * .55
-    picture = mix(lime * (.62 + .38 * smooth(-.004, .004, edge))[..., None], mix(clay, rgb("b3a798"), smear), face)
-    soot = smooth(.45, 1, noise(size, 2.2, 1, 12, 307)) * .20
-    save("brick-d", picture * (1 - soot)[..., None], quality=52)
-    height = face * .006 + pick(-.0012, .0012) * face + grit * .0008 + fine * .0009 - pits * .0014 * face
-    save("brick-n", normal_map(height, 1.8, .9), 512, 78)
+    picture = mix(lime * (.50 + .50 * smooth(-.005, .003, edge))[..., None], mix(clay, rgb("b3a798"), smear), face)
+    # The arris under each brick holds dirt and shade.
+    below = (1 - v * rows % 1) * 1.8 / rows
+    picture = picture * (1 - .22 * smooth(.012, .004, below) * face)[..., None]
+    save("brick-d", picture, quality=42)
+    height = face * .010 + pick(-.0012, .0012) * face + grit * .0008 + fine * .0009 - pits * .0014 * face
+    save("brick-n", normal_map(height, 1.8, .9), 512, 72)
 
 
 def slab():
-    """Power-floated concrete, sealed years ago: trowel arcs, stains, fine cracks. Tile 4 m."""
+    """Power-floated concrete, sealed years ago: trowel arcs, stains and drips. Tile 4 m."""
     size = 1024
     y, x = np.mgrid[0:size, 0:size] / size
-    scan = np.tile(grade(load("brushed_concrete_diff", 512), "8c867d", .75, .5), (2, 2, 1))
+    scan = np.tile(grade(load("brushed_concrete_diff", 512), "8b8780", .55, .15), (2, 2, 1))
     cloud, blotch, fine = noise(size, 2.4, 1, 20, 311), noise(size, 1.7, 3, 60, 312), noise(size, .3, 90, 480, 313)
     rng = np.random.default_rng(314)
     trowel = np.zeros((size, size))
@@ -66,17 +72,14 @@ def slab():
         radius, reach = np.hypot(dx, dy), rng.uniform(.05, .13)
         sweep = np.arctan2(dy, dx) - rng.uniform(-np.pi, np.pi)
         trowel += np.exp(-((radius - reach) / .0035) ** 2) * smooth(-.4, .8, np.cos(sweep)) * rng.uniform(-1, 1)
-    vein = np.abs(noise(size, 2.6, 1, 60, 315) - .5)
-    crack = smooth(.0045, .0008, vein) * smooth(.60, .75, noise(size, 2.6, 1, 8, 316))
     spill = smooth(.62, .92, noise(size, 2.6, 2, 40, 317))
     drops = smooth(.955, .985, noise(size, 1.2, 14, 90, 318))
-    tone = .90 + (cloud - .5) * .17 + (blotch - .5) * .13 + (fine - .5) * .10 + trowel * .05
-    picture = scan * (tone * (1 - spill * .09) * (1 - drops * .12) * (1 - crack * .55))[..., None]
-    warm = mix(np.array([1, 1, 1.]), np.array([1.05, .985, .90]), smooth(.4, .9, noise(size, 2.3, 1, 14, 319)))
-    save("slab-d", picture * warm, quality=54)
+    tone = 1.02 + (cloud - .5) * .08 + (blotch - .5) * .08 + (fine - .5) * .13 + trowel * .06
+    picture = scan * (tone * (1 - spill * .09) * (1 - drops * .12))[..., None]
+    save("slab-d", picture, quality=48)
     # Feet polish it, spills and dust dull it.
-    dull = .42 + (cloud - .5) * .34 + (blotch - .5) * .24 + (fine - .5) * .08 + np.abs(trowel) * .10 - spill * .16 + crack * .3
-    arm("slab", np.clip(dull, .22, 1), 1 - crack * .4, 512, 74)
+    dull = .42 + (cloud - .5) * .34 + (blotch - .5) * .24 + (fine - .5) * .08 + np.abs(trowel) * .10 - spill * .16
+    arm("slab", np.clip(dull, .22, 1), None, 512, 74)
 
 
 def pegboard():

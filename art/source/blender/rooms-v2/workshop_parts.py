@@ -22,9 +22,9 @@ def dome(room, drop=.5, power=100, radius=.23, tint="#2b3230", avatar=False, key
     with room.at((0, 0, -drop)):
         r = radius
         room.lathe(IRON, [(.045, .17), (.05, .18), (.05, .255), (.03, .275), (0, .275)], segments=20)
-        room.lathe("Enamel", [(r, 0), (r + .006, .005), (r * .985, .03), (r * .93, .066), (r * .84, .102), (r * .68, .134), (r * .45, .160), (.05, .18)], segments=22, tint=tint)
-        room.lathe("Enamel", [(.045, .165), (r * .53, .142), (r * .84, .095), (r * .97, .03), (r, 0)], segments=22, tint="#efe8d8")
-        room.lathe("Bulb", [(0, .018), (.032, .028), (.042, .06), (.03, .10), (.02, .13)], segments=12)
+        room.lathe("Enamel", [(r, 0), (r + .006, .005), (r * .985, .03), (r * .93, .066), (r * .84, .102), (r * .68, .134), (r * .45, .160), (.05, .18)], segments=20, tint=tint)
+        room.lathe("Enamel", [(.045, .165), (r * .53, .142), (r * .84, .095), (r * .97, .03), (r, 0)], segments=20, tint="#efe8d8")
+        room.lathe("Bulb", [(0, .018), (.032, .028), (.042, .06), (.02, .12)], segments=10)
         room.spotlight((0, 0, .06), (0, 0, -1), power * 2.4, 132, .75, LAMP, .06, avatar, key)
         room.lamp((0, 0, -.03), power * .2, LAMP, .08)
 
@@ -67,7 +67,7 @@ def track_head(room, at, aim, power):
 
 def notebook(room, tint="#7a3f2c", size=(.15, .21), thick=.016):
     """The kit's own is leather, whose textures would cost this room 180 KB for a few covers."""
-    room.box("Paper", (0, 0, thick / 2), (*size, thick), .003, omit="bottom", tint=tint)
+    room.box("Paper", (0, 0, thick / 2), (*size, thick), 0, omit="bottom", tint=tint)
     room.box("Paper", (.0015, 0, thick / 2), (size[0], size[1] - .008, thick - .006), 0, omit="bottom top left", tint="#e6dcc6")
 
 
@@ -100,7 +100,7 @@ def pallet(room, width=1.0, depth=.8):
         room.box("Oak", (0, y, .009), (width, .09, .018), 0, omit="top bottom", tint="#a8957c")
         room.box("Oak", (0, y, .102), (width, .09, .018), 0, omit="top", tint="#a8957c")
     for i in range(6):
-        room.box("Oak", (-width / 2 + (i + .5) * width / 6, 0, .12), (width / 6 - .035, depth, .018), .003, omit="bottom", tint="#b7a48a")
+        room.box("Oak", (-width / 2 + (i + .5) * width / 6, 0, .12), (width / 6 - .035, depth, .018), 0, omit="bottom", tint="#b7a48a")
 
 
 def cable_drum(room, radius=.4, width=.42):
@@ -153,7 +153,7 @@ def bin_box(room, width=.16, depth=.24, height=.13, tint="#47586a"):
 
 
 def binder(room, thick=.06, tint="#3b4652"):
-    room.box("Paper", (0, 0, .16), (thick, .27, .32), .003, omit="bottom", tint=tint)
+    room.box("Paper", (0, 0, .16), (thick, .27, .32), 0, omit="bottom", tint=tint)
     room.box("Paper", (0, -.1358, .2), (thick * .62, .001, .1), 0, omit="back", tint="#ddd6c6")
 
 
@@ -162,7 +162,7 @@ def case(room, width=.42, depth=.2, height=.2, tint="#4a5350"):
     room.box("Enamel", (0, 0, height * .36), (width, depth, height * .72), .008, omit="bottom", tint=tint)
     room.box("Enamel", (0, 0, height * .86), (width + .008, depth + .008, height * .26), .03, omit="bottom", tint=tint)
     for x in (-width * .3, width * .3):
-        room.box("Steel", (x, -depth / 2 - .008, height * .7), (.03, .01, .05), .002, omit="back")
+        room.box("Steel", (x, -depth / 2 - .008, height * .7), (.03, .01, .05), 0, omit="back")
     room.curve(IRON, [(-.07, 0, height * .98), (-.06, 0, height * 1.16), (.06, 0, height * 1.16), (.07, 0, height * .98)], .008, 4, segments=7)
 
 

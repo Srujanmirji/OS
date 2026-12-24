@@ -11,8 +11,9 @@ import fittings as fit
 
 from workshop_benches import benches, stores
 from workshop_model import plaza_table
-from workshop_parts import DUSK, dome, member, track_head, wall_dome
+from workshop_parts import DUSK, LAMP, dome, member, track_head, wall_dome
 from workshop_rigs import displays
+from workshop_walls import brickwork, slabs
 
 SIZE = (12, 5.6, 17)
 WIDTH, HEIGHT, DEPTH = SIZE
@@ -65,7 +66,19 @@ def build(room):
     plaza_table(room)
     lights(room)
     square_up(room)
+    fold(room, "Brass", "Steel")
     drop_unused_uvs(room)
+
+
+def fold(room, few, many):
+    """A finish that only one lamp uses is not worth a draw."""
+    if few not in room.groups:
+        return
+    small, large = room.groups.pop(few), room.groups[many]
+    start = len(large.points)
+    for name in ("points", "normals", "uvs", "tints", "density", "parts"):
+        getattr(large, name).extend(getattr(small, name))
+    large.faces += [tuple(start + i for i in face) for face in small.faces]
 
 
 def drop_unused_uvs(room):
@@ -94,23 +107,8 @@ def square_up(room):
 # ---- floor and walls -------------------------------------------------------------
 
 def ground(room):
-    """Slabs 3 x 2.83 m with saw cuts between them. Each takes another part of the texture."""
-    columns, rows, cut = 4, 6, .004
-    wide, long = WIDTH / columns, DEPTH / rows
-    shades = ("#d3d0cc", "#c9c6c2", "#bfbdba", "#cfcac3", "#c4c1bd")
-    with room.lightmap(1.35):
-        for i in range(columns):
-            for j in range(rows):
-                k = i * 7 + j * 11
-                x0, y0 = -WIDTH / 2 + i * wide, -DEPTH / 2 + j * long
-                # The outer slabs run under the walls and through the doorways.
-                x1, y1 = x0 + wide - cut + (.3 if i == columns - 1 else 0), y0 + long - cut + (.3 if j == rows - 1 else 0)
-                x0, y0 = x0 + cut - (.3 if i == 0 else 0), y0 + cut - (.3 if j == 0 else 0)
-                corners = [(x0, y0, 0), (x1, y0, 0), (x1, y1, 0), (x0, y1, 0)]
-                turn = (k % 4) * math.pi / 2
-                c, s = math.cos(turn), math.sin(turn)
-                uvs = [((x * c + y * s) / 4 + k * .37, (y * c - x * s) / 4 + k * .61) for x, y, _ in corners]
-                room.quad("Slab", *corners, uvs=uvs, tint=shades[k % 5])
+    # Oil under the vice, wheels at the goods door, water by the timber.
+    slabs(room, ((4.6, -5.2, .75, .14), (-3.9, -7.6, 1.2, .10), (-4.6, 3.6, .8, .08), (4.9, 2.1, .7, .07)))
     with room.lightmap(.2):
         room.slab(IRON, [(-6.2, -8.7), (6.2, -8.7), (6.2, 8.7), (-6.2, 8.7)], -.006)
 
@@ -118,14 +116,16 @@ def ground(room):
 def walls(room):
     holes = {"front": [EXIT, SHUTTER, FRONT_WINDOW], **SIDE_WINDOWS}
     for side in ("back", "left", "right", "front"):
-        arch.wall(room, side, "Brick", tint="#f3eeea", openings=holes.get(side, ()), top=EAVES, density=.85)
+        # In its own frame the left wall runs along +y and the right one along -y.
+        bays = {"left": FRAMES, "right": sorted(-y for y in FRAMES)}.get(side, ())
+        brickwork(room, side, holes.get(side, ()), EAVES, bays)
     for side in ("back", "front"):
         with room.wall(side), room.lightmap(.5):
             mirror = 1 if side == "back" else -1
             for tooth in range(3):
                 left = -WIDTH / 2 + TOOTH * tooth
                 shape = [(left, EAVES), (left + TOOTH, EAVES), (left + GLASS, CURB), (left + SLOPE, RIDGE)]
-                room.quad("Brick", *[(x * mirror, 0, z) for x, z in shape], tint="#cfc8c2")
+                room.quad("Brick", *[(x * mirror, 0, z) for x, z in shape], tint="#a9a19a")
     gaps = {"front": [(x, w + .02) for x, _, w, _ in (EXIT, SHUTTER)]}
     # A cement plinth keeps brooms and trolleys off the brick.
     profile = [(.028, 0), (.028, PLINTH - .02), (.012, PLINTH), (0, PLINTH)]
@@ -148,7 +148,7 @@ def ledger(room, length):
 def steel_window(room, x, z, width, height, columns, rows, light=17, heavy=()):
     """Factory window: slim steel bars under a soldier course, on a cast sill."""
     deep, bar = .22, .026
-    arch.reveal(room, x, z, width, height, "Brick", "#ded6cf", deep)
+    arch.reveal(room, x, z, width, height, "Brick", "#cbc3bc", deep)
     options = dict(omit="back")
     with room.lightmap(.5):
         for side in (-1, 1):
@@ -176,9 +176,9 @@ def soldiers(room, x, z, width):
         a, row = x - width / 2 + pitch * i, (i * 7) % 23
         u, v = ((i * 5) % 8 + .5 * (row % 2)) / 8, row / 24
         uvs = [(u, v + 1 / 24), (u, v), (u + 1 / 8, v), (u + 1 / 8, v + 1 / 24)] if room.high else [(0, 0), (0, width / 1.8), (.125, width / 1.8), (.125, 0)]
-        room.quad("Brick", (a, -.014, z), (a + pitch, -.014, z), (a + pitch, -.014, z + .225), (a, -.014, z + .225), uvs=uvs, tint="#dcd2ca")
-    room.quad("Brick", (x - width / 2, 0, z), (x + width / 2, 0, z), (x + width / 2, -.014, z), (x - width / 2, -.014, z), tint="#dcd2ca")
-    room.quad("Brick", (x - width / 2, -.014, z + .225), (x + width / 2, -.014, z + .225), (x + width / 2, 0, z + .225), (x - width / 2, 0, z + .225), tint="#dcd2ca")
+        room.quad("Brick", (a, -.014, z), (a + pitch, -.014, z), (a + pitch, -.014, z + .225), (a, -.014, z + .225), uvs=uvs, tint="#c9beb6")
+    room.quad("Brick", (x - width / 2, 0, z), (x + width / 2, 0, z), (x + width / 2, -.014, z), (x - width / 2, -.014, z), tint="#c9beb6")
+    room.quad("Brick", (x - width / 2, -.014, z + .225), (x + width / 2, -.014, z + .225), (x + width / 2, 0, z + .225), (x - width / 2, 0, z + .225), tint="#c9beb6")
 
 
 # ---- roof ---------------------------------------------------------------------------
@@ -302,9 +302,9 @@ def services(room):
                 low = 1.15 if i % 2 else 1.32
                 room.tube("Steel", [(x, -.018, EAVES - .25), (x, -.018, low)], .0125, 7)
                 for level in (1.9, 3.1):
-                    room.box("Steel", (x, -.018, level), (.055, .03, .02), .002, omit="back")
+                    room.box("Steel", (x, -.018, level), (.055, .03, .02), 0, omit="back")
                 room.box("Enamel", (x, -.028, low - .06), (.1, .056, .13), .006, omit="back", tint="#8f918e")
-                room.box("Plastic", (x, -.058, low - .06), (.05, .006, .05), .002, omit="back", tint="#1c1b1a")
+                room.box("Plastic", (x, -.058, low - .06), (.05, .006, .05), 0, omit="back", tint="#1c1b1a")
 
 
 # ---- the way out ------------------------------------------------------------------------
@@ -326,7 +326,7 @@ def way_out(room):
     """Glazed steel doors, with the plaza's dusk behind them."""
     x, _, width, height = EXIT
     deep = .2
-    arch.reveal(room, x, 0, width, height, "Brick", "#ded6cf", deep, sill=False)
+    arch.reveal(room, x, 0, width, height, "Brick", "#cbc3bc", deep, sill=False)
     room.box("Steel", (0, .08, .006), (width, .3, .012), .004, omit="bottom")
     soldiers(room, x, height, width + .3)
     options = dict(omit="back")
@@ -352,7 +352,7 @@ def way_out(room):
 def shutter(room):
     """The goods door: a closed steel roller shutter in its guides."""
     x, _, width, height = SHUTTER
-    arch.reveal(room, x, 0, width, height, "Brick", "#ded6cf", .16, sill=False)
+    arch.reveal(room, x, 0, width, height, "Brick", "#cbc3bc", .16, sill=False)
     pitch, wave = (.075, ((0, 0), (.022, -.016), (.052, -.016), (.066, 0))) if room.high else (.15, ((0, 0), (.05, -.012), (.1, -.012)))
     points = [(out, i * pitch + up) for i in range(int(height / pitch)) for up, out in wave]
     with room.lightmap(.8):
@@ -373,6 +373,18 @@ def shutter(room):
     room.tube("Steel", [(at, -.018, 1.3), (at, -.018, height), (x - width / 2 - .1, -.018, height)], .011, 7)
 
 
+def bulkhead(room, x, z, power=26):
+    """A caged lamp screwed to the brick, always on, over a corner that has no other."""
+    with room.at((x, -.004, z), tilt=math.pi / 2):
+        room.lathe(IRON, [(.12, 0), (.12, .035), (.105, .05), (.09, .05)], segments=20)
+        room.lathe("Bulb", [(.09, .04), (.086, .075), (.06, .105), (0, .118)], segments=16, tint="#ffe2bd")
+        for turn in (0, math.pi / 2):
+            c, s = math.cos(turn), math.sin(turn)
+            room.curve(IRON, [(-.105 * c, -.105 * s, .045), (-.08 * c, -.08 * s, .115), (0, 0, .137), (.08 * c, .08 * s, .115), (.105 * c, .105 * s, .045)], .0065, 3 if room.high else 2, segments=5)
+    room.tube("Steel", [(x, -.018, z + .11), (x, -.018, EAVES - .3)], .0125, 7)
+    room.lamp((x, -.24, z), power, LAMP, .09)
+
+
 def extinguisher(room, x):
     with room.at((x, -.1, .55)):
         room.lathe("Enamel", [(0, 0), (.066, 0), (.075, .012), (.075, .36), (.062, .41), (.026, .44), (.026, .47), (0, .47)], segments=22, tint="#7d221b")
@@ -386,17 +398,20 @@ def extinguisher(room, x):
 # ---- lamps ------------------------------------------------------------------------------
 
 def lights(room):
-    """A row of factory domes over the aisle, hung from the trusses. The middle one gives the visitor his shadow."""
-    for index, y in enumerate(FRAMES[:5]):
+    """A row of factory domes over the aisle, hung from the trusses. WorkshopVisitor.tsx lights the visitor from the same row."""
+    for y in FRAMES[:5]:
         with room.at((0, y, CHORD - .05)):
-            dome(room, .52, 128, avatar=index > 0, key=index == 2)
+            dome(room, .52, 84)
     # Side domes low on the columns light the stores, the backs of the displays and the way round them.
     for side, places in (("left", (2.2, 5.05)), ("right", (-5.05, -2.2, -.65))):
         with room.wall(side):
             for x in places:
-                wall_dome(room, x, 2.95, 34, .62)
+                wall_dome(room, x, 2.95, 50, .62)
+    with room.wall("back"):
+        bulkhead(room, 5.15, 2.62)
+        bulkhead(room, -4.7, 2.62)
     # Track heads on the last-but-one truss pick out the model and the wall behind it.
     y = FRAMES[4]
     room.box(IRON, (0, y - .12, CHORD - .08), (5.6, .045, .04), .004)
-    for x, aim in ((-2.4, (-.9, 6.3, .8)), (-1.0, (.6, 6.9, .8)), (1.0, (-.4, 6.9, .8)), (2.4, (1.0, 6.2, .9))):
-        track_head(room, (x, y - .12, CHORD - .1), aim, 46)
+    for x, aim in ((-1.8, (-.2, 6.5, .8)), (-.4, (1.3, 7.1, .8)), (1.6, (.3, 7.1, .8)), (2.7, (1.7, 6.4, .9))):
+        track_head(room, (x, y - .12, CHORD - .1), aim, 38)

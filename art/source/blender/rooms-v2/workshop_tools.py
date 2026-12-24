@@ -63,18 +63,18 @@ def saw(room):
 
 
 def square(room):
-    room.box("Oak", (0, 0, 0), (.022, .018, .15), .003, tint="#7a5236")
+    room.box("Oak", (0, 0, 0), (.022, .018, .15), 0, tint="#7a5236")
     room.box("Steel", (.105, 0, .06), (.21, .002, .045), 0)
 
 
 def level(room):
-    room.box("Enamel", (0, 0, -.27), (.055, .024, .62), .003, tint="#9a8436")
+    room.box("Enamel", (0, 0, -.27), (.055, .024, .62), 0, tint="#9a8436")
     for z in (-.05, -.27, -.49):
         room.box("Plastic", (0, -.0125, z), (.03, .003, .05), .001, omit="back", tint="#aebf6a")
 
 
 def clamp(room):
-    room.box("Steel", (0, 0, -.22), (.022, .009, .52), .002)
+    room.box("Steel", (0, 0, -.22), (.022, .009, .52), 0)
     for z, tint in ((.02, "#2b2d30"), (-.30, "#2b2d30")):
         room.box("Enamel", (.05, 0, z), (.12, .02, .032), .004, tint=tint)
     room.tube("Steel", [(.10, 0, -.29), (.10, 0, -.16)], .006, 7)
@@ -98,7 +98,7 @@ def snips(room):
 
 
 def spanner(room, length):
-    room.box("Steel", (0, 0, -length / 2), (.014, .006, length - .03), .002)
+    room.box("Steel", (0, 0, -length / 2), (.014, .006, length - .03), 0)
     for z, r in ((0, .018), (-length, .016)):
         ring = [(math.cos(a) * r, 0, z + math.sin(a) * r) for a in (math.radians(v) for v in (range(0, 361, 60) if z == 0 else range(-230, 51, 56)))]
         room.tube("Steel", ring, .0055, 5, caps=z != 0)
@@ -120,7 +120,7 @@ def vice(room):
     room.box("Enamel", (0, -.075, .10), (.075, .07, .06), .010, tint=paint)
     room.box("Enamel", (0, -.062, .155), (.15, .045, .05), .008, tint=paint)
     for y in (-.008 - .002, -.040):
-        room.box("Steel", (0, y, .168), (.152, .008, .03), .002)
+        room.box("Steel", (0, y, .168), (.152, .008, .03), 0)
     room.tube("Steel", [(0, -.10, .10), (0, -.20, .10)], .012, 10)
     room.tube("Steel", [(-.10, -.19, .13), (.10, -.19, .07)], .006, 7)
     for x, z in ((-.10, .13), (.10, .07)):
@@ -139,9 +139,9 @@ def drill(room):
 
 def plank_job(room):
     """A board marked up and half cut, with its offcut and a pencil."""
-    room.box("Oak", (0, 0, .011), (.52, .14, .022), .002, omit="bottom", tint="#e2c79f")
+    room.box("Oak", (0, 0, .011), (.52, .14, .022), 0, omit="bottom", tint="#e2c79f")
     with room.at((.36, -.03, 0), .4):
-        room.box("Oak", (0, 0, .011), (.12, .14, .022), .002, omit="bottom", tint="#e2c79f")
+        room.box("Oak", (0, 0, .011), (.12, .14, .022), 0, omit="bottom", tint="#e2c79f")
     room.quad("Paper", (.12, -.07, .0226), (.123, -.07, .0226), (.123, .07, .0226), (.12, .07, .0226), tint="#3a3632")
     with room.at((.02, .02, .0265), .5):
         room.tube("Oak", [(-.08, 0, 0), (.08, 0, 0)], .0042, 6, tint="#a8862f")
@@ -153,9 +153,9 @@ def timber_rack(room):
     """Boards and tubes stood on end between two steel arms."""
     rng = random.Random(17)
     for z in (.5, 1.7):
-        room.box(IRON, (0, -.33, z), (1.7, .035, .035), .003)
+        room.box(IRON, (0, -.33, z), (1.7, .035, .035), 0)
         for x in (-.85, -.28, .28, .85):
-            room.box(IRON, (x, -.165, z), (.035, .33, .035), .003, omit="front back")
+            room.box(IRON, (x, -.165, z), (.035, .33, .035), 0, omit="front back")
     x = -.80
     while x < .78:
         wide = rng.choice((.07, .10, .14, .18))
@@ -170,7 +170,7 @@ def timber_rack(room):
             if rng.random() < .22:
                 room.tube("Steel", [(0, 0, 0), (0, 0, tall)], .02, 10)
             else:
-                room.box("Oak", (0, 0, tall / 2), (wide - .006, .022, tall), .002, tint=rng.choice(("#e2c79f", "#cbb18a", "#b39470", "#d8bd96")))
+                room.box("Oak", (0, 0, tall / 2), (wide - .006, .022, tall), 0, tint=rng.choice(("#e2c79f", "#cbb18a", "#b39470", "#d8bd96")))
         x += wide + rng.uniform(.004, .03)
     room.solid((0, -.175, 1.05), (1.76, .35, 2.1))
 
@@ -181,8 +181,8 @@ def ladder(room):
     with room.at((0, -.30, 0), tilt=lean):
         for s in (-1, 1):
             room.box("Steel", (s * .21, 0, 1.0), (.03, .07, 2.0), .004, tint="#b9babb")
-            room.box("Steel", (s * .19, .06, .92), (.025, .04, 1.84), .003, tint="#a5a6a7")
+            room.box("Steel", (s * .19, .06, .92), (.025, .04, 1.84), 0, tint="#a5a6a7")
         for i in range(7):
-            room.box("Steel", (0, -.01, .25 + i * .27), (.40, .085, .022), .003, omit="left right", tint="#c4c5c6")
+            room.box("Steel", (0, -.01, .25 + i * .27), (.40, .085, .022), 0, omit="left right", tint="#c4c5c6")
         room.box("Plastic", (0, 0, 2.0), (.47, .11, .03), .006, tint="#7a2b20")
     room.solid((0, -.18, 1.0), (.5, .34, 2.0))

@@ -12,9 +12,13 @@ import { loadRoom, readManifest } from './shellFiles';
 import type { Exhibit, Interior } from './types';
 import { WorkshopMachines } from './WorkshopMachines';
 import { WorkshopReflection } from './WorkshopReflection';
+import { WorkshopScreens } from './WorkshopScreens';
+import { WorkshopVisitor } from './WorkshopVisitor';
 
 // Modelled and baked by art/source/blender/rooms-v2/workshop.py. Move furniture there, not here.
 const room = readManifest(manifest);
+/** WorkshopVisitor brings the four lights, because they follow the visitor. */
+const shell = { ...room, lights: [] };
 
 type Project = (typeof portfolio.projects)[number];
 const INK = { plate: '#14151c', cream: '#f6e9d2', lamp: '#ffb35c', orange: '#ff6a00' };
@@ -144,6 +148,7 @@ function Extras({ high, prints, reducedMotion }: { high: boolean; prints: Record
   return (
     <>
       <WorkshopMachines anchors={room.anchors} high={high} reducedMotion={reducedMotion} />
+      <WorkshopScreens room={room} />
       {high && <WorkshopReflection room={room} files={files} prints={prints} />}
     </>
   );
@@ -153,7 +158,8 @@ function Scene({ high, reducedMotion }: { high: boolean; reducedMotion: () => bo
   const prints = usePrints(high ? makeSharp : makeSmall);
   return (
     <>
-      <RoomShell room={room} high={high} prints={prints} />
+      <RoomShell room={shell} high={high} prints={prints} />
+      <WorkshopVisitor high={high} size={room.size} />
       <StudioAsset fallback={null} onFailure={() => undefined}>
         <Extras high={high} prints={prints} reducedMotion={reducedMotion} />
       </StudioAsset>

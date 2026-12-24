@@ -36,13 +36,13 @@ def bench(room, width, drawers=0, shelf=True, tint="#c7ab86", legs="#4d5754"):
     for sx in (-1, 1):
         for y in (front, back):
             room.box("Enamel", (sx * x, y, (TOP - .06) / 2), (.07, .07, TOP - .06), .005, omit="top bottom", tint=legs)
-            room.box("Steel", (sx * x, y, .006), (.11, .11, .012), .002, omit="bottom")
+            room.box("Steel", (sx * x, y, .006), (.11, .11, .012), 0, omit="bottom")
         for z in (.2, TOP - .1):
             room.box("Enamel", (sx * x, (front + back) / 2, z), (.045, back - front - .07, .07), .004, omit="front back", tint=legs)
     for y in (front, back):
         room.box("Enamel", (0, y, TOP - .1), (x * 2 - .07, .045, .08), .004, omit="left right", tint=legs)
     if shelf:
-        room.box("Oak", (0, -DEEP / 2 - .01, .24), (x * 2 - .05, DEEP - .16, .024), .003, tint="#b39a78")
+        room.box("Oak", (0, -DEEP / 2 - .01, .24), (x * 2 - .05, DEEP - .16, .024), 0, tint="#b39a78")
     if drawers:
         side = 1 if drawers > 0 else -1
         with room.at((side * (x - .33), 0, 0)):
@@ -57,7 +57,7 @@ def bench_monitor(room, name, width=.58):
     """A desk screen that shows a real project page, painted by the game."""
     height = width * .625
     room.box(IRON, (0, .05, .006), (.25, .19, .012), .004)
-    room.box(IRON, (0, .07, .16), (.05, .018, .3), .003)
+    room.box(IRON, (0, .07, .16), (.05, .018, .3), 0)
     with room.at((0, 0, .14), tilt=-.07):
         room.box("Plastic", (0, .014, height / 2), (width + .022, .028, height + .026), .005, tint="#17181a")
         room.print(name, "Sign", 0, 0, width, height, -.0012, tint=(.06, .065, .08))
@@ -80,8 +80,8 @@ def scan_bench(room):
         with room.at(((x0 + x1) / 2, -.08, .54)):
             roll(room, .96, .03, "#ece7dc")
         for x in (x0 - .05, x1 + .05):
-            room.box("Steel", (x, -.08, .27), (.022, .022, .56), .002)
-            room.box("Steel", (x, -.12, .005), (.05, .2, .01), .002)
+            room.box("Steel", (x, -.08, .27), (.022, .022, .56), 0)
+            room.box("Steel", (x, -.12, .005), (.05, .2, .01), 0)
         with room.at(((x0 + x1) / 2, -.37, 0)):
             room.lathe("Plastic", [(.15, .004), (.155, .012), (.155, .04), (.148, .046), (0, .046)], segments=36, tint="#1d1e20")
             room.lathe("Steel", [(.139, .046), (.139, .052), (0, .052)], segments=36, tint="#c9c9c7")
@@ -148,10 +148,10 @@ def printer(room):
     size, tall, bar = .42, .46, .024
     room.box("Plastic", (0, 0, .035), (size, size, .07), .006, omit="bottom", tint="#26282b")
     for sx in (-1, 1):
-        room.box(IRON, (sx * (size - bar) / 2, .05, .07 + tall / 2), (bar, bar * 1.4, tall), .003, omit="bottom")
+        room.box(IRON, (sx * (size - bar) / 2, .05, .07 + tall / 2), (bar, bar * 1.4, tall), 0, omit="bottom")
         room.tube("Steel", [(sx * .15, .02, .07), (sx * .15, .02, .07 + tall - .02)], .005, 6)
-    room.box(IRON, (0, .05, .07 + tall), (size, bar * 1.4, bar), .003)
-    room.box("Enamel", (0, -.02, .098), (.27, .27, .012), .003, tint="#8c7a4c")
+    room.box(IRON, (0, .05, .07 + tall), (size, bar * 1.4, bar), 0)
+    room.box("Enamel", (0, -.02, .098), (.27, .27, .012), 0, tint="#8c7a4c")
     room.box("Plastic", (0, -.02, .1065), (.255, .255, .005), .001, tint="#1b1c20")
     # The print: seat, one arm and the first layers of the back.
     for at, wide in (((0, -.03, .131), (.10, .10, .040)), ((-.056, -.03, .142), (.022, .10, .062)), ((.056, -.03, .142), (.022, .10, .062)), ((0, .028, .150), (.134, .026, .078))):
@@ -162,10 +162,10 @@ def printer(room):
     for sx in (-1, 1):
         room.box("Plastic", (sx * .165, .02, z + .018), (.04, .045, .07), .004, tint="#26282b")
     room.anchor("printer", (0, -.004, z + .018))
-    room.box("Plastic", (.10, -.2125, .035), (.1, .006, .045), .002, tint="#14202a")
+    room.box("Plastic", (.10, -.2125, .035), (.1, .006, .045), 0, tint="#14202a")
     with room.at((0, .11, .07 + tall + .115), tilt=math.pi / 2):
         spool(room, "#ddd2bb", .1, .06)
-    room.box(IRON, (0, .08, .07 + tall + .06), (.03, .02, .12), .002)
+    room.box(IRON, (0, .08, .07 + tall + .06), (.03, .02, .12), 0)
 
 
 def contact_sheet(room, x, z, seed):
@@ -177,7 +177,7 @@ def contact_sheet(room, x, z, seed):
                 cx, cz = -.06 + i * .06, -.095 + j * .062
                 room.panel("Paper", cx, cz - .024, .05, .05, -.007, tint="#7b8288")
                 room.panel("Paper", cx + (seed - 1.5) * .002, cz - .012, .02 + .004 * ((i + j + seed) % 3), .022, -.0076, tint="#d8ccb2")
-        room.box("Steel", (0, -.010, .124), (.012, .006, .012), .002)
+        room.box("Steel", (0, -.010, .124), (.012, .006, .012), 0)
 
 
 # ---- Trust Analyzer: a rack under test --------------------------------------------------
@@ -221,12 +221,12 @@ def rack(room):
     width, tall, deep, unit = .50, .66, .46, .0445
     for sx in (-1, 1):
         for y in (-deep / 2, deep / 2):
-            room.box(IRON, (sx * (width - .03) / 2, y, tall / 2), (.03, .03, tall), .003, omit="bottom")
+            room.box(IRON, (sx * (width - .03) / 2, y, tall / 2), (.03, .03, tall), 0, omit="bottom")
         for z in (.02, tall - .015):
-            room.box(IRON, (sx * (width - .03) / 2, 0, z), (.03, deep - .03, .03), .003, omit="front back")
+            room.box(IRON, (sx * (width - .03) / 2, 0, z), (.03, deep - .03, .03), 0, omit="front back")
     for y in (-deep / 2, deep / 2):
         for z in (.02, tall - .015):
-            room.box(IRON, (0, y, z), (width - .06, .03, .03), .003, omit="left right")
+            room.box(IRON, (0, y, z), (width - .06, .03, .03), 0, omit="left right")
     front = -deep / 2 - .012
     layout = (("server", 2), ("server", 2), ("blank", 1), ("switch", 1), ("patch", 1), ("switch", 1), ("patch", 1), ("shelf", 2))
     z, sockets = .055, []
@@ -236,11 +236,11 @@ def rack(room):
             z += high
             continue
         tone = {"server": "#2a2d31", "blank": "#1f2023", "switch": "#39424a", "patch": "#232528"}[kind]
-        room.box("Enamel", (0, front + .2, middle), (width - .07, .40, high - .003), .003, omit="", tint=tone)
+        room.box("Enamel", (0, front + .2, middle), (width - .07, .40, high - .003), 0, omit="", tint=tone)
         if room.high:
             if kind == "server":
                 for i in range(4):
-                    room.box(IRON, (-.13 + i * .087, front - .004, middle), (.08, .01, high - .018), .002, omit="back")
+                    room.box(IRON, (-.13 + i * .087, front - .004, middle), (.08, .01, high - .018), 0, omit="back")
                     room.box("Bulb", (-.165 + i * .087, front - .0095, middle + high * .3), (.006, .002, .004), 0, omit="back", tint="#1d5a34")
                 room.box("Bulb", (.195, front - .001, middle + high * .22), (.007, .003, .007), 0, omit="back", tint="#2a4d7a")
             if kind in ("switch", "patch"):
@@ -284,7 +284,7 @@ def evidence_line(room):
                 room.panel("Paper", -wide * .12 + rng.uniform(-.004, .004), -.034 - k * .031, wide * rng.uniform(.42, .62), .006, y - .0012, tint="#8d8b86")
                 dot = rng.choice(("#4d6b52", "#4d6b52", "#a5733a", "#8a3b2c"))
                 room.panel("Paper", wide * .38, -.036 - k * .031, .012, .010, y - .0012, tint=dot)
-            room.box(IRON, (0, -.004, .004), (.024, .014, .02), .003)
+            room.box(IRON, (0, -.004, .004), (.024, .014, .02), 0)
 
 
 # ---- Tanvo: pages laid out by hand first ---------------------------------------------------
@@ -310,7 +310,7 @@ def layout_bench(room):
             with room.at((-.02, -.195, .003), .02):
                 room.box("Steel", (0, 0, .001), (.5, .03, .0016), 0, omit="bottom", tint="#c9c9c7")
             with room.at((.25, .13, .008), .9):
-                room.box("Enamel", (0, 0, 0), (.13, .016, .012), .003, tint="#a8862f")
+                room.box("Enamel", (0, 0, 0), (.13, .016, .012), 0, tint="#a8862f")
                 room.box("Steel", (.075, 0, 0), (.03, .009, .002), 0)
         with room.at((.95, -.52, 0), -.5):
             swatches(room)
@@ -350,8 +350,8 @@ def pin_board(room):
     width, tall, low = 1.86, .82, 1.14
     room.box("Paper", (0, -.012, low + tall / 2), (width, .02, tall), 0, omit="back", tint="#8f6f4c")
     for s in (-1, 1):
-        room.box(IRON, (s * (width / 2 + .01), -.014, low + tall / 2), (.024, .032, tall + .044), .003, omit="back")
-        room.box(IRON, (0, -.014, low + tall / 2 + s * (tall / 2 + .01)), (width, .032, .024), .003, omit="back left right")
+        room.box(IRON, (s * (width / 2 + .01), -.014, low + tall / 2), (.024, .032, tall + .044), 0, omit="back")
+        room.box(IRON, (0, -.014, low + tall / 2 + s * (tall / 2 + .01)), (width, .032, .024), 0, omit="back left right")
     rng = random.Random(14)
     for i in range(6):
         x, z = -.76 + i * .30 + rng.uniform(-.02, .02), low + (.46 if i % 2 else .38) + rng.uniform(-.03, .03)
@@ -412,10 +412,10 @@ def shelving(room, width, tall, rows, seed, depth=.46):
     rng = random.Random(seed)
     for sx in (-1, 1):
         for y in (-.03, -depth + .03):
-            room.box("Enamel", (sx * (width / 2 - .02), y, tall / 2), (.04, .04, tall), .003, omit="bottom", tint="#6a7072")
+            room.box("Enamel", (sx * (width / 2 - .02), y, tall / 2), (.04, .04, tall), 0, omit="bottom", tint="#6a7072")
     levels = [.10 + (tall - .16) * i / (rows - 1) for i in range(rows)]
     for index, z in enumerate(levels):
-        room.box("Enamel", (0, -depth / 2, z), (width - .01, depth, .035), .003, tint="#7a8082")
+        room.box("Enamel", (0, -depth / 2, z), (width - .01, depth, .035), 0, tint="#7a8082")
         space = (levels[index + 1] - z - .05) if index < rows - 1 else .34
         with room.at((0, -depth / 2, z + .0176)), room.lightmap(.55):
             fill_shelf(room, width - .12, space, index, rng)
@@ -479,6 +479,7 @@ def stores(room):
         with room.at((3.60, 0, 0)):
             tools.timber_rack(room)
     goods_in(room)
+    spares(room)
 
 
 def goods_in(room):
@@ -500,3 +501,21 @@ def goods_in(room):
     with room.wall("left"):
         with room.at((-7.85, 0, 0)):
             tools.ladder(room)
+
+
+def spares(room):
+    """The far right corner: two spare display frames against the brick and a crate of modules under the lamp."""
+    with room.wall("back"):
+        for x, lean, yaw, tint in ((4.92, -.13, .03, "#5a5f63"), (5.02, -.17, -.02, "#4b4f52")):
+            with room.at((x, -.34 if lean > -.15 else -.47, 0), yaw, lean):
+                for s in (-1, 1):
+                    room.box("Enamel", (s * .47, 0, .93), (.05, .04, 1.86), .004, tint=tint)
+                for z in (.03, .93, 1.83):
+                    room.box("Enamel", (0, 0, z), (.89, .04, .05), .004, omit="left right", tint=tint)
+        room.solid((4.97, -.30, .95), (1.05, .5, 1.9))
+        with room.at((3.75, -.42, 0), .12):
+            crate(room, .62, .46, .36, lid=False)
+            for i in range(4 if room.high else 2):
+                with room.at((-.21 + i * .135, 0, .10), 0, 0, .05 * (i % 3 - 1)):
+                    room.box("Enamel", (0, 0, .2), (.06, .36, .40), 0, omit="bottom", tint="#3a3e43")
+        room.solid((3.75, -.42, .25), (.66, .52, .5))

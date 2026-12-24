@@ -12,31 +12,33 @@ from workshop_parts import IRON
 STEEL = "#4b4f52"  # Painted box section: lighter than the screens, so the frame reads as a frame.
 
 COVER, PHONE = 1200 / 1920, 1212 / 560  # Height over width of the screenshots.
-SCREEN = (.80, .88, 1)
 HALF, TOP = 2.1, 3.04
+# What each picture throws into the room: white armchair, teal charts, blue cubes, evening sky.
+SPILL = {"vision3d": (1, .84, .70), "trust-analyzer": (.66, .86, 1), "tanvo": (.56, .73, 1), "srujan-os": (.86, .66, .92)}
 # Where to stand for a rig: along it, out from it and how near. In the aisle two compete and the one in view wins.
-# From the door each must show its name past the one in front, and the first must fit a 16:10 screen.
-RIGS = (("vision3d", -1, 3.05, 0), ("trust-analyzer", 1, 2.98, 1.65), ("tanvo", -1, 2.6, 3.85))
+# Slug, side, metres from the middle line, y and turn. A reader's camera hangs 3.4 m behind him, so the two on the left
+# stand 4.4 m apart. From the door each must show its name past the one in front, and the first must fit a 16:10 screen.
+RIGS = (("vision3d", -1, 3.1, -.2, .25), ("trust-analyzer", 1, 3.1, 1.65, .4), ("tanvo", -1, 2.75, 4.65, .25))
 
 
 def displays(room):
-    for slug, side, aside, y in RIGS:
+    for slug, side, aside, y, turn in RIGS:
         # Alternate sides, so the walk to the model passes each in turn.
-        with room.at((side * aside, y, 0), -side * .4):
+        with room.at((side * aside, y, 0), -side * turn):
             rig(room, slug, side)
     with room.wall("back"):
         wall_display(room)
 
 
-def screen(room, name, x, middle, width, ratio, front, power):
+def screen(room, slug, shot, x, middle, width, ratio, front, power):
     """A display cabinet: 60 mm of housing, a thin bezel and the lit face. `front` is where its back is fixed."""
     height, bezel, deep = width * ratio, .022, .062
     z = middle - height / 2
     for s in (-1, 1):
         room.box(IRON, (x + s * (width + bezel) / 2, front - deep / 2, middle), (bezel, deep, height + bezel * 2), .004, omit="back")
         room.box(IRON, (x, front - deep / 2, middle + s * (height + bezel) / 2), (width, deep, bezel), .004, omit="back left right")
-    room.print(name, "Sign", x, z, width, height, front - deep + .008, tint=(.05, .055, .07))
-    room.area((x, front - deep - .03, middle), (x, front - 3, middle - .7), (width, height), power, SCREEN)
+    room.print(f"{slug} {shot}", "Sign", x, z, width, height, front - deep + .008, tint=(.05, .055, .07))
+    room.area((x, front - deep - .03, middle), (x, front - 3, middle - .7), (width, height), power, SPILL[slug])
     return z, z + height
 
 
@@ -51,8 +53,8 @@ def board(room, name, x, z, width, height, front, deep=.05):
 def rig(room, slug, side):
     skeleton(room)
     board(room, f"{slug} header", 0, 2.40, 4.12, .56, -.03)
-    for x, width, ratio, shot, power in ((side * .605, 2.75, COVER, "cover", 80), (-side * 1.475, .82, PHONE, "phone", 18)):
-        screen(room, f"{slug} {shot}", x, 1.43, width, ratio, -.03, power)
+    for x, width, ratio, shot, power in ((side * .605, 2.75, COVER, "cover", 190), (-side * 1.475, .82, PHONE, "phone", 60)):
+        screen(room, slug, shot, x, 1.43, width, ratio, -.03, power)
     kick(room)
     cabinets(room)
     with room.at((0, .165, 0), math.pi):
@@ -62,7 +64,7 @@ def rig(room, slug, side):
     room.anchor(f"{slug} display", (near, 0, 0))
     room.spot(f"{slug} aisle", (near, -3.7), 2.6)
     room.spot(f"{slug} near", (near, -1.1), 1.35)
-    room.spot(f"{slug} far", (side, -.92), 1.5)  # The follow camera needs 2.1 m clear behind the reader.
+    room.spot(f"{slug} far", (side * .9, -.92), 1.5)
 
 
 def skeleton(room):
@@ -81,12 +83,12 @@ def skeleton(room):
     for z in (.42, 1.3, 2.34):
         room.box("Enamel", (0, y + .02, z), (HALF * 2 - .02, .05, .06), 0, omit="left right", tint=STEEL)
     # The black skin between the screens.
-    room.box(IRON, (0, -.008, (TOP + .24) / 2), (HALF * 2 + .02, .03, TOP - .32), 0, omit="left right")
+    room.box("Enamel", (0, -.008, (TOP + .24) / 2), (HALF * 2 + .02, .03, TOP - .32), 0, omit="left right", tint="#24272b")
 
 
 def kick(room):
     """Below the screens: a punched steel panel, the power rail and its lead."""
-    room.box("Enamel", (0, -.01, .235), (HALF * 2 - .02, .03, .21), .004, tint="#2b2d30")
+    room.box("Enamel", (0, -.01, .235), (HALF * 2 - .02, .03, .21), .004, tint="#3b3f43")
     for i in range(24 if room.high else 0):
         for z in (.193, .228, .263):
             room.panel(IRON, -1.9 + i * .1652, z, .09, .014, -.0256, tint="#404040")
@@ -101,22 +103,21 @@ def cabinets(room):
             for j in range(rows):
                 x, z = left + (i + .5) * size, low + (j + .5) * size
                 with room.at((x, .078, z)):
-                    room.box("Enamel", (0, .012, 0), (size - .012, .05, size - .012), 0, omit="front", tint="#34373b")
+                    room.box("Enamel", (0, .012, 0), (size - .012, .05, size - .012), 0, omit="front bottom", tint="#43474c")
                     if not room.high:
                         continue
                     if (i + j) % 2:
-                        room.box("Enamel", (0, .043, .02), (.2, .03, .24), 0, omit="front", tint="#45494e")
-                    with room.at((.07, .0595, .11), math.pi):
-                        room.panel("Bulb", 0, 0, .008, .008, tint="#184a2a")
-                    for s in (-1, 1):
-                        room.box("Enamel", (s * .17, .045, 0), (.02, .03, size - .09), 0, omit="front", tint="#2a2c30")
+                        room.box("Enamel", (0, .043, .02), (.2, .03, .24), 0, omit="front", tint="#555a5f")
+                        with room.at((.07, .0595, .11), math.pi):
+                            room.panel("Bulb", 0, 0, .008, .008, tint="#184a2a")
+                    room.box("Enamel", ((i % 2 - .5) * .34, .045, 0), (.02, .03, size - .09), 0, omit="front top bottom", tint="#34373b")
         for j in range(rows):
             z = low + (j + .5) * size
             for i in range(j % 2, columns - 1 if room.high else 0, 2):
                 x = left + (i + 1) * size
-                room.curve("Plastic", [(x - .19, .145, z - .06), (x - .1, .175, z - .13), (x + .08, .17, z - .14), (x + .19, .145, z - .06)], .008, 3, segments=4, caps=False, tint="#131314")
+                room.curve("Plastic", [(x - .19, .145, z - .06), (x - .02, .175, z - .14), (x + .19, .145, z - .06)], .009, 2, segments=3, caps=False, tint="#131314")
         trunk = left + .52
-        room.curve("Plastic", [(trunk, .15, low + rows * size - .3), (trunk + .02, .19, 1.7), (trunk - .03, .18, .7), (trunk + .05, .22, .12), (trunk + .2, .5, .02), (trunk + .1, .95, .016)], .016, 6, segments=7, tint="#131314")
+        room.curve("Plastic", [(trunk, .15, low + rows * size - .3), (trunk + .02, .19, 1.7), (trunk - .03, .18, .7), (trunk + .05, .22, .12), (trunk + .2, .5, .02), (trunk + .1, .95, .016)], .016, 4, segments=5, tint="#131314")
     room.box(IRON, (trunk + .5, .21, .3), (.42, .16, .26), .008)
     room.box("Bulb", (trunk + .62, .292, .36), (.03, .003, .008), 0, omit="front", tint="#7a3a10")
 
@@ -124,18 +125,18 @@ def cabinets(room):
 # ---- the wall display -----------------------------------------------------------------
 
 def wall_display(room):
-    """SRUJAN OS hangs on steel rails across the concrete panel at the end of the room."""
-    room.box("Board-formed concrete", (-.17, -.05, 2.42), (7.35, .1, 3.0), .012, omit="back", tint="#d6d1c8")
-    for z in (1.75, 3.45):
-        room.box("Steel", (-.17, -.115, z), (7.0, .03, .045), .003)
-    slug = "srujan-os"
-    screen(room, f"{slug} cover", -.55, 2.66, 3.5, COVER, -.13, 70)
-    screen(room, f"{slug} phone", -2.95, 2.66, 1.0, PHONE, -.13, 22)
-    board(room, f"{slug} header", 2.14, 1.56, 1.6, 1.9, -.13, .055)
+    """SRUJAN OS hangs on steel rails across the concrete panel, over the model. Clear of the Tanvo rig for a reader."""
+    room.box("Board-formed concrete", (1.05, -.05, 2.42), (6.9, .1, 3.0), .012, omit="back", tint="#d6d1c8")
+    for z in (1.75, 3.2):
+        room.box("Steel", (1.05, -.115, z), (6.6, .03, .045), .003)
+    slug, foot = "srujan-os", 1.5
+    places = {"cover": (-.42, 3.2, COVER, 70), "phone": (3.52, .92, PHONE, 20)}
+    for shot, (x, width, ratio, power) in places.items():
+        screen(room, slug, shot, x, foot + width * ratio / 2, width, ratio, -.13, power)
+    board(room, f"{slug} header", 2.14, foot, 1.6, 1.72, -.13, .055)
     with room.lightmap(.4):
-        for x in (-2.95, -.55, 2.14):
-            foot = 1.5
+        for x in (3.52, -.42, 2.14):
             room.curve("Plastic", [(x + .1, -.13, foot + .1), (x + .12, -.12, foot - .18), (x + .16, -.115, .95)], .011, 5, segments=6, tint="#141415")
-        room.box("Steel", (-.2, -.12, .93), (6.6, .06, .06), .003, tint="#9a9c9d")
-    room.anchor(f"{slug} display", (0, 0, 0))
-    room.spot(f"{slug} aisle", (0, -3.6), 1.8)
+        room.box("Steel", (1.0, -.12, .93), (6.4, .06, .06), .003, tint="#9a9c9d")
+    room.anchor(f"{slug} display", (.7, 0, 0))
+    room.spot(f"{slug} aisle", (.15, -3.38), 1.8)

@@ -11,13 +11,14 @@ from workshop_parts import IRON, roll
 
 SCALE, GROW = 1 / 20, 1.3
 TOP, HALF = .74, 1.4
-CARD, SHADOW, WOOD, LIT = "#ded8cc", "#b7b0a4", "#e3cfae", "#80603c"
+CARD, SHADOW, WOOD, LIT = "#d6d0c4", "#a9a296", "#e2d3ba", "#43372a"
+CENTRE = (.7, 1.6)  # From the middle line and from the end wall. The pictures over it hang to the right of the Tanvo rig.
 RING = 22
 PLANTING = [(x + dx, z + dz) for x in (-13.5, 13.5) for z in (-13.5, 13.5) for dx, dz in ((0, 0), (-2, -2), (2, 2), (2, -2))]
 
 
 def plaza_table(room):
-    with room.at((0, room.size[2] / 2 - 1.85, 0)):
+    with room.at((CENTRE[0], room.size[2] / 2 - CENTRE[1], 0)):
         table(room)
         with room.at((0, 0, TOP)):
             ground(room)
@@ -60,26 +61,55 @@ def table(room):
 
 
 def ground(room):
-    """Layered card: the block, the crossing paths, the plaza's rings."""
-    room.box("Paper", (0, 0, .003), (HALF * 2 - .1, HALF * 2 - .1, .006), .001, omit="bottom", tint="#c8c1b2")
+    """Layered card: the block, the lawns cut as contour sheets, the crossing paths and the plaza's rings."""
+    room.box("Paper", (0, 0, .003), (HALF * 2 - .1, HALF * 2 - .1, .006), .001, omit="bottom", tint="#a59d8f")
+    rng = random.Random(8)
     with room.lightmap(1.4):
         for sx in (-1, 1):
             for sy in (-1, 1):
-                room.box("Paper", (sx * .72, sy * .72, .009), (1.14, 1.14, .008), .0015, omit="bottom", tint="#aeb09b")
-        room.disc("Paper", (0, 0, .016), .46, 64, tint="#d5cdbf")
-        room.lathe("Paper", [(.46, .006), (.46, .016)], segments=48, tint="#a29a8c")
-        for radius, thick, tint in ((.40, .010, SHADOW), (.30, .006, SHADOW), (.20, .010, "#b06a35"), (.09, .006, SHADOW)):
-            room.lathe("Paper", [(radius - thick, .0168), (radius, .0168)][::-1], segments=48 if room.high else 60, tint=tint)
+                room.box("Paper", (sx * .72, sy * .72, .009), (1.14, 1.14, .008), .0015, omit="bottom", tint="#b3ad9e")
+                for k, tint in enumerate(("#bdb7a8", "#aaa495", "#c4beb0")[:3 if room.high else 2]):
+                    contour(room, (sx * 1.27, sy * 1.27), (-sx, -sy), .84 - k * .25, .013 + k * .008, .008, tint)
+        room.disc("Paper", (0, 0, .016), .46, 64 if room.high else 40, tint="#c9c2b4")
+        room.lathe("Paper", [(.46, .006), (.46, .016)], segments=48, tint="#8d8578")
+        for radius, thick, tint in ((.40, .008, SHADOW), (.30, .005, SHADOW), (.20, .008, "#9c6540"), (.09, .005, SHADOW)):
+            room.lathe("Paper", [(radius - thick, .0168), (radius, .0168)][::-1], segments=48 if room.high else 40, tint=tint)
         for i in range(24 if room.high else 0):
             turn = math.tau * i / 24
             c, s = math.cos(turn), math.sin(turn)
             room.bar("Paper", (c * .31, s * .31, .0162), (c * .39, s * .39, .0162), .0014, .0014, 0, omit="top bottom", tint=SHADOW)
-    rng = random.Random(3)
-    for i, (x, y) in enumerate(((.10, -.16), (-.13, .07), (-.10, .10), (.22, .19), (.03, -.52), (-.04, .55), (.55, .03), (-.6, -.03), (.05, -.13))[:None if room.high else 5]):
-        person(room, x, y, .017, "#c2571a" if i == 0 else "#efe9dd", rng.uniform(.93, 1.04))
+    for i, (x, y) in enumerate(((.10, -.16), (-.13, .07), (-.10, .10), (.22, .19), (.03, -.52), (-.04, .55), (.55, .03))[:None if room.high else 2]):
+        person(room, x, y, .017, "#a9623a" if i == 0 else "#e2dccf", rng.uniform(.93, 1.04))
     for i in range(4):
         turn = math.pi / 4 + i * math.pi / 2
         lamp(room, math.cos(turn) * .40, math.sin(turn) * .40)
+    desk_things(room)
+
+
+def contour(room, corner, way, reach, low, thick, tint):
+    """A sheet of card cut along a contour, its back edges flush with the corner of the block."""
+    count = 11 if room.high else 6
+    curve = []
+    for i in range(count + 1):
+        turn = math.pi / 2 * i / count
+        r = reach * (1 + .09 * math.sin(turn * 4 + reach * 9))
+        curve.append((corner[0] + way[0] * math.cos(turn) * r, corner[1] + way[1] * math.sin(turn) * r))
+    room.slab("Paper", [corner, *curve], low + thick, tint=tint)
+    for (ax, ay), (bx, by) in zip(curve, curve[1:]):
+        n = (way[0] * abs(by - ay), way[1] * abs(bx - ax), 0)
+        room.add("Paper", [(ax, ay, low), (bx, by, low), (bx, by, low + thick), (ax, ay, low + thick)], [(0, 1, 2, 3)], [n] * 4, tint="#857c6e")
+
+
+def desk_things(room):
+    """What the model maker left out: a steel rule, a knife, offcuts and a pencil line or two."""
+    with room.at((-.62, -1.22, .0135), .06):
+        room.box("Steel", (0, 0, .001), (.5, .03, .002), 0, omit="bottom", tint="#c9c9c7")
+    with room.at((-.24, -1.27, .018), -.35):
+        room.box("Enamel", (0, 0, 0), (.13, .016, .010), .003, tint="#3b3e40")
+        room.box("Steel", (.078, 0, 0), (.03, .009, .002), 0)
+    for x, y, w, d, turn, tint in ((.42, -1.25, .12, .05, .4, CARD), (.56, -1.21, .07, .07, -.2, WOOD), (.49, -1.17, .16, .02, .9, CARD)):
+        with room.at((x, y, .014), turn):
+            room.box("Paper" if tint == CARD else "Oak", (0, 0, .0015), (w, d, .003), 0, omit="bottom", tint=tint)
 
 
 def person(room, x, y, z, tint, size):
@@ -94,29 +124,39 @@ def lamp(room, x, y):
 
 
 def planting(room):
-    """Trees as stacked discs of sanded cork on wire, the way model makers build them."""
+    """Trees are turned beads of pale wood on pins, none the same size, the way an office plants a hundred by lunch."""
     rng = random.Random(6)
     for x, z in PLANTING:
-        y, tall = -z, rng.uniform(4.6, 6.2)
-        room.tube(IRON, [(x, y, .1), (x, y, tall * .8)], .12, 5, caps=False)
-        layers, shade = 5 if room.high else 3, rng.choice(("#7f8b6c", "#8d9576", "#74806a"))
-        for i in range(layers):
-            t = (i + .5) / layers
-            radius = (1.75 + rng.uniform(-.25, .25)) * math.sin(math.pi * (.16 + .80 * t)) ** .8
-            low = tall * (.32 + .68 * i / layers)
-            dx, dy = rng.uniform(-.16, .16), rng.uniform(-.16, .16)
-            thick = tall * .68 / layers * .66
-            room.lathe("Paper", [(radius, 0), (radius * .97, thick), (0, thick)], (x + dx, y + dy, low), 11 if room.high else 8, tint=shade)
+        with room.at((x + rng.uniform(-.5, .5), -z + rng.uniform(-.5, .5), .4)), room.lightmap(1.5):
+            tree(room, rng.uniform(1.15, 1.75), rng.uniform(2.9, 4.0), rng.choice(("#d9cbb2", "#cdbd9f", "#e4dac6")))
     for x in (-1, 1):
         for y in (-1, 1):
-            room.box("Paper", (x * 13.5, y * 7.6, .75), (9, .8, .9), .12, omit="bottom", tint="#87917a")
-            room.box("Paper", (x * 7.6, y * 13.5, .75), (.8, 9, .9), .12, omit="bottom", tint="#87917a")
+            room.box("Paper", (x * 13.5, y * 7.6, .75), (9, .8, .9), .12, omit="bottom", tint="#9d9786")
+            room.box("Paper", (x * 7.6, y * 13.5, .75), (.8, 9, .9), .12, omit="bottom", tint="#9d9786")
+
+
+def tree(room, radius, up, tint):
+    room.tube("Steel", [(0, 0, 0), (0, 0, up)], .07, 4)
+    rings = 6 if room.high else 4
+    turns = [math.pi * i / rings for i in range(rings + 1)]
+    room.lathe("Paper", [(math.sin(t) * radius, up - math.cos(t) * radius * .94) for t in turns], segments=14, tint=tint)
 
 
 # ---- buildings: metres at full size, front towards -y, origin at the middle of the plot -------------
 
 def glow(room, x, z, width, height, y):
+    """An opening cut in the card, 0.3 m deep, with a little lamplight on the wall behind it, strongest near its ceiling."""
+    group, before = room.groups["Bulb"], len(room.groups["Bulb"].tints)
     room.panel("Bulb", x, z, width, height, y, tint=LIT)
+    dim, lit = tuple(v * .28 for v in group.tints[before]), group.tints[before]
+    group.tints[before:] = [dim, dim, lit, lit]
+    if not room.high:
+        return
+    edge, deep = .16, .3
+    for s in (-1, 1):
+        room.box("Paper", (x + s * (width + edge) / 2, y - deep / 2, z + height / 2), (edge, deep, height + edge * 2), 0, omit="back top bottom", tint=CARD)
+    for low in (z - edge, z + height):
+        room.box("Paper", (x, y - deep / 2, low + edge / 2), (width, deep, edge), 0, omit="back left right", tint=CARD)
 
 
 def card(room, at, size, tint=CARD, bevel=.05, **options):
@@ -153,23 +193,23 @@ def company(room):
     rng = random.Random(12)
     for floor in range(6):
         for x in range(6):
-            if rng.random() < .5:
-                glow(room, -3.18 + x * 1.27, .9 + floor * h / 6, 1.0, 1.5, -w / 2 + .33)
+            if rng.random() < .35:
+                room.panel("Bulb", -3.18 + x * 1.27, .9 + floor * h / 6, 1.0, 1.5, -w / 2 + .33, tint=LIT)
 
 
 def workshop(room):
     w, d, eaves = 12, 10, 4.9
     card(room, (0, 0, .2), (w + 1, d + 1, .4), SHADOW)
-    room.box("Oak", (0, 0, eaves / 2 + .3), (w, d, eaves), .05, omit="bottom", tint="#c08a63")
+    room.box("Oak", (0, 0, eaves / 2 + .3), (w, d, eaves), .05, omit="bottom", tint="#d6bd9c")
     for i in range(3):
         left, wide = -w / 2 + i * 4, 4
         peak, foot, low, high = left + 2.9, left + 3.7, eaves + .3, eaves + 2.5
         profile = [(left, low), (left + wide, low), (foot, low + .3), (peak, high)]
         for y, facing in ((-d / 2, -1), (d / 2, 1)):
-            room.add("Oak", [(x, y, z) for x, z in profile], [(0, 1, 2, 3)], [(0, facing, 0)] * 4, tint="#c08a63")
-        room.quad("Paper", (left, -d / 2 - .2, low), (peak, -d / 2 - .2, high), (peak, d / 2 + .2, high), (left, d / 2 + .2, low), tint="#a9866d")
-        room.quad("Bulb", (peak, -d / 2, high), (foot, -d / 2, low + .3), (foot, d / 2, low + .3), (peak, d / 2, high), tint=LIT)
-        room.quad("Paper", (foot, -d / 2, low + .3), (left + wide, -d / 2, low), (left + wide, d / 2, low), (foot, d / 2, low + .3), tint="#a9866d")
+            room.add("Oak", [(x, y, z) for x, z in profile], [(0, 1, 2, 3)], [(0, facing, 0)] * 4, tint="#d6bd9c")
+        room.quad("Oak", (left, -d / 2 - .2, low), (peak, -d / 2 - .2, high), (peak, d / 2 + .2, high), (left, d / 2 + .2, low), tint=WOOD)
+        room.quad("Bulb", (peak, -d / 2, high), (foot, -d / 2, low + .3), (foot, d / 2, low + .3), (peak, d / 2, high), tint="#2a323b")
+        room.quad("Paper", (foot, -d / 2, low + .3), (left + wide, -d / 2, low), (left + wide, d / 2, low), (foot, d / 2, low + .3), tint=SHADOW)
     for x, wide in ((-4, 2.8), (3.9, 3.4)):
         glow(room, x, .9, wide, 2.7, -d / 2 - .02)
         for k in range(1, 4):

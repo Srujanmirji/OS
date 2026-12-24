@@ -175,8 +175,8 @@ test('far use gives guidance and E runs the animated loop after a safe approach'
   await expect(studio.getByRole('button', { name: 'Use computer' })).toHaveAttribute('data-available', 'true');
   await page.keyboard.press('e');
   await expect(studio.getByRole('status')).toContainText('Taking a seat');
-  await expect(studio.getByRole('status')).toContainText('Starting SRUJAN OS');
-  await expect(studio.getByRole('status')).toContainText('Opening Srujan Universe');
+  await expect(studio.getByRole('status')).toContainText('Starting SRUJAN OS', { timeout: limit(15000) });
+  await expect(studio.getByRole('status')).toContainText('Opening Srujan Universe', { timeout: limit(15000) });
   await page.setViewportSize({ width: 375, height: 820 });
   const exit = studio.getByRole('button', { name: 'Leave' });
   await expect(exit).toBeVisible();
@@ -228,7 +228,8 @@ test('Escape cancels seating, startup, and the monitor transition in the live sc
   for (const label of ['Taking a seat', 'Starting SRUJAN OS', 'Opening Srujan Universe']) {
     await expect(studio.getByRole('button', { name: 'Use computer' })).toHaveAttribute('data-available', 'true');
     await page.keyboard.press('e');
-    await expect(studio.getByRole('status')).toContainText(label);
+    // He walks to the chair, settles, sits and presses the button at a person's pace.
+    await expect(studio.getByRole('status')).toContainText(label, { timeout: limit(15000) });
     await page.keyboard.press('Escape');
     await expect(viewport).toBeFocused();
     await expect(studio.getByRole('button', { name: 'Leave' })).toHaveCount(0);

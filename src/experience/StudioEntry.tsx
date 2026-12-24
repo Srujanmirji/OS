@@ -186,7 +186,7 @@ export function StudioEntry() {
     const { token } = sequence.current;
     // The render loop normally completes the return. A suspended canvas
     // must still release the transition and give control back to the page.
-    const timeout = window.setTimeout(() => advance({ type: 'complete', phase: 'exit', token }), 6000);
+    const timeout = window.setTimeout(() => advance({ type: 'complete', phase: 'exit', token }), 4000);
     return () => window.clearTimeout(timeout);
   }, [stage, advance]);
 

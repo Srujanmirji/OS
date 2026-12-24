@@ -15,7 +15,7 @@ TYPING_HAND = (30, 32, 16, 32, 34, 18, 34, 34, 18, 34, 34, 18, 4)
 POINTING = (4, 8, 4, 55, 75, 45, 62, 80, 50, 66, 82, 50, 25)
 MOUSE_HAND = (12, 22, 12, 14, 24, 14, 20, 28, 16, 26, 30, 18, 2)
 FLAT_HAND = (10, 14, 8, 12, 16, 8, 14, 18, 10, 16, 20, 12, 4)
-CLEAR_THIGH = 9  # degrees the arms open while the thighs rise and turn beside them
+CLEAR_THIGH = 14  # degrees the arms open while the thighs rise and turn beside them
 BEHIND_DESK = 24  # degrees the arms draw back so the hands stay clear of the desk edge
 WORK_STRETCH, PRESS_STRETCH = .90, .955  # how straight the arms may get at the desk and at the button
 
@@ -62,7 +62,7 @@ class Desk:
             track = Track(self.rig, s, plants[s], roll)
             pose[f"ankle_{s}"], pose[f"foot_{s}"], pose[f"ball_{s}"] = to_root(track, t, np.zeros((len(t), 3)), 0 * t)
 
-    def hand(self, pose, s, wrist, turn, curls, elbow=(.45, .7, -.55)):
+    def hand(self, pose, s, wrist, turn, curls, elbow=(.62, .7, -.55)):
         pose[f"reach_{s}"][:] = 1
         pose[f"wrist_{s}"][:], pose[f"palm_{s}"][:], pose[f"curl_{s}"][:] = wrist, turn, curls
         pose[f"elbow_{s}"][:] = np.array(elbow) * [SIDES[s], 1, 1]
@@ -185,7 +185,7 @@ def sit_down(desk, side):
         weight = smoothstep(v, .60, .93)
         pose[f"arm_{s}"][:, 0] += 9 * np.sin(np.pi * np.clip(v / .5, 0, 1) * 2) * (1 if s == trail else -1)
         pose[f"arm_{s}"][:, 2] += 14 * np.sin(np.pi * np.clip(v / .8, 0, 1))**2
-        pose[f"arm_{s}"][:, 1] += CLEAR_THIGH * smoothstep(v, .02, .2) * (1 - smoothstep(v, .8, 1))
+        pose[f"arm_{s}"][:, 1] += CLEAR_THIGH * smoothstep(v, 0, .13) * (1 - smoothstep(v, .8, 1))
         pose[f"arm_{s}"][:, 0] -= BEHIND_DESK * smoothstep(v, .14, .32) * (1 - smoothstep(v, .8, 1))
         for key in ("wrist", "palm", "elbow"):
             pose[f"{key}_{s}"] = np.repeat(desk.lap[f"{key}_{s}"], n, 0)

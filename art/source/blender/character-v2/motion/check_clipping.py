@@ -15,7 +15,7 @@ from mathutils.bvhtree import BVHTree
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from studio import PROPS, STUDIO_CLIPS, root_offset  # noqa: E402
 
-LIMITS = {"hand in thigh": 20, "leg in leg": 15, "prop": 10}  # millimetres
+LIMITS = {"hand in thigh": 20, "leg in leg": 15, "sleeve in torso": 12, "prop": 10}  # millimetres
 SEAT_SINK = 45  # the cushion gives
 AROUND = [Vector((math.cos(a), math.sin(a), 0)) for a in np.linspace(0, 2 * math.pi, 8, endpoint=False)]
 
@@ -27,7 +27,7 @@ def weighted(obj, side, prefixes):
 
 
 def inside(point, tree):
-    """The trouser legs are open tubes, so ask whether nearly every sideways ray leaves through a back face."""
+    """The trouser legs and the shirt body are open tubes, so ask whether nearly every sideways ray leaves through a back face."""
     hits = 0
     for direction in AROUND:
         where, normal, _, _ = tree.ray_cast(point, direction, .3)
@@ -45,6 +45,7 @@ def main():
     parser.add_argument("blend")
     parser.add_argument("--hands", default="Skin")
     parser.add_argument("--legs", default="Trousers")
+    parser.add_argument("--shirt", default="Shirt")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:])
     bpy.ops.wm.open_mainfile(filepath=args.blend)
     scene, objects = bpy.context.scene, bpy.data.objects
@@ -55,6 +56,15 @@ def main():
     leg = {s: weighted(trousers, s, ("thigh", "calf")) for s in "lr"}
     shin = {s: weighted(trousers, s, ("calf",)) for s in "lr"}
     faces = {s: [tuple(p.vertices) for p in trousers.data.polygons if set(p.vertices) <= leg[s]] for s in "lr"}
+    shirt = objects[args.shirt]
+    centre = {g.index for g in shirt.vertex_groups if g.name.split("_")[0] in ("pelvis", "spine")}
+    torso = {v.index for v in shirt.data.vertices if sum(g.weight for g in v.groups if g.group in centre) > .6}
+    torso = [tuple(p.vertices) for p in shirt.data.polygons if set(p.vertices) <= torso]
+    # The armpit is meant to touch, so only the sleeve from the middle of the upper arm down counts.
+    sleeve = []
+    for s in "lr":
+        middle = (armature.data.bones[f"upperarm_{s}"].head_local.z + armature.data.bones[f"lowerarm_{s}"].head_local.z) / 2
+        sleeve += [i for i in weighted(shirt, s, ("upperarm", "lowerarm")) if shirt.data.vertices[i].co.z < middle]
     armature.animation_data_create()
     failed = False
     for action in sorted(bpy.data.actions, key=lambda a: a.name):
@@ -72,6 +82,8 @@ def main():
             cloth, flesh = trousers.evaluated_get(graph).data.vertices, skin.evaluated_get(graph).data.vertices
             where = [v.co.copy() for v in cloth]
             tree = {s: BVHTree.FromPolygons(where, faces[s]) for s in "lr"}
+            fabric = [v.co.copy() for v in shirt.evaluated_get(graph).data.vertices]
+            note("sleeve in torso", depth((fabric[i] for i in sleeve), BVHTree.FromPolygons(fabric, torso)), frame)
             for s, other in ("lr", "rl"):
                 for thigh in "lr":
                     note("hand in thigh", depth((flesh[i].co for i in hand[s]), tree[thigh]), frame)

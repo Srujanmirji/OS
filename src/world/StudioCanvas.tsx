@@ -109,7 +109,7 @@ function Room({ interaction, high, onPropFailure }: { interaction: Interaction; 
         {colliders.map(({ name, position, size: [x, y, z] }) => (
           <CuboidCollider
             key={name} args={[x / 2, y / 2, z / 2]} position={position}
-            collisionGroups={name === 'Front boundary' ? interactionGroups(1, [0]) : undefined}
+            collisionGroups={name === 'Front boundary' ? interactionGroups(1, [0]) : interactionGroups(0)}
           />
         ))}
       </RigidBody>

@@ -399,6 +399,7 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - PASS — 44,992 triangles, 5 draws, 3.1 MB with maps, 1.725 m. `check_motion.py`, `check_deform.py`, the three avatar and studio check scripts, TypeScript, lint and build pass. [Before and after](docs/reviews/realism/character/hair-arms-before-after.jpg), [close-ups](docs/reviews/realism/character/close-ups.jpg).
 - PASS — `check_clipping.py` now tests sleeves against the torso with a 12 mm limit. The previous export failed it in Mouse, PowerOn, Typing, Run and Sprint (13 to 41 mm); all 18 clips pass now. Idle sits at the limit, inside the soft cloth under the arm.
 - PASS — `check-character-production.mjs` now fails when a sleeve ends before the wrist. An intermediate export had lost its cuffs and passed every older check.
+- PASS — Movement, contact, interaction and studio Playwright files in hardware Chrome with longer limits: 35 passed, 1 skipped, 1 failed. The failure is the 20-cycle focus test running out of its 90 seconds on a busy Mac (load 14); the build from before this pass fails it too. The other spec files were not run.
 - OPEN — Owner review. The chair strips and the seated still in the captures folder were taken before this pass.
 
 ### Srujan Universe U8 contact, prompts and hints

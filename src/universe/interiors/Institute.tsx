@@ -14,7 +14,7 @@ const room = readManifest(manifest);
 const entries = portfolio.education.slice(0, 3).reverse();
 
 const PAGE = { width: 1024, height: 676, left: 86, right: 938 };
-const INK = { page: '#e6dbc3', title: '#1a222c', body: '#2d3339', date: '#74380a', year: '#5d5342', rule: '#a89675', mark: '#b34e08' };
+const INK = { page: '#e6dbc3', title: '#1a222c', body: '#2d3339', date: '#4f2407', year: '#3f3729', rule: '#a89675', mark: '#b34e08' };
 const AXIS = 560;
 
 /** The first and last year a period names, so that the board can show it to scale. */

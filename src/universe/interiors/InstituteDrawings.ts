@@ -166,13 +166,13 @@ const SHEET = { width: 768, height: 512 };
 /** An ink elevation of this very building, as an architect would pin it up: two storeys, four columns and a clock. */
 export const elevation = () => paint(SHEET.width, SHEET.height, (context) => {
   drawMount(context, SHEET.width, SHEET.height, '#ded3ba');
-  context.strokeStyle = '#4a4034';
+  context.strokeStyle = '#2e261c';
   const frame = (x: number, y: number, width: number, height: number, weight = 1.6) => {
-    context.lineWidth = weight;
+    context.lineWidth = weight * 1.7;
     context.strokeRect(x, y, width, height);
   };
   const rule = (fromX: number, fromY: number, x: number, y: number, weight = 1.2) => {
-    context.lineWidth = weight;
+    context.lineWidth = weight * 1.7;
     context.beginPath();
     context.moveTo(fromX, fromY);
     context.lineTo(x, y);

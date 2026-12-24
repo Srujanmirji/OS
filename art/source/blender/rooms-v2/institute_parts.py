@@ -108,14 +108,14 @@ def ladder(room, x, rail_from, rail_to):
     along = high - low
     for side in (-1, 1):
         off = Vector((x + side * .21, 0, 0))
-        room.bar("Oak", low + off, high + off, .03, .075, .005, tint="#c9b79c")
+        room.bar("Oak", low + off, high + off, .03, .075, .005, tint="#a99b8b")
         with room.at(tuple(low + off + Vector((0, 0, -.012))), roll=math.pi / 2):
             room.lathe("Black metal", [(0, -.012), (.032, -.012), (.038, -.006), (.038, .006), (.032, .012), (0, .012)], segments=16)
         room.curve("Brass", [low.lerp(high, .93) + off, (x + side * .21, face - .10, top + .07), (x + side * .21, face - .05, top + .02)], .009, 4, segments=8)
     steps = 9
     for i in range(1, steps + 1):
         at = low + along * (i / (steps + .6))
-        room.box("Oak", (x, at.y, at.z), (.40, .10, .024), .004, omit="left right", grain=0, tint="#c9b79c")
+        room.box("Oak", (x, at.y, at.z), (.40, .10, .024), .004, omit="left right", grain=0, tint="#a99b8b")
     # Two boxes follow the slope, so the camera can still swing over the foot.
     room.solid((x, face - foot * .76, .65), (.5, foot * .5, 1.3))
     room.solid((x, face - foot * .3, 1.4), (.5, foot * .6, 2.8))
@@ -141,6 +141,7 @@ def catalogue(room, x, columns=6, rows=5):
                 fur._taper(room, "Oak", (sx * (width / 2 - .05), y), low, .06, .04, TIMBER)
             room.box("Oak", (sx * (width / 2 - .05), -depth / 2, .12), (.024, depth - .16, .04), .003, omit="front back", **OPTIONS)
         room.solid((0, -depth / 2, height / 2), (width, depth, height))
+        room.solid((-width / 2 + .035 + 3.5 * cell, -depth - .08, low + .03 + 3.5 * tall), (cell, .18, tall))
 
 
 def _drawer(room, width, height, pull):

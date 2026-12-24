@@ -135,8 +135,12 @@ CITY_GLOW = 1.3  # The finish "City" shines this many times white, so that lit w
 
 
 def city(path):
-    """The render of studio_city.py. Its colours stay linear until here, where the late hour cools them."""
-    light = np.clip(np.load(path) * (.64, .84, 1.10) / CITY_GLOW, 0, 1)
+    """The render of studio_city.py, graded from dusk to night: the haze turns blue and lit windows stay warm."""
+    found = np.load(path)
+    bright = found.mean(-1, keepdims=True)
+    lamps = smooth(.10, .34, bright)
+    found = found * mix(np.array([.40, .66, 1.08]), np.array([1.15, 1.0, .82]), lamps[..., 0])
+    light = np.clip(found * (.55 + 1.5 * np.sqrt(bright)) / CITY_GLOW, 0, 1)
     coded = np.where(light <= .0031308, light * 12.92, 1.055 * np.maximum(light, 1e-9) ** (1 / 2.4) - .055)
     # A long evening gradient shows bands without a little noise.
     coded += np.random.default_rng(1).uniform(-.5, .5, coded.shape[:2])[..., None] / 255

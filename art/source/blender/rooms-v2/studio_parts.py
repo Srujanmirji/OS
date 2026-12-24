@@ -36,7 +36,7 @@ def cove_slats(room, x, width, height, foot=.02, pitch=.062):
 def wall_moulding(room, x, width, low=.42, high=2.62, finish="Wall paint", tint="#ffffff"):
     """A raised rectangle in the wall's own colour, which only the raking light shows."""
     w, middle = .034, (low + high) / 2
-    with room.lightmap(.5):
+    with room.lightmap(1.0):
         for s in (-1, 1):
             room.box(finish, (x + s * width / 2, -.008, middle), (w, .016, high - low + w), .006, omit="back", tint=tint)
             room.box(finish, (x, -.008, middle + s * (high - low) / 2), (width - w, .016, w), .006, omit="back left right", tint=tint)

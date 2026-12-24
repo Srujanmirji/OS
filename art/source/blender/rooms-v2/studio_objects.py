@@ -53,7 +53,7 @@ def guitar(room):
     room.tube("Black metal", [(-.085, -.03, .165), (.085, -.03, .165)], .008, 7)
 
 
-def headphones(room, tint="#2a2a2c", pads="#8a5636"):
+def headphones(room, tint="#2a2a2c", pads="#4d3527"):
     """Lying flat, cups down."""
     arc = [(math.cos(a) * .088, math.sin(a) * .098, .034) for a in (math.radians(v) for v in range(-8, 189, 14))]
     room.tube("Black metal", arc, .006, 7)

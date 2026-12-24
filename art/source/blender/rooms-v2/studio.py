@@ -22,6 +22,9 @@ WINDOW = (-1.15, .40, 2.6, 2.28)  # On the right wall, whose x runs towards the 
 LOUNGE_WINDOW = (2.35, .40, 1.3, 2.28)
 DOOR = (-3.1, 0, .92, 2.1)
 GAME = lambda x, height, z: (x, MIDDLE - z, height)
+# Where src/world/room.ts sends the visitor and draws the screen. The furniture is built round these.
+ANCHORS = {"Spawn_Player": (0, 0, 2), "PC_Interact": (.62, 1.05, -1.55), "Seat_Approach": (.64, 0, .12), "Seat_Root": (0, .46, -.66),
+           "Seat_Exit": (.64, 0, -.66), "Monitor_Surface": (0, 1.11, -1.53), "Camera_Desktop": (0, 1.11, -.8), "Power_Button": (.68, .95, -1.25)}
 
 FINISHES = {
     "Oak boards": {"color": "#ffffff", "roughness": .62, "map": "oakfloor-d", "normalMap": "oakfloor-n", "armMap": "oakfloor-arm", "tile": 2.05},
@@ -29,6 +32,7 @@ FINISHES = {
     "Wall art": {"color": "#ffffff", "roughness": .85, "map": "prints-d"},
     "Linen": {"color": "#ffffff", "roughness": .97, "map": "fabric-d", "normalMap": "fabric-n", "normalScale": .5, "tile": .22, "doubleSided": True},
     "Wall paint": {"color": "#b5ab99", "roughness": .94, "normalMap": "plaster-n", "normalScale": .3, "tile": 2},
+    "Wool": {"color": "#ffffff", "roughness": 1, "map": "carpet-d", "normalMap": "carpet-n", "normalScale": .3, "tile": .5},
     "Shelf light": {"color": "#ffd9a6", "glow": 2.2},
     "City": {"color": "#ffffff", "glow": CITY_GLOW, "map": "nightcity-d"},
 }
@@ -61,6 +65,8 @@ VIEWS = {
 
 
 def build(room):
+    for name, place in ANCHORS.items():
+        room.anchor(name, GAME(*place))
     shell(room)
     with room.wall("back"):
         slat_wall(room)
@@ -98,7 +104,7 @@ def music_corner(room):
     with room.at((-2.22, 0, 0)):
         fur.cabinet(room, 0, 1.40, .70, .44, 3, finish="Oak")
         with room.at((-.50, -.22, .70)):
-            fit.table_lamp(room, .48, 17, tint="#56685f")
+            fit.table_lamp(room, .48, 11, tint="#56685f")
         with room.at((.26, -.22, .70)):
             own.turntable(room)
         with room.at((-.14, -.09, .70)):
@@ -125,7 +131,7 @@ def window_wall(room):
 
 def left_wall(room):
     with room.wall("left"):
-        door(room, DOOR[0], width=DOOR[2], height=DOOR[3], finish="Painted wood", tint="#b5afa2")
+        door(room, DOOR[0], width=DOOR[2], height=DOOR[3], finish="Painted wood", tint="#cbc5b7")
         switch(room, DOOR[0] + .72)
         for x, width in ((1.62, 1.72), (-.32, 1.80), (-1.95, 1.10)):
             own.wall_moulding(room, x, width)
@@ -179,7 +185,7 @@ def lounge(room):
         fur.pillow(room, (-.72, -.02, .46), yaw=.3, tilt=-.42, tint="#b5714a")
         fur.pillow(room, (.74, 0, .46), .38, yaw=-.25, tilt=-.42, tint="#d8ccb6")
     with room.at((.35, -2.20, 0)):
-        fit.rug(room, 3.3, 2.0, tint="#d6c8ae", finish="Carpet")
+        fit.rug(room, 3.3, 2.0, tint="#d6c8ae", finish="Wool")
         fur.table(room, 1.1, .6, .38, finish="Oak")
         with room.at((-.14, .02, .38), .2):
             things.tray(room)
@@ -188,16 +194,16 @@ def lounge(room):
         fit.floor_lamp(room, 1.62, 46, finish="Black metal", avatar=True)
     with room.at((-1.95, -1.95, 0), math.pi * .72):
         fur.armchair(room, tint="#8a5a3c")
-    with room.at((2.60, -3.52, 0)):
-        fit.plant(room, 1.45, "palm", "Ceramic", "#8d8a7e", .19, 4)
+    with room.at((2.62, -3.60, 0)):
+        fit.plant(room, 1.5, "rubber", "Ceramic", "#8d8a7e", .18, 11)
 
 
 def lights(room):
     room.area(GAME(2.9, 1.55, .35), GAME(0, .6, .35), (2.4, 2.0), 46, (.36, .52, 1), avatar=True)
     room.area(GAME(2.9, 1.55, 3.85), GAME(0, .6, 3.85), (1.2, 2.0), 20, (.36, .52, 1))
     fit.downlight(room, 0, 1.0, 44, 112, avatar=True, key=True)
-    for x, y in ((-1.7, 2.9), (2.0, .3), (-1.7, -.6), (1.5, -2.0), (-1.2, -2.8)):
-        fit.downlight(room, x, y, 17, 95)
+    for x, y, power in ((-1.7, 2.9, 17), (2.0, .3, 17), (-1.7, -.6, 17), (1.5, -2.0, 24), (-1.0, -2.8, 34)):
+        fit.downlight(room, x, y, power, 95)
     # Wall washers for the pictures
     fit.downlight(room, -2.05, 1.62, 26, 62, target=(-2.98, 1.62, 1.3))
     fit.downlight(room, -2.05, -.32, 22, 62, target=(-2.98, -.32, 1.3))

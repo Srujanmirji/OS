@@ -164,21 +164,86 @@
   },
   {
    "half": [
-    0.19,
-    0.725,
-    0.19
+    0.18,
+    0.75,
+    0.18
    ],
    "position": [
-    2.6,
-    0.725,
-    3.52
+    2.62,
+    0.75,
+    3.6
    ],
    "turn": 0
   }
  ],
  "spots": {},
  "prints": {},
- "anchors": {},
+ "anchors": {
+  "Spawn_Player": {
+   "position": [
+    0,
+    0,
+    0.5
+   ],
+   "yaw": 0
+  },
+  "PC_Interact": {
+   "position": [
+    0.62,
+    1.05,
+    -3.05
+   ],
+   "yaw": 0
+  },
+  "Seat_Approach": {
+   "position": [
+    0.64,
+    0,
+    -1.38
+   ],
+   "yaw": 0
+  },
+  "Seat_Root": {
+   "position": [
+    0,
+    0.46,
+    -2.16
+   ],
+   "yaw": 0
+  },
+  "Seat_Exit": {
+   "position": [
+    0.64,
+    0,
+    -2.16
+   ],
+   "yaw": 0
+  },
+  "Monitor_Surface": {
+   "position": [
+    0,
+    1.11,
+    -3.03
+   ],
+   "yaw": 0
+  },
+  "Camera_Desktop": {
+   "position": [
+    0,
+    1.11,
+    -2.3
+   ],
+   "yaw": 0
+  },
+  "Power_Button": {
+   "position": [
+    0.68,
+    0.95,
+    -2.75
+   ],
+   "yaw": 0
+  }
+ },
  "lights": [
   {
    "kind": "point",
@@ -395,6 +460,13 @@
    "normalMap": "plaster-n",
    "normalScale": 0.3
   },
+  "Wool": {
+   "color": "#ffffff",
+   "roughness": 1,
+   "map": "carpet-d",
+   "normalMap": "carpet-n",
+   "normalScale": 0.3
+  },
   "Shelf light": {
    "color": "#ffd9a6",
    "glow": 2.2
@@ -408,11 +480,11 @@
  "tiers": {
   "high": {
    "lightmap": 2048,
-   "texelsPerMetre": 88.1
+   "texelsPerMetre": 88.4
   },
   "low": {
    "lightmap": 1024,
-   "texelsPerMetre": 40.2
+   "texelsPerMetre": 39.3
   }
  },
  "licences": {

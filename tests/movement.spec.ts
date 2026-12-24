@@ -8,6 +8,10 @@ test.beforeAll(async () => {
   await RAPIER.init();
 });
 
+/** The furthest forward his centre can be: the inner face of the front wall, less his own radius. */
+const front = colliders.find(({ name }) => name === 'Front wall')!;
+const FRONT_LIMIT = front.position[2] - front.size[2] / 2 - CAPSULE_RADIUS;
+
 function simulate() {
   const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
   const [x, , z] = anchors.Spawn_Player;
@@ -49,7 +53,7 @@ test('ten keyboard traversals reach the desk from either aisle, stop on collisio
       expect(desk.y).toBeCloseTo(CAPSULE_CENTER, 1);
       const escape = room.walk(['KeyS'], 105);
       expect(escape.z).toBeGreaterThan(1.5);
-      expect(escape.z).toBeLessThanOrEqual(2.25);
+      expect(escape.z).toBeLessThanOrEqual(FRONT_LIMIT);
     } finally {
       room.free();
     }
@@ -62,7 +66,7 @@ test('the capsule stays within room corners and diagonal input retains a unit le
     const corner = room.walk(['KeyD', 'KeyS'], 250);
     expect(corner.x).toBeGreaterThan(2.64);
     expect(corner.x).toBeLessThanOrEqual(2.75);
-    expect(corner.z).toBeLessThanOrEqual(2.25);
+    expect(corner.z).toBeLessThanOrEqual(FRONT_LIMIT);
   } finally {
     room.free();
   }
@@ -78,7 +82,7 @@ test('running accelerates movement without changing collision, and turning does 
     const run = fast.walk(['KeyW', 'ShiftLeft'], 18, true, RUN_SPEED);
     expect(run.z).toBeLessThan(walk.z - 0.15);
     const stop = fast.walk(['KeyS', 'ShiftLeft'], 180, true, RUN_SPEED);
-    expect(stop.z).toBeLessThanOrEqual(2.25);
+    expect(stop.z).toBeLessThanOrEqual(FRONT_LIMIT);
     const input = { active: true, keys: new Set(['KeyQ', 'ShiftRight']), stickX: 0, stickY: 0, yaw: 0 };
     expect(wantsRun(input)).toBe(true);
     expect(turnDirection(input)).toBe(1);
@@ -141,5 +145,16 @@ test('Shift sprints across the plaza, builds up smoothly, gives way at a wall an
     expect(motion.vz).toBeCloseTo(-PLAZA_SPEED, 0);
   } finally {
     world.free();
+  }
+});
+
+test('he can cross the open lounge but never pass the front wall', () => {
+  const room = simulate();
+  try {
+    const far = room.walk(['KeyS'], 600);
+    expect(far.z).toBeGreaterThan(3);
+    expect(far.z).toBeLessThanOrEqual(FRONT_LIMIT);
+  } finally {
+    room.free();
   }
 });

@@ -31,9 +31,10 @@ test('release CSP permits the lazy studio and retains protected routes and asset
   await page.goto('/#studio');
   const studio = page.getByRole('region', { name: 'Srujan Universe', exact: true });
   await expect(studio.getByRole('button', { name: 'Enter Srujan Universe' })).toBeVisible({ timeout: limit(15000) });
+  // The room, the computer and the avatar.
   await expect.poll(() => page.evaluate(() =>
     performance.getEntriesByType('resource').filter(({ name }) => name.endsWith('.glb')).length,
-  )).toBe(7);
+  )).toBe(3);
   await expect(studio.getByText('Some studio art could not load. Using greybox pieces.')).toHaveCount(0);
   expect(policyViolations).toEqual([]);
 });

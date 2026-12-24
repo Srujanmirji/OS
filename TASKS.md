@@ -387,7 +387,7 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 ### Realistic avatar
 - PASS — New clothed avatar with 18 clips in the studio and plaza: 44,960 triangles, 5 draws, 3.1 MB with maps, no CSP error under the production headers. `check-character-production.mjs`, `check-blender-studio.mjs`, TypeScript, lint and the production build pass. [Captures](docs/reviews/realism/character).
 - PASS — The camera no longer shows the inside of his head on its way to and from the monitor.
-- PASS — Walk, run and chair sequence measured in the running game at 60 and 120 Hz: planted shoes slide 0 to 2 mm in steady steps and up to 22 mm in the first or last step, and the soles stand within 0.1 mm of the floor in the studio, plaza and all four rooms. The plaza walks at 132 steps a minute (it was 283) and then plays the run. Sitting takes 1.6 s, the power button 1.2 s, typing 1.5 s and standing 1.4 s.
+- PASS — Walk, run and chair sequence measured in the running game at 60 and 120 Hz: planted shoes slide 0 to 2 mm in most steps and up to 22 mm in steps that start, turn or change speed, and the soles stand within 0.1 mm of the floor in the studio, plaza and all four rooms. The plaza walks at 132 steps a minute (it was 283) and then plays the run. Sitting takes 1.6 s, the power button 1.2 s, typing 1.5 s and standing 1.4 s.
 - OPEN — For about 0.1 to 0.2 s a sole can dip 6 to 9 mm into the ground in the first step of the entry walk or when he spins round at speed. When he runs into a wall, a hand and a knee can pass through it.
 - OPEN — Owner approval of the likeness. The Playwright suite, Safari, Firefox and a physical phone were not run for this change.
 

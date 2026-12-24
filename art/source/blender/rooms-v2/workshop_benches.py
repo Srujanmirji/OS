@@ -12,7 +12,7 @@ from workshop_parts import (IRON, SOFT, batten, bin_box, binder, cable_drum, cas
 import workshop_tools as tools
 
 TOP, DEEP = .88, .72
-SCAN, NET, LAYOUT, TOOLS = -4.95, 2.075, .78, 4.925  # Middles of the benches in their wall's own frame.
+SCAN, NET, LAYOUT, TOOLS = -4.95, 2.075, .93, 4.925  # Middles of the benches in their wall's own frame.
 
 
 def benches(room):
@@ -290,7 +290,7 @@ def evidence_line(room):
 # ---- Tanvo: pages laid out by hand first ---------------------------------------------------
 
 def layout_bench(room):
-    bench(room, 2.4, drawers=1, tint="#cdb694")
+    bench(room, 2.3, drawers=1, tint="#cdb694")
     batten(room, 0, 2.10, 1.8, 26)
     pin_board(room)
     with room.at((0, 0, TOP)):

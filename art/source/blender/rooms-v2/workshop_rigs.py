@@ -15,8 +15,8 @@ COVER, PHONE = 1200 / 1920, 1212 / 560  # Height over width of the screenshots.
 SCREEN = (.80, .88, 1)
 HALF, TOP = 2.1, 3.04
 # Where to stand for a rig: along it, out from it and how near. In the aisle two compete and the one in view wins.
-# The first stands a little further in, so its far end is in frame from the door on a squarer screen.
-RIGS = (("vision3d", -1, 2.84, -.33), ("trust-analyzer", 1, 2.98, 1.65), ("tanvo", -1, 2.98, 4.0))
+# From the door each must show its name past the one in front, and the first must fit a 16:10 screen.
+RIGS = (("vision3d", -1, 3.05, 0), ("trust-analyzer", 1, 2.98, 1.65), ("tanvo", -1, 2.6, 3.85))
 
 
 def displays(room):
@@ -61,8 +61,8 @@ def rig(room, slug, side):
     near = -side * 1.3
     room.anchor(f"{slug} display", (near, 0, 0))
     room.spot(f"{slug} aisle", (near, -3.7), 2.6)
-    room.spot(f"{slug} near", (-side * 1.1, -1.1), 1.35)  # Any nearer the aisle and it would speak up from behind.
-    room.spot(f"{slug} far", (side, -1.1), 1.5)
+    room.spot(f"{slug} near", (near, -1.1), 1.35)
+    room.spot(f"{slug} far", (side, -.92), 1.5)  # The follow camera needs 2.1 m clear behind the reader.
 
 
 def skeleton(room):
@@ -71,12 +71,12 @@ def skeleton(room):
     for s in (-1, 1):
         x = s * (HALF + .03)
         room.box("Enamel", (x, y, TOP / 2), (.08, .1, TOP), .006, omit="bottom", tint=STEEL)
-        room.box("Enamel", (x, .14, .045), (.1, 1.25, .07), .006, tint=STEEL)
-        for end in (-.44, .72) if room.high else ():
+        room.box("Enamel", (x, .04, .045), (.1, 1.05, .07), .006, tint=STEEL)
+        for end in (-.44, .52) if room.high else ():
             room.lathe("Steel", [(.045, 0), (.045, .008), (.014, .014), (.014, .04)], (x, end, 0), 14)
-        room.bar("Enamel", (x, .68, .09), (x, .1, 2.2), .05, .05, .003, tint=STEEL)
+        room.bar("Enamel", (x, .49, .09), (x, .1, 2.2), .05, .05, .003, tint=STEEL)
         for k in range(3):
-            room.box("Steel", (x, .52, .092 + k * .026), (.30, .22, .024), .003, tint="#7d7f80")
+            room.box("Steel", (x, .36, .092 + k * .026), (.30, .22, .024), .003, tint="#7d7f80")
     room.box("Enamel", (0, y, TOP - .04), (HALF * 2 - .02, .1, .08), .006, omit="left right", tint=STEEL)
     for z in (.42, 1.3, 2.34):
         room.box("Enamel", (0, y + .02, z), (HALF * 2 - .02, .05, .06), 0, omit="left right", tint=STEEL)
@@ -138,4 +138,4 @@ def wall_display(room):
             room.curve("Plastic", [(x + .1, -.13, foot + .1), (x + .12, -.12, foot - .18), (x + .16, -.115, .95)], .011, 5, segments=6, tint="#141415")
         room.box("Steel", (-.2, -.12, .93), (6.6, .06, .06), .003, tint="#9a9c9d")
     room.anchor(f"{slug} display", (0, 0, 0))
-    room.spot(f"{slug} aisle", (0, -3.8), 2.0)
+    room.spot(f"{slug} aisle", (0, -3.6), 1.8)

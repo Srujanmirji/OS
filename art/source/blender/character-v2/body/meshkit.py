@@ -58,6 +58,31 @@ def delete_faces(obj, keep):
     bm.free()
 
 
+def drop_hidden(obj, *others, reach=.35, only=lambda heights: True):
+    """Delete faces that no viewpoint can see past obj and others, which must all move together.
+
+    only(heights of a face's corners) limits it to part of obj. Returns the triangles saved.
+    """
+    verts, faces = [], []
+    for part in (obj, *others):
+        base = len(verts)
+        verts += [v.co for v in part.data.vertices]
+        faces += [[base + i for i in p.vertices] for p in part.data.polygons]
+    tree = BVHTree.FromPolygons(verts, faces)
+    i = np.arange(260) + .5
+    z, turn = 1 - 2 * i / 260, np.pi * (1 + 5 ** .5) * i
+    rays = [Vector(d) for d in np.c_[np.sqrt(1 - z * z) * np.cos(turn), np.sqrt(1 - z * z) * np.sin(turn), z]]
+    before = sum(len(p.vertices) - 2 for p in obj.data.polygons)
+
+    def seen(face):
+        if not only([v.co.z for v in face.verts]):
+            return True
+        spots = [face.calc_center_median()] + [face.calc_center_median().lerp(v.co, .5) for v in face.verts]
+        return any(d.dot(face.normal) > .2 and tree.ray_cast(p + face.normal * .0005, d, reach)[0] is None for p in spots for d in rays)
+    delete_faces(obj, seen)
+    return before - sum(len(p.vertices) - 2 for p in obj.data.polygons)
+
+
 def uv_islands(mesh):
     """Face index lists, split where the active UV map is split."""
     bm = bmesh.new()

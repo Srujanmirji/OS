@@ -88,7 +88,11 @@ def save(array, path, data=False):
 
 
 def strand_atlas(size=1024):
-    """Eight strand strips: root at the bottom, tip at the top. Returns base (rgba), normal, orm."""
+    """Eight strand strips: root at the bottom, tip at the top. Returns base (rgba), normal, orm.
+
+    Every strand leans a little towards its root or tip in the normal map and has its own roughness, so a highlight
+    breaks into strands instead of lying over the hair as one pale patch.
+    """
     rng = np.random.default_rng(9)
     ss = 2
     H, W = size, size * ss
@@ -96,6 +100,7 @@ def strand_atlas(size=1024):
     cover = np.zeros((H, W), np.float32)
     tone = np.zeros((H, W), np.float32)
     depth = np.full((H, W), -1, np.float32)
+    strand = np.full((H, W), .5, np.float32)  # one random number per strand
     v = (np.arange(H) + .5) / H
     # strands, locks, root gap, tip fall-off start, wobble
     recipe = [(150, 7, .5), (150, 6, .5), (140, 8, .55), (150, 5, .5), (74, 5, .35), (64, 4, .35), (20, 5, .2)]
@@ -115,7 +120,7 @@ def strand_atlas(size=1024):
             begin = rng.uniform(0, .30 if strip > 4 else .16) ** 1.3
             level = rng.uniform(0, 1)
             shade = rng.uniform(.35, 1) ** 1.3
-            draw(cover, tone, depth, x0 + np.clip(cx, .02, .98) * strip_w, half, level, shade, (v < end) & (v > begin))
+            draw(cover, tone, depth, strand, x0 + np.clip(cx, .02, .98) * strip_w, half, level, shade, (v < end) & (v > begin), rng.random())
     under = cover[:, :strip_w] < .9  # strip 0 is solid: dark hair shows between its strands
     tone[:, :strip_w][under], depth[:, :strip_w][under], cover[:, :strip_w] = .22, .1, 1
     # Strip 7: short facial hairs, many separate strokes.
@@ -126,24 +131,29 @@ def strand_atlas(size=1024):
         cx = x + rng.normal(0, .10) * np.clip((v - start) / span, 0, 1) ** 1.5
         inside = (v > start) & (v < start + span)
         half = 2.1 * ss * np.sin(np.clip((v - start) / span, 0, 1) * np.pi) ** .55
-        draw(cover, tone, depth, x0 + np.clip(cx, .03, .97) * strip_w, half, rng.uniform(), rng.uniform(.4, .9), inside)
+        draw(cover, tone, depth, strand, x0 + np.clip(cx, .03, .97) * strip_w, half, rng.uniform(), rng.uniform(.4, .9), inside, rng.random())
     cover = cover.reshape(H, size, ss).mean(2)
     tone = tone.reshape(H, size, ss).mean(2) / np.maximum(cover, 1e-3)
     height = np.maximum(depth, 0).reshape(H, size, ss).mean(2)
+    strand = strand.reshape(H, size, ss).mean(2)
+    shell = np.arange(size) < size // STRIPS  # strip 0 only shows between the locks, so it stays in shade
     solid = cover > .05
     tone = np.where(solid, tone, .45)
-    dark, light = linear(hexa('#050506')), linear(hexa('#2b2a2d'))
+    dark, light = linear(hexa('#030304')), linear(hexa('#1e1d21'))
     root = (.55 + .45 * np.clip(v / .25, 0, 1))[:, None]
+    tone = tone * np.where(shell, .45, 1)
     base = srgb(dark + (light - dark) * (np.clip(tone, 0, 1) * root)[..., None] ** 1.5)
     rgba = np.dstack([base, np.clip(cover * 1.25, 0, 1)])
     assert rgba[:, :size // STRIPS - 1, 3].min() > .9, 'the under-shell strip must stay opaque'
-    normal = to_normal(blur(height * cover, .6), 1.9)
+    lean = (blur(strand, .5) - .5) * np.where(shell, 0, .62)
+    normal = add_normals(to_normal(blur(height * cover, .6), 1.9), np.dstack([.5 + 0 * lean, .5 + lean / 2, 1 + 0 * lean]))
     ao = (.62 + .38 * np.clip(v / .35, 0, 1))[:, None] * (.72 + .28 * height)
-    orm = np.dstack([ao, .55 - .08 * tone, np.zeros_like(ao)])
+    rough = np.where(shell, .95, .41 + .20 * (strand * 7.3 % 1))
+    orm = np.dstack([ao, rough, np.zeros_like(ao)])
     return rgba, normal, orm
 
 
-def draw(cover, tone, depth, cx, half, level, shade, inside):
+def draw(cover, tone, depth, strand, cx, half, level, shade, inside, tag):
     """Splat one strand: cx and half are per-row pixel centre and half width."""
     H, W = cover.shape
     reach = int(np.ceil(half.max())) + 1
@@ -162,4 +172,5 @@ def draw(cover, tone, depth, cx, half, level, shade, inside):
         write = front & (a > .3)
         tone[r[write], c[write]] = (shade * (.55 + .45 * round_))[write]
         depth[r[write], c[write]] = z[write]
+        strand[r[write], c[write]] = tag
         cover[r, c] = cover_new

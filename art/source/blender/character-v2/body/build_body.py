@@ -13,7 +13,7 @@ from mathutils import Matrix, Vector
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from meshkit import activate, bvh, copy_weights, delete_faces, join, make_object, points, set_points, smooth_points, smoothstep  # noqa: E402
+from meshkit import activate, bvh, copy_weights, delete_faces, drop_hidden, join, make_object, points, set_points, smooth_points, smoothstep  # noqa: E402
 from bake import set_attribute  # noqa: E402
 import collar  # noqa: E402
 import garments  # noqa: E402
@@ -41,8 +41,8 @@ FACE = {
     'mouth/mouth-lowerlip-width-decr': .5, 'mouth/mouth-angles-up': .55, 'mouth/mouth-laugh-lines-in': .35,
     'mouth/mouth-dimples-in': .3, 'neck/neck-scale-horiz-incr': .10,
 }
-NECK_KEEP = .36  # share of the triangles left on the neck and under the hair
-MOUTH_HALF = .0272  # metres; the photo gives .43 of the cheek width
+NECK_KEEP = .30  # share of the triangles left on the neck and under the hair
+MOUTH_HALF = .0243  # metres; narrower than the photo, where he smiles
 BUILD = {'torso/measure-shoulder-dist-decr': .45, 'torso/torso-vshape-incr': .15, 'torso/measure-waist-circ-decr': .25,
          'torso/torso-scale-horiz-decr': .15}
 for side in 'lr':
@@ -113,6 +113,8 @@ def sculpt_face(body, eye_z):
     near = np.exp(-(x / .044) ** 4 - ((z - mouth) / .020) ** 4) * front
     grow = MOUTH_HALF / np.abs(lips[:, 0]).max()
     co[:, 0] = x * (1 + (grow - 1) * near)
+    set_points(body, co)
+    co = shape_lips(body, co, eye_z)
     # Ear lobes grow into the jaw instead of ending square, and the palm loses its corners.
     ears = np.array([sum(g.weight for g in v.groups if g.group == body.vertex_groups['ears'].index) for v in body.data.vertices])
     low = co[ears > .5, 2].min()
@@ -122,6 +124,22 @@ def sculpt_face(body, eye_z):
     bottom = co[(ears > .5) & (co[:, 2] < low + .004)]
     away = np.min([np.linalg.norm((np.c_[np.abs(co[:, 0]), co[:, 1:]]) - [abs(p[0]), p[1], p[2]], axis=1) for p in bottom], axis=0)
     smooth_points(body, np.maximum(.55 * np.minimum(ears, 1), .9 * smoothstep(.016, .004, away)), 2)
+
+
+def shape_lips(body, co, eye_z):
+    """Cupid's bow, a fuller middle of the lower lip, and both lips running out to a point at slightly lifted corners."""
+    face = landmarks(bvh(body), np.array([0, 0, eye_z]), lip_points(body))
+    x, y, z = co.T.copy()
+    across = np.abs(x) / face['corner']
+    off = z - slit(face, np.minimum(np.abs(x), face['corner']))
+    here = smoothstep(-.070, -.090, y) * smoothstep(1.45, 1.0, across) * smoothstep(.017, .008, np.abs(off))
+    upper = np.interp(across, (0, .10, .24, .55, .85, 1), (.86, .93, 1.08, .90, .60, .45))
+    lower = np.interp(across, (0, .30, .60, .85, 1), (1.10, 1.07, .90, .58, .42))
+    gain = np.where(off > 0, upper, lower)
+    co[:, 2] += (off * (gain - 1) + .0016 * np.minimum(across, 1.1) ** 3) * here
+    pout = np.exp(-(across / .55) ** 2 - ((off + .0055) / .0040) ** 2)
+    co[:, 1] -= .0013 * pout * here
+    return co
 
 
 def shape_hands(body, rig):
@@ -346,6 +364,14 @@ def build_geometry():
         copy_weights(part, body, rig)
     thin_neck(body)
     cull_body(body, [shirt], scalp, face)
+    # Hair needs the triangles more than the inside of the shoes or the cloth under the belt does.
+    edges = [v.co.z for v in belt.data.vertices]
+    under, over = min(edges) + .005, max(edges) - .005  # the cloth moves a little against the belt, so whole faces must lie behind it
+    saved = drop_hidden(shoes, soles, laces) + drop_hidden(soles, shoes, laces)
+    saved += drop_hidden(trousers, belt, shirt, loops, only=lambda z: min(z) > under)
+    # In the rest pose the cuffs hang below the belt too, so this must ask what can be seen, not only how low a face is.
+    saved += drop_hidden(shirt, trousers, belt, only=lambda z: max(z) < over)
+    print(f'{saved} hidden triangles dropped')
     parts = dict(Body=body, Eyes=parts['Eyes'], Shirt=shirt, Trousers=trousers, Sculpt=sculpt, Belt=belt, Buckle=buckle,
                  Loops=loops, Buttons=buttons, Shoes=shoes, Frame=frame, Lens=lens, Laces=laces, Soles=soles, Shell=shell, Cards=cards, Brows=brows)
     for name in ('Buckle', 'Loops', 'Buttons', 'Frame'):

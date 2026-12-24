@@ -158,7 +158,7 @@ function Lamps({ lit, plain }: { lit: boolean; plain: boolean }) {
       </mesh>
       {!plain && <mesh {...glow} frustumCulled={false} renderOrder={2} />}
       {lit && lamps.map(([x, z]) => (
-        <pointLight key={`${x},${z}`} position={[x, 3.3, z]} color="#ffc695" intensity={52} distance={18} />
+        <pointLight key={`${x},${z}`} position={[x, 3.3, z]} color="#ffc695" intensity={64} distance={18} />
       ))}
     </>
   );
@@ -181,7 +181,7 @@ export function Dusk({ high, reducedMotion }: { high: boolean; reducedMotion: ()
       {!plain && <Trees high={high} />}
       {high && buildings.map((building) => {
         const [x, , z] = doorstep(building, 1.5);
-        return <pointLight key={building.id} position={[x, 3.1, z]} color="#ffd0a3" intensity={18} distance={11} />;
+        return <pointLight key={building.id} position={[x, 3.1, z]} color="#ffd0a3" intensity={22} distance={11} />;
       })}
     </>
   );

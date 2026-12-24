@@ -211,7 +211,7 @@ test('20 reduced-motion computer cycles preserve plaza and studio focus', async 
 test('context loss during a handoff returns to the accessible fallback', async ({ page }) => {
   const { studio } = await approachComputer(page);
   await page.keyboard.press('e');
-  await expect(studio.getByRole('status')).toContainText('Starting SRUJAN OS');
+  await expect(studio.getByRole('status')).toContainText('Starting SRUJAN OS', { timeout: limit(15000) });
   await studio.locator('canvas').evaluate((canvas: HTMLCanvasElement) => {
     const extension = canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context');
     if (!extension) throw new Error('The test browser cannot simulate WebGL loss.');
@@ -498,7 +498,7 @@ test('clicking the 3D computer initiates the handoff', async ({ page }) => {
     }
     throw new Error('No interior point on the computer was under the pointer.');
   }).toPass({ timeout: limit(25000) });
-  await expect(studio.getByRole('group', { name: 'Plaza movement area' })).toBeFocused();
+  await expect(studio.getByRole('group', { name: 'Plaza movement area' })).toBeFocused({ timeout: limit(20000) });
 });
 
 test('opting in to sound plays the startup cue and stays muted after reload', async ({ page }) => {

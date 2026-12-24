@@ -35,7 +35,7 @@ export function canReachPC(wasEligible: boolean, distance: number, visible: bool
 export const timing = { sit: 1.6, boot: 1.2, handoff: 1.5, exitCamera: 0.7, stand: 1.4 } as const;
 
 // Keep the monitor and pose clocks together on slow renderers. At 2 fps the
-// longest entry phase still finishes in four frames, before the 6 s watchdog.
+// longest entry phase still finishes in seven frames, well before the 12 s watchdog.
 // A long pause cannot skip an entire clip or its power cue on resume.
 export function cinematicDelta(seconds: number) {
   return Math.min(seconds, 0.25);

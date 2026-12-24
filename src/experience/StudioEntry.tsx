@@ -21,8 +21,8 @@ class StudioBoundary extends Component<{ onFailure: () => void; children: ReactN
   render() { return this.state.failed ? null : this.props.children; }
 }
 
-// Real-time limits for a stalled phase. The one-click walk can cross the whole room.
-const WATCHDOG_MS: Partial<Record<Phase, number>> = { loading: 12000, align: 12000 };
+// Real-time limit for a stalled phase. A slow renderer needs several seconds for each clip and for the walk across the room.
+const WATCHDOG_MS = 12000;
 
 const phaseMessages: Partial<Record<Phase, string>> = {
   align: 'Moving to the chair…',
@@ -192,7 +192,7 @@ export function StudioEntry() {
 
   useEffect(() => {
     if (hidden || !inView || stage === 'waiting' || stage === 'explore' || stage === 'fallback' || stage === 'universe' || stage === 'exit') return;
-    const timeout = window.setTimeout(fail, WATCHDOG_MS[stage] ?? 6000);
+    const timeout = window.setTimeout(fail, WATCHDOG_MS);
     return () => window.clearTimeout(timeout);
   }, [stage, fail, hidden, inView]);
 

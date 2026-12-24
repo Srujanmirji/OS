@@ -16,7 +16,7 @@ Correct likeness approved by owner; no texture loss, flipped normals, T-pose or 
 - **Maps are separate files** because the site's CSP blocks `blob:` and `data:` images. The GLB names them by relative path and `AnimatedAvatar.tsx` maps those names to Vite's hashed files. Quantized with `KHR_mesh_quantization`, which needs no decoder.
 - **Clips (18):** Idle, IdleB, Walk, WalkBack, StrafeLeft, StrafeRight, Run, Sprint, TurnLeft, TurnRight, SitDown, SitDownLeft, PowerOn, Typing, Mouse, SeatedIdle, StandUp, StandUpLeft. All in place, facing -Z. The `Left` pair is for sitting from the left of the chair. No speed in the game reaches Sprint yet.
 - **Speeds:** the studio walk is 1.7 m/s, the plaza opens at 1.5 m/s and breaks into a 3.2 m/s run, and the walk to the chair is 1.5 m/s. They live in `src/character/locomotion.ts`. The clips were captured at about 1.3 m/s (Walk) and 3.1 m/s (Run); steps lengthen first, and cadence stays within 1.2 times the capture.
-- **Ground contact:** the physics body floats up to 20 mm over its collider, so the canvases lower the drawn body to the visible floor (the plaza paving is 10 mm above its collider).
+- **Ground contact:** the physics body floats up to 20 mm over its collider, so the canvases place the drawn body on the visible floor instead. In the plaza a ray finds it, because the slabs stand 27 mm above the flat collider and the asphalt lies 40 mm below it.
 - **Sources and licences:** listed under `activeAvatar.thirdParty` in `art/studio-manifest.json`; everything shipped is CC0.
 
 Rebuild, from the repository root, with Blender 5.2 and the CC0 packs unzipped outside the repository:

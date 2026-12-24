@@ -24,7 +24,7 @@ import { CAPSULE_CENTER, CAPSULE_HALF_SEGMENT, CAPSULE_RADIUS, STEP } from '../w
 import type { Point } from '../world/room';
 import { buildingById, buildings, doorstep, lamps, nearestDoor, planting } from './buildings';
 import type { Building, BuildingId, UniverseLink } from './buildings';
-import { dressCampus } from './campusMaterials';
+import { dressCampus, wetStone } from './campusMaterials';
 import { Dusk, WetStoneMirror } from './Dusk';
 import { arrivalPoint, interiors, Room, ROOM_FLOOR, RoomFloor, spotAt } from './interiors';
 import { PlazaLife } from './PlazaLife';
@@ -44,8 +44,13 @@ const FOV = 52;
 const UP = new Vector3(0, 1, 0);
 /** The controller keeps the body about this far off its colliders. */
 const CONTROLLER_GAP = 0.02;
-/** The plaza's paving lies this far over its collider. */
-const PAVING = 0.01;
+const plumb = new Raycaster(new Vector3(), new Vector3(0, -1, 0), 0, 1);
+
+/** Height of the drawn ground here. The collider is one flat sheet, but the slabs stand over it and the asphalt lies below. */
+function groundAt(x: number, z: number) {
+  plumb.ray.origin.set(x, 0.5, z);
+  return plumb.intersectObjects(wetStone.ground, false)[0]?.point.y ?? 0;
+}
 // The drawn body never trails the physics by more than a step, which is well under this.
 const TELEPORT_GAP = 0.25;
 const CAMERA_RADIUS = 0.2;
@@ -361,6 +366,7 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
   const visual = useRef<Group>(null);
   const motion = useRef(createMotionState());
   const striding = useRef(0);
+  const footing = useRef(0);
   const command = useRef({ x: 0, z: 0 });
   const ready = useRef(false);
   const facing = useRef({ yaw: 0, rate: 0 });
@@ -469,8 +475,10 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
     const way = input.active ? movementInput(input) : { x: 0, z: 0 };
     facing.current = stepFacing(facing.current, facingGoal(facing.current.yaw, vx, vz, way.x, way.z), speed, turnDelta);
     avatar.rotation.y = facing.current.yaw;
-    // All the ground is level. The body drifts a centimetre within its gap as it walks, so stand him on the ground itself.
-    avatar.position.y = (room.current ? ROOM_FLOOR : PAVING) - p.y;
+    // The body drifts a centimetre within its gap as it walks, so stand him on the ground itself.
+    const ground = room.current ? ROOM_FLOOR : groundAt(p.x, p.z);
+    footing.current = snapCamera.current || Math.abs(ground - footing.current) > 1 ? ground : damp(footing.current, ground, 16, dt);
+    avatar.position.y = footing.current - p.y;
 
     const [goalX, goalY, goalZ] = [p.x, p.y + 0.55, p.z];
     if (snapCamera.current || reduced) {

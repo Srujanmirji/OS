@@ -7,10 +7,11 @@ from feet import Plant, Roll, Track, to_root
 from rig import FPS, MAX_EXTENSION
 from rigmath import SIDES, apply, exp_rotation, pchip, smoothstep
 
-# Degrees at each joint, index to little finger, then the thumb. Nearly equal, so the hand hangs as one soft curve.
-RELAXED_HAND = (17, 24, 13, 20, 28, 15, 24, 31, 16, 27, 33, 17, 8)
+# Degrees at each joint, index to little finger, then the thumb. A hanging hand closes halfway, nearly as one: uneven fingers read as a claw.
+RELAXED_HAND = (30, 41, 18, 31, 42, 18, 32, 43, 19, 33, 45, 20, 13)
+HAND_EASE = {"l": 1, "r": .92}  # his two hands never hang quite alike
 
-PALM_IN = -30  # degrees the wrist rolls back, so the thumb points ahead although the forearm crosses inwards
+PALM_IN = 3  # degrees of wrist roll that leave the thumb pointing ahead and the palm a little to the rear
 
 # Metres per cycle for a leg .84 m long.
 STRIDE = {"Walk": 1.395, "WalkBack": 1.0667, "StrafeLeft": .587, "StrafeRight": .587, "Run": 2.347, "Sprint": 3.293}
@@ -22,8 +23,8 @@ def neutral(n):
         return np.tile(np.array(v, float), (n, 1))
     pose = {"pelvis": fill(1, 0, 0), "chest": fill(1.5, 0, 0), "head": fill(-1, 0, 0), "hip": fill(0, 0, 0)}
     for s in SIDES:
-        pose |= {f"clavicle_{s}": fill(0, 0, 0), f"arm_{s}": fill(4, 7, 18, 24), f"hand_{s}": fill(PALM_IN, 0, 0),
-                 f"curl_{s}": fill(*RELAXED_HAND), f"reach_{s}": np.zeros(n), f"wrist_{s}": fill(0, 0, 0),
+        pose |= {f"clavicle_{s}": fill(0, 0, 0), f"arm_{s}": fill(0, 7, 13, 24), f"hand_{s}": fill(PALM_IN, 0, 0),
+                 f"curl_{s}": fill(*RELAXED_HAND) * HAND_EASE[s], f"reach_{s}": np.zeros(n), f"wrist_{s}": fill(0, 0, 0),
                  f"palm_{s}": fill(0, 0, 0), f"elbow_{s}": fill(0, 1, 0)}
     return pose
 
@@ -44,13 +45,20 @@ def set_feet(pose, tracks, times, shift, yaw):
         pose[f"ankle_{s}"], pose[f"foot_{s}"], pose[f"ball_{s}"] = to_root(tracks[s], times, shift, yaw)
 
 
-def swing_arms(pose, capture, phase, flex, abduct, elbow):
-    """Transfer arm swing as joint angles: (mean, gain) for each, sharing the capture's timing."""
+def swing_arms(pose, capture, phase, flex, abduct, elbow, medial=None):
+    """Transfer arm swing as joint angles: (mean, gain) for each, sharing the capture's timing.
+
+    medial is (swung back, swung forward): how far the forearm folds in front of the body."""
     for s in SIDES:
         angles = capture.arm(s, phase)
         middle = np.mean([capture.arm(x, np.arange(64) / 64).mean(0) for x in SIDES], 0)
         for i, (mean, gain) in enumerate((flex, abduct, elbow)):
             pose[f"arm_{s}"][:, i] = mean + gain * (angles[:, i] - middle[i])
+        ahead = angles[:, 0] - middle[0]
+        ahead = ahead / np.abs(ahead).max()
+        pose[f"curl_{s}"] = pose[f"curl_{s}"] * (1 - .10 * ahead)[:, None]  # eases open as it swings forward
+        if medial:
+            pose[f"arm_{s}"][:, 3] = medial[0] + (medial[1] - medial[0]) * (.5 + .5 * ahead)
 
 
 def travel(rig, *, stride, seconds, stance, roll, width, bob, heading=(0, -1), toe_out=5, stagger=0., arrival=.25, drop=.1, push=.35, extension=MAX_EXTENSION):
@@ -140,7 +148,7 @@ def strafe(rig, cap, sign):
     pose["chest"][:, 2] += 5 * sign
     pose["chest"][:, 1] += 2 * sign
     pose["chest"][:, 0] += 2
-    swing_arms(pose, side, t, flex=(-1, .8), abduct=(12, .5), elbow=(26, .7))
+    swing_arms(pose, side, t, flex=(-1, .8), abduct=(13, .5), elbow=(26, .7))
     return finish()
 
 
@@ -157,8 +165,8 @@ def run(rig, cap):
     pose["pelvis"][:, 2] -= 6 * np.cos(2 * np.pi * (t + .02))
     pose["chest"][:, 0] += 8
     pose["head"][:, 0] += 3
-    swing_arms(pose, jog, t + .05, flex=(-25, .75), abduct=(24, .2), elbow=(88, 2.2))
-    tighten(pose, 3.1)
+    swing_arms(pose, jog, t + .05, flex=(-25, .75), abduct=(18, .2), elbow=(88, 2.2), medial=(6, 26))
+    tighten(pose, 2.1)
     return finish()
 
 
@@ -175,13 +183,15 @@ def sprint(rig, cap):
     pose["pelvis"][:, 2] -= 8 * np.cos(2 * np.pi * (t + .02))
     pose["chest"][:, 0] += 15
     pose["head"][:, 0] += 6
-    swing_arms(pose, fast, t, flex=(-26, 1), abduct=(24, .3), elbow=(90, 2.2))
-    tighten(pose, 3)
+    swing_arms(pose, fast, t, flex=(-26, 1), abduct=(18, .3), elbow=(90, 2.2), medial=(6, 26))
+    tighten(pose, 2.05)
     return finish()
 
 
 def tighten(pose, gain):
+    """Loose running fists, palms facing each other."""
     for s in SIDES:
+        pose[f"hand_{s}"][:, 0] -= 28
         pose[f"curl_{s}"] = pose[f"curl_{s}"] * gain
 
 
@@ -292,7 +302,7 @@ def turn(rig, cap, sign):
     pose["chest"] += [0, 0, sign * lead * .35]
     for s, side in SIDES.items():
         pose[f"arm_{s}"][:, 0] += 5 * side * sign * np.sin(wave - .6) - 3 * side * sign
-        pose[f"arm_{s}"][:, 1] += 2
+        pose[f"arm_{s}"][:, 1] += 3
     pose["hip"][:, 2] = np.min(highest_hip(rig, pose) - .006 * k * np.cos(2 * wave)) + .006 * k * np.cos(2 * wave)
     return pose
 

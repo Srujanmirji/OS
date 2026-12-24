@@ -189,7 +189,8 @@ def lounge(room):
         fur.table(room, 1.1, .6, .38, finish="Oak")
         with room.at((-.14, .02, .38), .2):
             things.tray(room)
-        fur.stack(room, .32, 0, .38, 7, 3)
+        with room.at((.33, .02, .38), -.2):
+            fur.stack(room, 0, 0, 0, 7, 3)
     with room.at((1.78, -3.66, 0)):
         fit.floor_lamp(room, 1.62, 46, finish="Black metal", avatar=True)
     with room.at((-1.95, -1.95, 0), math.pi * .72):
@@ -199,8 +200,9 @@ def lounge(room):
 
 
 def lights(room):
-    room.area(GAME(2.9, 1.55, .35), GAME(0, .6, .35), (2.4, 2.0), 46, (.36, .52, 1), avatar=True)
-    room.area(GAME(2.9, 1.55, 3.85), GAME(0, .6, 3.85), (1.2, 2.0), 20, (.36, .52, 1))
+    # From outside, so that the frames and the curtains shade it
+    room.area(GAME(3.4, 1.7, .35), GAME(0, .5, .35), (2.6, 2.3), 62, (.36, .52, 1), avatar=True)
+    room.area(GAME(3.4, 1.7, 3.85), GAME(0, .5, 3.85), (1.3, 2.3), 28, (.36, .52, 1))
     fit.downlight(room, 0, 1.0, 44, 112, avatar=True, key=True)
     for x, y, power in ((-1.7, 2.9, 17), (2.0, .3, 17), (-1.7, -.6, 17), (1.5, -2.0, 24), (-1.0, -2.8, 34)):
         fit.downlight(room, x, y, power, 95)

@@ -32,7 +32,15 @@ export function StudioArrival({ high }: { high: boolean }) {
   return null;
 }
 
-/** The baked room. `greybox` stands in for its furniture if the files never come. */
+function Arrived({ high }: { high: boolean }) {
+  const [first] = useState(high);
+  use(loadRoom(room, first));
+  return null;
+}
+
+const ignore = () => undefined;
+
+/** The baked room. `greybox` stands in for its furniture until the files come, or for good if they never do. */
 export function StudioRoom({ high, greybox, onFailure }: { high: boolean; greybox: ReactNode; onFailure: () => void }) {
   const [failed, setFailed] = useState(false);
   const shell = useRef<Group>(null);
@@ -42,9 +50,9 @@ export function StudioRoom({ high, greybox, onFailure }: { high: boolean; greybo
         <group ref={shell}>
           <RoomShell room={room} high={high} onFailure={() => { setFailed(true); onFailure(); }} />
         </group>
-        {high && !failed && <StudioAsset fallback={null} onFailure={() => undefined}><StudioGlass room={room} shell={shell} /></StudioAsset>}
+        {high && !failed && <StudioAsset fallback={null} onFailure={ignore}><StudioGlass room={room} shell={shell} /></StudioAsset>}
       </group>
-      {failed && greybox}
+      {failed ? greybox : <StudioAsset fallback={greybox} onFailure={ignore}><Arrived high={high} /></StudioAsset>}
     </>
   );
 }

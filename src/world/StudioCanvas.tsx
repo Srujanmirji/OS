@@ -103,7 +103,7 @@ function Room({ interaction, high, onPropFailure }: { interaction: Interaction; 
   return (
     <>
       <pointLight ref={spill} position={[0, 1.18, -1.37]} color="#b3d4ff" intensity={0} distance={1.55} />
-      <StudioRoom high={high} greybox={blocks.map(renderBlock)} onFailure={onPropFailure} />
+      <StudioRoom high={high} greybox={blocks.filter(({ material }) => material !== 'wall' && material !== 'floor').map(renderBlock)} onFailure={onPropFailure} />
       <StudioProps interaction={interaction} events={pcEvents} onFailure={onPropFailure} />
       <RigidBody type="fixed" colliders={false}>
         {colliders.map(({ name, position, size: [x, y, z] }) => (

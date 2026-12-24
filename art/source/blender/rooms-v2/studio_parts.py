@@ -62,7 +62,7 @@ def framed(room, cell, x, z, width, height, frame="Black metal", mount="#ddd6c8"
 
 def steel_window(room, x, z, width, height, wall_tint):
     """A tall black steel window, four lights wide, with a deep oak sill to sit on."""
-    reveal(room, x, z, width, height, tint=wall_tint)
+    reveal(room, x, z, width, height, "Wall paint", wall_tint)
     y, bar, outer = OUTER - .03, .034, .05
     options = dict(omit="back")
     with room.lightmap(.5):

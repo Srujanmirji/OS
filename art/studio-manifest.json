@@ -15,14 +15,14 @@
       "clips": [],
       "origin": "Centre of the whole room, 1.5 m behind the origin of src/world/room.ts, Y=0",
       "dimensions": [6, 3, 8],
-      "bytes": 900972,
-      "triangles": 64440,
+      "bytes": 901152,
+      "triangles": 64464,
       "meshDraws": 29,
       "textureMaxPx": 2560,
       "low": {
         "glbPath": "art/exports/rooms/studio/low.glb",
-        "bytes": 437152,
-        "triangles": 20790,
+        "bytes": 437904,
+        "triangles": 20814,
         "meshDraws": 29
       }
     },

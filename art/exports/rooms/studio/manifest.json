@@ -262,8 +262,8 @@
   {
    "kind": "spot",
    "position": [
-    2.9,
-    1.55,
+    3.4,
+    1.7,
     -1.15
    ],
    "color": [
@@ -271,10 +271,10 @@
     0.52,
     1
    ],
-   "candela": 14.642,
+   "candela": 19.735,
    "target": [
     0,
-    0.6,
+    0.5,
     -1.15
    ],
    "angle": 1.309,
@@ -480,7 +480,7 @@
  "tiers": {
   "high": {
    "lightmap": 2048,
-   "texelsPerMetre": 88.4
+   "texelsPerMetre": 86.2
   },
   "low": {
    "lightmap": 1024,

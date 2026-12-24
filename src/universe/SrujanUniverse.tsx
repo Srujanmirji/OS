@@ -210,6 +210,8 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
 
   function finishEntering(walk: boolean) {
     if (!entering) return;
+    // The Skip button goes away. Focus that was on it returns to the view.
+    if (document.activeElement === primary.current) viewport.current?.focus({ preventScroll: true });
     move(entering, true, walk);
   }
   useEffect(() => { finish.current = finishEntering; });

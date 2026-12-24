@@ -160,7 +160,7 @@ export function makeEntranceCamera() {
       toWorld(id, x, now.y + CHEST + height, depth, eye);
       toWorld(id, now.x, now.y + CHEST, now.z, focus);
       const held = door.kind === 'swing' ? handleAt(door, 0).x : 0;
-      toWorld(id, mix(now.x, mix(held, door.passX, after), 0.6), door.floor + 1.32, door.leaves[0]!.hinge[1] - 0.4, target);
+      toWorld(id, mix(now.x, mix(held, door.passX, after), isTall ? 0.25 : 0.6), door.floor + 1.32, door.leaves[0]!.hinge[1] - 0.4, target);
       camera.position.copy(eye);
       goal.setFromRotationMatrix(aim.lookAt(eye, target.lerp(focus, 0.35 * (1 - after)), UP));
       camera.quaternion.slerpQuaternions(from, goal, share);

@@ -36,9 +36,11 @@ Orange (`#ff6a00`) belongs to the signs. Lamps are amber. Nothing else on a faca
 | Each building | 25,000 | 8,000 | 12 |
 | Grounds: plaza, trees, street furniture and city | 110,000 | 34,000 | 17 |
 
-The whole campus must stay within 180k / 60k triangles, 60 draws and a 7 MB download. The current figures are in `art/universe-manifest.json`; only about 0.4 MB and 2,000 High triangles are left, so **do not add finishes or textures without removing others.**
+The whole campus must stay within 180k / 60k triangles, 60 draws and a 7 MB download. The current figures are in `art/universe-manifest.json`; only about 0.3 MB, 2,000 High triangles and two draws are left, so **do not add finishes or textures without removing others.**
 
 High draws `Core` + `HighOnly`; Low draws `Core` + `LowOnly`. Bevelled boxes, tubes and turned parts create both versions themselves. Put parts that Low can lose inside `with m.high():`. A plain part lands in `Core`. The sample bay draws 33% of its triangles in Low, which is just enough at full budget, so check the Low count early.
+
+**Moving doors.** Build a leaf inside `with m.leaf("Name_Leaf", hinge):`, or pass `opens` to `m.door()`. The export gives it a `Name_Leaf_High` and a `Name_Leaf_Low` node with the origin on the hinge. Each finish on a leaf costs a draw. Hinges and handles are repeated in `src/universe/entrance.ts`, and the check script compares them.
 
 ## Working
 

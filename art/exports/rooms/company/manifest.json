@@ -641,11 +641,11 @@
  "tiers": {
   "high": {
    "lightmap": 2048,
-   "texelsPerMetre": 47.5
+   "texelsPerMetre": 47.6
   },
   "low": {
    "lightmap": 1024,
-   "texelsPerMetre": 22.3
+   "texelsPerMetre": 22.4
   }
  },
  "licences": {

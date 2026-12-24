@@ -3,6 +3,7 @@ import math
 import random
 
 from architecture import casing, reveal
+from mesh import linear
 
 # The panorama of company_city.py: degrees left of the far wall, and degrees of elevation.
 CITY_LEFT, CITY_RIGHT, CITY_LOW, CITY_HIGH = 160, -70, -42, 24
@@ -159,13 +160,18 @@ def carpet_tiles(room, x0, y0, columns, rows, tint=("#838b94", "#7a828b", "#8b93
     """Half-metre tiles laid with their pile turned, a hand's breadth lighter or darker, inside a steel edge."""
     rng, tile = random.Random(seed), room.tile("Carpet")
     z = .007
+    corners, uvs, shades = [], [], []
+    for i in range(columns):
+        for j in range(rows):
+            x, y, turn, shift = x0 + i * size, y0 + j * size, (i + j) % 2, rng.random()
+            square = [(x, y, z), (x + size, y, z), (x + size, y + size, z), (x, y + size, z)]
+            corners += square
+            uvs += [((b if turn else a) / tile + shift, (a if turn else b) / tile) for a, b, _ in square]
+            shades += [linear(rng.choice(tint))] * 4
     with room.lightmap(.8):
-        for i in range(columns):
-            for j in range(rows):
-                x, y, turn, shift = x0 + i * size, y0 + j * size, (i + j) % 2, rng.random()
-                corners = [(x, y, z), (x + size, y, z), (x + size, y + size, z), (x, y + size, z)]
-                flat = [((b if turn else a) / tile + shift, (a if turn else b) / tile) for a, b, _ in corners]
-                room.quad("Carpet", *corners, uvs=flat, tint=rng.choice(tint))
+        # One part, so that the carpet is one lightmap chart: tiles with their own charts show dark light at their joints.
+        room.add("Carpet", corners, [tuple(range(k, k + 4)) for k in range(0, len(corners), 4)], uvs=uvs)
+        room.groups["Carpet"].tints[-len(shades):] = shades
         x1, y1 = x0 + columns * size, y0 + rows * size
         for at, long in ((((x0 + x1) / 2, y0, z / 2), (x1 - x0 + .02, .012, z + .002)), (((x0 + x1) / 2, y1, z / 2), (x1 - x0 + .02, .012, z + .002)),
                          ((x0, (y0 + y1) / 2, z / 2), (.012, y1 - y0, z + .002)), ((x1, (y0 + y1) / 2, z / 2), (.012, y1 - y0, z + .002))):

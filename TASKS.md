@@ -415,6 +415,15 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - RESOLVED — An independent review found the camera pressed against the avatar at the LinkedIn sign, a title card that replayed after closing a board, and a phone arrival with no whole contact object. Email and both signs now share the centre of the Contact room, inside the view of a 375px screen, and no reading spot there has furniture between the avatar and the camera.
 - OPEN — A 375x812 screen sees about 36 degrees across, so Institute and Company still arrive with only the boards nearest the centre in view.
 
+### Srujan Universe U12 walking through the door
+
+- [x] Split the door leaves into their own hinged nodes in both qualities, with the closed look unchanged.
+- [x] Walk, reach, open and step through at all four buildings, with a skip, and a shorter walk out. See [ADR 0014](docs/decisions/0014-walking-through-the-door.md).
+- PASS — High 177,861 triangles in 58 draws, Low 56,864 in 55, 6.68 MB. The avatar file is unchanged.
+- PASS — `scripts/check-entrance.mjs`: planned time from the usual spot is 2.7 s at the Institute, 2.0 s at the Company and 2.2 s at the Workshop and Contact. He keeps at least 0.25 m from the leaf, measured from his centre line, and the handle stays within reach while he holds it.
+- PASS — `tests/entrance.spec.ts` in Chrome: all four doors, four ways to skip, reduced motion, travelling away, a hidden page, leaving halfway, and room files that fail or arrive late.
+- OPEN — Owner review, physical phone, Safari and Firefox.
+
 ### Srujan Universe U9 textured campus
 
 - [x] Rebuild the four buildings, the plaza and the surrounding city in Blender with tiled textures. See the [style guide](art/source/blender/campus-v2/STYLE.md) and [captures](docs/reviews/campus-v2/).

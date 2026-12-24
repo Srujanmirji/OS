@@ -32,7 +32,7 @@ function smoked(context: CanvasRenderingContext2D, width: number, height: number
   const pitch = 13;
   const solid = height - stripes * pitch;
   context.clearRect(0, 0, width, height);
-  context.fillStyle = 'rgba(17, 19, 25, .90)';
+  context.fillStyle = 'rgba(17, 19, 25, .96)';
   context.fillRect(0, 0, width, solid);
   for (let i = 0; i < stripes; i += 1) context.fillRect(0, solid + i * pitch + 3 + i * 0.4, width, pitch - 3 - i);
 }

@@ -14,11 +14,14 @@ const VERTEX = /* glsl */ `
   varying vec2 vUv;
   void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`;
 
-type Look = { radius: number; occlusion: number; bloom: number; threshold: number; reach: number };
+type Look = { radius: number; occlusion: number; bloom: number; threshold: number; reach: number; thickness: number };
 
-/** `reach` is the depth in metres past which occlusion has faded into the air. */
-export const PLAZA_LOOK: Look = { radius: 0.9, occlusion: 1, bloom: 0.11, threshold: 1, reach: 38 };
-export const STUDIO_LOOK: Look = { radius: 0.42, occlusion: 0.9, bloom: 0.11, threshold: 0.95, reach: 30 };
+/**
+ * `reach` is the depth in metres past which occlusion has faded into the air. `thickness` is how deep a thing in
+ * front is taken to be: a metre would let the visitor's legs smudge the paving well behind them.
+ */
+export const PLAZA_LOOK: Look = { radius: 0.9, occlusion: 1, bloom: 0.11, threshold: 1, reach: 38, thickness: 0.3 };
+export const STUDIO_LOOK: Look = { radius: 0.42, occlusion: 0.9, bloom: 0.11, threshold: 0.95, reach: 30, thickness: 1 };
 /** Exhibit boards are lit past white, so only the fittings themselves may bloom. */
 export const ROOM_LOOK: Look = { ...STUDIO_LOOK, bloom: 0.07, threshold: 2.8 };
 
@@ -84,15 +87,15 @@ function makeChain(gl: WebGLRenderer, scene: Scene, camera: Camera) {
       if (next.x !== frame.width || next.y !== frame.height) {
         frame.setSize(next.x, next.y);
         lit.setSize(next.x, next.y);
-        occlusion.setSize(Math.ceil(next.x / 2), Math.ceil(next.y / 2));
-        // Bloom is soft, so it gains nothing from a dense screen.
+        // Both of these are soft, so they gain nothing from a dense screen.
         const density = Math.max(1, gl.getPixelRatio());
+        occlusion.setSize(Math.ceil(next.x / 2 / density), Math.ceil(next.y / 2 / density));
         bloom.setSize(next.x / density, next.y / density);
       }
       gl.setRenderTarget(frame);
       gl.render(scene, camera);
 
-      occlusion.updateGtaoMaterial({ radius: look.radius, distanceExponent: 1.4, thickness: 1, scale: 1.15, samples: 8, distanceFallOff: 1 });
+      occlusion.updateGtaoMaterial({ radius: look.radius, distanceExponent: 1.4, thickness: look.thickness, scale: 1.15, samples: 8, distanceFallOff: 1 });
       occlusion.render(gl, lit, frame, 0, false);
 
       uniforms.amount.value = look.occlusion;

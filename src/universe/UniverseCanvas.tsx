@@ -46,13 +46,6 @@ const FOV = 52;
 const UP = new Vector3(0, 1, 0);
 /** The controller keeps the body about this far off its colliders. */
 const CONTROLLER_GAP = 0.02;
-const plumb = new Raycaster(new Vector3(), new Vector3(0, -1, 0), 0, 1);
-
-/** Height of the drawn ground here. The collider is one flat sheet, but the slabs stand over it and the asphalt lies below. */
-function groundAt(x: number, z: number) {
-  plumb.ray.origin.set(x, 0.5, z);
-  return plumb.intersectObjects(wetStone.ground, false)[0]?.point.y ?? 0;
-}
 // The drawn body never trails the physics by more than a step, which is well under this.
 const TELEPORT_GAP = 0.25;
 const CAMERA_RADIUS = 0.2;
@@ -504,7 +497,7 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
     facing.current = stepFacing(facing.current, facingGoal(facing.current.yaw, vx, vz, way.x, way.z), speed, turnDelta);
     avatar.rotation.y = facing.current.yaw;
     // The body drifts a centimetre within its gap as it walks, so stand him on the ground itself.
-    const ground = room.current ? ROOM_FLOOR : groundAt(p.x, p.z);
+    const ground = room.current ? ROOM_FLOOR : wetStone.heightAt(p.x, p.z);
     footing.current = snapCamera.current || Math.abs(ground - footing.current) > 1 ? ground : damp(footing.current, ground, 16, dt);
     avatar.position.y = footing.current - p.y;
 

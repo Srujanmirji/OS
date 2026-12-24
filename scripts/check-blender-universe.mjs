@@ -3,10 +3,11 @@ import console from 'node:console';
 import { readFile, readdir } from 'node:fs/promises';
 import process from 'node:process';
 import { URL } from 'node:url';
-import { Box3, Vector3 } from 'three';
+import { Box3, Raycaster, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { buildings, doorstep, lamps } from '../src/universe/buildings.ts';
+import { makeHeightAt } from '../src/universe/ground.ts';
 
 const root = new URL('../', import.meta.url);
 const text = async (path) => JSON.parse(await readFile(new URL(path, root), 'utf8'));
@@ -108,6 +109,21 @@ for (const { name, position, half, yaw } of [...obstacles, ...lamps.map(([x, z])
     const across = Math.abs(dx * Math.cos(yaw) - dz * Math.sin(yaw));
     const along = Math.abs(dx * Math.sin(yaw) + dz * Math.cos(yaw));
     assert.ok(across > half[0] + REACH || along > half[2] + REACH, `The ${name} at ${position} blocks ${x.toFixed(1)}, ${z.toFixed(1)}.`);
+  }
+}
+
+// The game looks the ground's height up instead of casting a ray, so both must agree wherever a foot can land.
+for (const tier of Object.keys(TIERS)) {
+  const ground = [];
+  inTier(tier, (node) => { if (materials[node.material.name].ground) ground.push(node); });
+  const heightAt = makeHeightAt(ground);
+  const plumb = new Raycaster(new Vector3(), new Vector3(0, -1, 0), 0, 1);
+  for (let x = -39.63; x < 40; x += 1.37) {
+    for (let z = -39.71; z < 40; z += 1.31) {
+      plumb.ray.origin.set(x, 0.5, z);
+      const height = plumb.intersectObjects(ground, false)[0]?.point.y ?? 0;
+      assert.ok(Math.abs(heightAt(x, z) - height) < 1e-6, `The ground is ${height} m at ${x.toFixed(2)}, ${z.toFixed(2)}, not ${heightAt(x, z)} (${tier}).`);
+    }
   }
 }
 

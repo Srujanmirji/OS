@@ -1,16 +1,17 @@
 import { useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useLayoutEffect, useMemo } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import {
   AdditiveBlending, BackSide, BoxGeometry, CircleGeometry, Color, HalfFloatType,
   InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, NoBlending, PerspectiveCamera,
   PlaneGeometry, PMREMGenerator, Scene, ShaderMaterial, SphereGeometry, Vector3, WebGLRenderTarget,
 } from 'three';
-import type { Texture, WebGLRenderer } from 'three';
+import type { DirectionalLight, Texture, WebGLRenderer } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { AFTERGLOW, air, makeNoise, MOON, SKY } from './atmosphere';
 import { drawsInSoftware } from '../world/gpu';
 import { buildings, doorstep, lamps } from './buildings';
 import { wetStone } from './campusMaterials';
+import { StillShadows } from './StillShadows';
 
 const SKY_RADIUS = 130;
 const LANTERN = 3.5;
@@ -148,16 +149,18 @@ function Lamps({ lit, plain }: { lit: boolean; plain: boolean }) {
 
 export function Dusk({ high, reducedMotion }: { high: boolean; reducedMotion: () => boolean }) {
   const plain = useThree(({ gl }) => drawsInSoftware(gl));
+  const moon = useRef<DirectionalLight>(null);
   return (
     <>
       {plain ? <fog attach="fog" args={['#3a3040', 24, 170]} /> : <fogExp2 attach="fog" args={['#cfd3ea', 0.0095]} />}
       <Sky probe={high} reducedMotion={reducedMotion} />
       <hemisphereLight args={high ? ['#7d92cc', '#3b3036', 0.6] : ['#8296d0', '#4c3a38', 1.7]} />
       <directionalLight
-        position={MOON} color="#a9bcff" intensity={high ? 1.15 : 1.25}
+        ref={moon} position={MOON} color="#a9bcff" intensity={high ? 1.15 : 1.25}
         castShadow={high} shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.05} shadow-radius={4}
         shadow-camera-left={-28} shadow-camera-right={28} shadow-camera-top={28} shadow-camera-bottom={-28} shadow-camera-far={80}
       />
+      {high && <StillShadows light={moon} />}
       {!plain && <directionalLight position={[AFTERGLOW.x * 30, 7, AFTERGLOW.z * 30]} color="#ffab8a" intensity={0.55} />}
       <Lamps lit={high} plain={plain} />
       {high && buildings.map((building) => {
@@ -226,7 +229,7 @@ export function WetStoneMirror() {
   }, [streaks, target]);
 
   useFrame(({ gl, scene, camera }) => {
-    const { ground } = wetStone;
+    const { ground, tiers: { high: fine, low: coarse } } = wetStone;
     if (!ground.length) return;
     const { camera: below, direction } = mirror;
     camera.updateMatrixWorld();
@@ -241,6 +244,8 @@ export function WetStoneMirror() {
 
     const previous = gl.getRenderTarget();
     const updateShadows = gl.shadowMap.autoUpdate;
+    // Streaks and ripples hide the finer leaves and mouldings, which are most of the campus.
+    if (fine && coarse) [fine.visible, coarse.visible] = [false, true];
     for (const mesh of ground) mesh.visible = false;
     gl.shadowMap.autoUpdate = false;
     gl.setRenderTarget(target);
@@ -250,6 +255,7 @@ export function WetStoneMirror() {
     gl.setRenderTarget(previous);
     gl.shadowMap.autoUpdate = updateShadows;
     for (const mesh of ground) mesh.visible = true;
+    if (fine && coarse) [fine.visible, coarse.visible] = [true, false];
   });
   return null;
 }

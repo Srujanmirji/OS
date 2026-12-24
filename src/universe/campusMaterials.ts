@@ -1,5 +1,5 @@
 import { Matrix4 } from 'three';
-import type { Mesh, Texture, WebGLProgramParametersWithUniforms } from 'three';
+import type { Mesh, Object3D, Texture, WebGLProgramParametersWithUniforms } from 'three';
 import { air, HORIZON } from './atmosphere';
 import { buildingById, buildings, doorstep, lamps } from './buildings';
 
@@ -15,6 +15,10 @@ export const wetStone = {
   /** 1 while the mirror pass runs; 0 works out a simpler reflection from the layout. */
   mirrored: { value: 0 },
   ground: [] as Mesh[],
+  /** The parts of the campus that only one quality draws. The mirror borrows the lighter set. */
+  tiers: { high: null as Object3D | null, low: null as Object3D | null },
+  /** Height of the drawn ground. The collider is one flat sheet, but the slabs stand over it and the asphalt lies below. */
+  heightAt: (() => 0) as (x: number, z: number) => number,
 };
 /** 1 on Low, which has no lamp or door lights, so the shaders add their pools themselves. */
 export const baked = { value: 0 };

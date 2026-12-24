@@ -10,6 +10,7 @@ import { createAnimator } from '../character/animator';
 import type { Animator, AvatarPose } from '../character/animator';
 import { clamp } from '../character/locomotion';
 import { timing } from '../interactions/sequence';
+import { MOVING_CASTER } from '../universe/shadowLayers';
 import { AVATAR_FRAME } from './avatar-fit';
 
 // The GLB names its maps by relative path, because the site's CSP allows no blob: or data: images.
@@ -60,7 +61,11 @@ export function AnimatedAvatar({ pose }: { pose: AvatarSample }) {
   const { scene, animations } = useLoader(GLTFLoader, avatarUrl, useAvatarFiles);
   const avatar = useMemo(() => {
     const result = clone(scene);
-    result.traverse((node) => { if (node instanceof Mesh) node.castShadow = node.receiveShadow = true; });
+    result.traverse((node) => { 
+      if (!(node instanceof Mesh)) return;
+      node.castShadow = node.receiveShadow = true;
+      node.layers.enable(MOVING_CASTER);
+    });
     return result;
   }, [scene]);
   const animator = useRef<Animator | null>(null);

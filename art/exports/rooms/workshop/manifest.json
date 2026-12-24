@@ -1,0 +1,936 @@
+{
+ "id": "workshop",
+ "size": [
+  12,
+  5.6,
+  17
+ ],
+ "solids": [
+  {
+   "half": [
+    0.11,
+    2.06,
+    0.1
+   ],
+   "position": [
+    -5.885,
+    2.06,
+    6.35
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    0.11,
+    2.06,
+    0.1
+   ],
+   "position": [
+    5.885,
+    2.06,
+    6.35
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    0.11,
+    2.06,
+    0.1
+   ],
+   "position": [
+    -5.885,
+    2.06,
+    3.5
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    0.11,
+    2.06,
+    0.1
+   ],
+   "position": [
+    5.885,
+    2.06,
+    3.5
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    0.11,
+    2.06,
+    0.1
+   ],
+   "position": [
+    -5.885,
+    2.06,
+    0.65
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    0.11,
+    2.06,
+    0.1
+   ],
+   "position": [
+    5.885,
+    2.06,
+    0.65
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    0.11,
+    2.06,
+    0.1
+   ],
+   "position": [
+    -5.885,
+    2.06,
+    -2.2
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    0.11,
+    2.06,
+    0.1
+   ],
+   "position": [
+    5.885,
+    2.06,
+    -2.2
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    0.11,
+    2.06,
+    0.1
+   ],
+   "position": [
+    -5.885,
+    2.06,
+    -5.05
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    0.11,
+    2.06,
+    0.1
+   ],
+   "position": [
+    5.885,
+    2.06,
+    -5.05
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    0.11,
+    2.06,
+    0.1
+   ],
+   "position": [
+    -5.885,
+    2.06,
+    -7.9
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    0.11,
+    2.06,
+    0.1
+   ],
+   "position": [
+    5.885,
+    2.06,
+    -7.9
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    2.18,
+    1.52,
+    0.15
+   ],
+   "position": [
+    -3.1074,
+    1.52,
+    0.1709
+   ],
+   "turn": 0.25
+  },
+  {
+   "half": [
+    2.18,
+    1.52,
+    0.15
+   ],
+   "position": [
+    3.1089,
+    1.52,
+    -1.6787
+   ],
+   "turn": -0.3
+  },
+  {
+   "half": [
+    2.18,
+    1.52,
+    0.15
+   ],
+   "position": [
+    -2.7574,
+    1.52,
+    -4.6791
+   ],
+   "turn": 0.25
+  },
+  {
+   "half": [
+    0.36,
+    0.44,
+    1.2
+   ],
+   "position": [
+    -5.63,
+    0.44,
+    4.95
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    0.17,
+    0.31,
+    0.17
+   ],
+   "position": [
+    -5.58,
+    0.31,
+    3.33
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    0.36,
+    0.44,
+    1.15
+   ],
+   "position": [
+    -5.63,
+    0.44,
+    -0.93
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    0.17,
+    0.31,
+    0.17
+   ],
+   "position": [
+    -5.58,
+    0.31,
+    0.62
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    0.36,
+    0.44,
+    1.3
+   ],
+   "position": [
+    5.63,
+    0.44,
+    4.925
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    0.18,
+    0.3,
+    0.18
+   ],
+   "position": [
+    4.65,
+    0.3,
+    4.575
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    0.36,
+    0.44,
+    1.2
+   ],
+   "position": [
+    5.63,
+    0.44,
+    2.075
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    0.23,
+    1.04,
+    0.95
+   ],
+   "position": [
+    5.77,
+    1.04,
+    -3.625
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    0.23,
+    1.04,
+    0.95
+   ],
+   "position": [
+    5.77,
+    1.04,
+    -6.475
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    0.23,
+    1.04,
+    0.95
+   ],
+   "position": [
+    -5.77,
+    1.04,
+    -6.475
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    0.175,
+    1.05,
+    0.88
+   ],
+   "position": [
+    -5.825,
+    1.05,
+    -3.6
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    0.5,
+    0.5,
+    0.4
+   ],
+   "position": [
+    5.22,
+    0.5,
+    7.52
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    0.22,
+    0.4,
+    0.4
+   ],
+   "position": [
+    -5.62,
+    0.4,
+    7.35
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    0.17,
+    1,
+    0.25
+   ],
+   "position": [
+    -5.82,
+    1,
+    7.85
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    0.525,
+    0.95,
+    0.25
+   ],
+   "position": [
+    4.97,
+    0.95,
+    -8.2
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    0.33,
+    0.25,
+    0.26
+   ],
+   "position": [
+    3.75,
+    0.25,
+    -8.08
+   ],
+   "turn": 0
+  },
+  {
+   "half": [
+    1.4,
+    0.37,
+    1.4
+   ],
+   "position": [
+    0.7,
+    0.37,
+    -6.9
+   ],
+   "turn": 0
+  }
+ ],
+ "spots": {
+  "vision3d aisle": {
+   "position": [
+    -0.925,
+    0,
+    3.4634
+   ],
+   "radius": 2.6,
+   "yaw": 0.25
+  },
+  "vision3d near": {
+   "position": [
+    -1.5683,
+    0,
+    0.9442
+   ],
+   "radius": 1.35,
+   "yaw": 0.25
+  },
+  "vision3d far": {
+   "position": [
+    -3.7444,
+    0,
+    1.3141
+   ],
+   "radius": 1.5,
+   "yaw": 0.25
+  },
+  "trust-analyzer aisle": {
+   "position": [
+    0.7646,
+    0,
+    1.5006
+   ],
+   "radius": 2.6,
+   "yaw": -0.3
+  },
+  "trust-analyzer near": {
+   "position": [
+    1.533,
+    0,
+    -0.9833
+   ],
+   "radius": 1.35,
+   "yaw": -0.3
+  },
+  "trust-analyzer far": {
+   "position": [
+    3.6879,
+    0,
+    -0.5051
+   ],
+   "radius": 1.5,
+   "yaw": -0.3
+  },
+  "tanvo aisle": {
+   "position": [
+    -0.575,
+    0,
+    -1.3866
+   ],
+   "radius": 2.6,
+   "yaw": 0.25
+  },
+  "tanvo near": {
+   "position": [
+    -1.2183,
+    0,
+    -3.9058
+   ],
+   "radius": 1.35,
+   "yaw": 0.25
+  },
+  "tanvo far": {
+   "position": [
+    -3.3944,
+    0,
+    -3.5359
+   ],
+   "radius": 1.5,
+   "yaw": 0.25
+  },
+  "srujan-os aisle": {
+   "position": [
+    0.1,
+    0,
+    -5.12
+   ],
+   "radius": 1.8,
+   "yaw": 0
+  }
+ },
+ "prints": {
+  "Exit": {
+   "position": [
+    0,
+    2.86,
+    8.489
+   ],
+   "yaw": 3.14159,
+   "width": 1.28,
+   "height": 0.4
+  },
+  "vision3d header": {
+   "position": [
+    -3.0801,
+    2.68,
+    0.278
+   ],
+   "yaw": 0.25,
+   "width": 4.12,
+   "height": 0.56
+  },
+  "vision3d cover": {
+   "position": [
+    -3.6654,
+    1.43,
+    0.4311
+   ],
+   "yaw": 0.25,
+   "width": 2.75,
+   "height": 1.71875
+  },
+  "vision3d phone": {
+   "position": [
+    -1.6501,
+    1.43,
+    -0.0835
+   ],
+   "yaw": 0.25,
+   "width": 0.82,
+   "height": 1.7747142857142855
+  },
+  "vision3d back": {
+   "position": [
+    -1.7217,
+    2.67,
+    -0.364
+   ],
+   "yaw": -2.89159,
+   "width": 1.17,
+   "height": 0.5
+  },
+  "trust-analyzer header": {
+   "position": [
+    3.0762,
+    2.68,
+    -1.5731
+   ],
+   "yaw": -0.3,
+   "width": 4.12,
+   "height": 0.56
+  },
+  "trust-analyzer cover": {
+   "position": [
+    3.6532,
+    1.43,
+    -1.391
+   ],
+   "yaw": -0.3,
+   "width": 2.75,
+   "height": 1.71875
+  },
+  "trust-analyzer phone": {
+   "position": [
+    1.6661,
+    1.43,
+    -2.0056
+   ],
+   "yaw": -0.3,
+   "width": 0.82,
+   "height": 1.7747142857142855
+  },
+  "trust-analyzer back": {
+   "position": [
+    1.7516,
+    2.67,
+    -2.2822
+   ],
+   "yaw": 2.84159,
+   "width": 1.17,
+   "height": 0.5
+  },
+  "tanvo header": {
+   "position": [
+    -2.7301,
+    2.68,
+    -4.572
+   ],
+   "yaw": 0.25,
+   "width": 4.12,
+   "height": 0.56
+  },
+  "tanvo cover": {
+   "position": [
+    -3.3154,
+    1.43,
+    -4.4189
+   ],
+   "yaw": 0.25,
+   "width": 2.75,
+   "height": 1.71875
+  },
+  "tanvo phone": {
+   "position": [
+    -1.3001,
+    1.43,
+    -4.9335
+   ],
+   "yaw": 0.25,
+   "width": 0.82,
+   "height": 1.7747142857142855
+  },
+  "tanvo back": {
+   "position": [
+    -1.3717,
+    2.67,
+    -5.214
+   ],
+   "yaw": -2.89159,
+   "width": 1.17,
+   "height": 0.5
+  },
+  "srujan-os cover": {
+   "position": [
+    2.08,
+    2.3438,
+    -8.316
+   ],
+   "yaw": 0,
+   "width": 2.7,
+   "height": 1.6875
+  },
+  "srujan-os phone": {
+   "position": [
+    -1.31,
+    2.3441,
+    -8.316
+   ],
+   "yaw": 0,
+   "width": 0.78,
+   "height": 1.6881428571428572
+  },
+  "srujan-os header": {
+   "position": [
+    -0.1,
+    2.345,
+    -8.3145
+   ],
+   "yaw": 0,
+   "width": 1.5,
+   "height": 1.69
+  },
+  "vision3d bench": {
+   "position": [
+    -5.7114,
+    1.2009,
+    4.6489
+   ],
+   "yaw": 1.4708,
+   "width": 0.58,
+   "height": 0.3625
+  },
+  "tanvo bench": {
+   "position": [
+    -5.7118,
+    1.2071,
+    -0.3114
+   ],
+   "yaw": 1.4508,
+   "width": 0.6,
+   "height": 0.375
+  },
+  "trust-analyzer bench": {
+   "position": [
+    5.7323,
+    1.2134,
+    2.024
+   ],
+   "yaw": -1.4908,
+   "width": 0.62,
+   "height": 0.3875
+  }
+ },
+ "anchors": {
+  "vision3d display": {
+   "position": [
+    -1.8404,
+    0,
+    -0.1216
+   ],
+   "yaw": 0.25
+  },
+  "trust-analyzer display": {
+   "position": [
+    1.8581,
+    0,
+    -2.0342
+   ],
+   "yaw": -0.3
+  },
+  "tanvo display": {
+   "position": [
+    -1.4904,
+    0,
+    -4.9716
+   ],
+   "yaw": 0.25
+  },
+  "srujan-os display": {
+   "position": [
+    0.5,
+    0,
+    -8.5
+   ],
+   "yaw": 0
+  },
+  "turntable": {
+   "position": [
+    -5.63,
+    0.933,
+    5.55
+   ],
+   "yaw": 1.5708
+  },
+  "printer": {
+   "position": [
+    -5.656,
+    1.143,
+    4.05
+   ],
+   "yaw": 1.5708
+  }
+ },
+ "lights": [],
+ "finishes": {
+  "Oak": {
+   "color": "#ffffff",
+   "roughness": 0.72,
+   "map": "oak-d",
+   "normalMap": "walnut-n",
+   "armMap": "wood-arm"
+  },
+  "Planks": {
+   "color": "#ffffff",
+   "roughness": 0.82,
+   "map": "planks-d",
+   "normalMap": "planks-n",
+   "armMap": "planks-arm"
+  },
+  "Concrete": {
+   "color": "#ffffff",
+   "roughness": 0.78,
+   "map": "concrete-d",
+   "normalMap": "concrete-n"
+  },
+  "Board-formed concrete": {
+   "color": "#ffffff",
+   "roughness": 0.9,
+   "map": "boardform-d",
+   "normalMap": "boardform-n"
+  },
+  "Steel": {
+   "color": "#a9abad",
+   "roughness": 0.45,
+   "metalness": 0.9,
+   "armMap": "metal-arm"
+  },
+  "Black metal": {
+   "color": "#1d1c1c",
+   "roughness": 0.62,
+   "metalness": 0.35,
+   "armMap": "metal-arm"
+  },
+  "Enamel": {
+   "color": "#ffffff",
+   "roughness": 0.42,
+   "armMap": "metal-arm"
+  },
+  "Plastic": {
+   "color": "#ffffff",
+   "roughness": 0.55
+  },
+  "Ceramic": {
+   "color": "#ffffff",
+   "roughness": 0.28
+  },
+  "Paper": {
+   "color": "#ffffff",
+   "roughness": 0.95
+  },
+  "Bulb": {
+   "color": "#ffd9a6",
+   "glow": 5
+  },
+  "Sign": {
+   "color": "#ffffff",
+   "glow": 1,
+   "exact": true
+  },
+  "Outlook": {
+   "color": "#ffffff",
+   "glow": 0.8,
+   "map": "outlook-d"
+  },
+  "Glass": {
+   "color": "#9fb4bf",
+   "roughness": 0.05,
+   "opacity": 0.12
+  },
+  "Brick": {
+   "color": "#ffffff",
+   "roughness": 0.94,
+   "map": "brick-d",
+   "normalMap": "brick-n"
+  },
+  "Slab": {
+   "color": "#ffffff",
+   "roughness": 0.84,
+   "map": "slab-d",
+   "normalMap": "concrete-n",
+   "normalScale": 0.3,
+   "armMap": "slab-arm"
+  },
+  "Pegboard": {
+   "color": "#ffffff",
+   "roughness": 0.85,
+   "map": "pegboard-d"
+  }
+ },
+ "tiers": {
+  "high": {
+   "lightmap": 2048,
+   "texelsPerMetre": 45.2
+  },
+  "low": {
+   "lightmap": 1024,
+   "texelsPerMetre": 23.3
+  }
+ },
+ "licences": {
+  "boardform-d": {
+   "licence": "CC0-1.0",
+   "source": "https://polyhaven.com/a/concrete_slab_wall"
+  },
+  "boardform-n": {
+   "licence": "CC0-1.0",
+   "source": "https://polyhaven.com/a/concrete_slab_wall"
+  },
+  "brick-d": {
+   "licence": "CC0-1.0",
+   "source": "https://polyhaven.com/a/brushed_concrete"
+  },
+  "brick-n": {
+   "licence": "CC0-1.0",
+   "source": "https://polyhaven.com/a/brushed_concrete"
+  },
+  "concrete-d": {
+   "licence": "CC0-1.0",
+   "source": "https://polyhaven.com/a/brushed_concrete"
+  },
+  "concrete-n": {
+   "licence": "CC0-1.0",
+   "source": "https://polyhaven.com/a/brushed_concrete"
+  },
+  "metal-arm": {
+   "licence": "project",
+   "source": "Generated by art/source/blender/rooms-v2/textures.py"
+  },
+  "oak-d": {
+   "licence": "CC0-1.0",
+   "source": "https://polyhaven.com/a/american_walnut_veneer"
+  },
+  "outlook-d": {
+   "licence": "CC0-1.0",
+   "source": "This project's own campus model, rendered by outlook.py under https://polyhaven.com/a/kloppenheim_07_puresky"
+  },
+  "pegboard-d": {
+   "licence": "project",
+   "source": "Generated by art/source/blender/rooms-v2/workshop_textures.py"
+  },
+  "planks-arm": {
+   "licence": "project",
+   "source": "Generated by art/source/blender/rooms-v2/textures.py"
+  },
+  "planks-d": {
+   "licence": "CC0-1.0",
+   "source": "https://polyhaven.com/a/american_walnut_veneer"
+  },
+  "planks-n": {
+   "licence": "CC0-1.0",
+   "source": "https://polyhaven.com/a/american_walnut_veneer"
+  },
+  "slab-arm": {
+   "licence": "project",
+   "source": "Generated by art/source/blender/rooms-v2/workshop_textures.py"
+  },
+  "slab-d": {
+   "licence": "CC0-1.0",
+   "source": "https://polyhaven.com/a/brushed_concrete"
+  },
+  "walnut-n": {
+   "licence": "CC0-1.0",
+   "source": "https://polyhaven.com/a/american_walnut_veneer"
+  },
+  "wood-arm": {
+   "licence": "project",
+   "source": "Generated by art/source/blender/rooms-v2/textures.py"
+  }
+ }
+}

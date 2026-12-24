@@ -415,5 +415,8 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - PASS — Second review: the signpost no longer covers the Workshop sign, leaves and trunks no longer block or pull in the camera, hedges are solid, and the lawn has mowing stripes and planted beds. The street has sixteen illustrated shops and fuller trees, and the second line on the signs is larger. The check script now fails on low leaves and on a signpost plate in front of a door sign; both checks failed on the previous campus.
 - PASS — All four doors reached with real key presses. A missing campus file or texture falls back to the plain plaza with a message.
 - OPEN — The first-screen stills in `src/app/hero/` still show the old plaza. Recapture them once the lighting and character branches are merged.
-- OPEN — Mirrored lamps and windows still show some grain in the High puddles. That belongs to the lighting work.
+- PASS — Wet stone reflects lamps as smooth streaks. While walking, speckled ground pixels fell from 5.4% to 2.1%, against 1.5% with no reflections at all.
+- PASS — High plaza view: 159 to 131 draws and 619,044 to 361,057 triangles per frame, by drawing still shadows once and mirroring the Low campus. Frame times were not measurable on the busy Mac.
+- PASS — Holding Shift sprints in the plaza at 4.7 m/s, tested in `tests/movement.spec.ts`. There is no touch sprint.
+- PASS — The skyline's lit bands sit in their parapets.
 - OPEN — Playwright suite not run on this branch. Owner review, physical phone, Safari and Firefox are pending.

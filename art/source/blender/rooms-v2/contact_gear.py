@@ -285,7 +285,9 @@ def records(room, width, seed=1, deep=.315, fill=.9):
                 for side in sides:
                     # The quad's order decides which way it faces.
                     a, near, far = (l, 0, deep) if side < 0 else (r, deep, 0)
-                    room.quad("Paper", (a, far, 0), (a, near, 0), (a, near, .312), (a, far, .312), tint=rng.choice(("#2a2f33", "#6e4a34", "#9a9078")))
+                    u0 = rng.randrange(4) / 4
+                    room.quad("Sleeves", (a, far, 0), (a, near, 0), (a, near, .312), (a, far, .312), tint="#a9a49c",
+                              uvs=[(u0 + .01, .01), (u0 + .24, .01), (u0 + .24, .49), (u0 + .01, .49)])
             x, open_side = x + run + gap, gap > .01
 
 

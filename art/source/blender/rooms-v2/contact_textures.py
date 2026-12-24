@@ -145,7 +145,7 @@ def dials():
 def rug():
     wide, tall = 512, 768
     y, x = np.mgrid[0:tall, 0:wide].astype(float)
-    oat, charcoal, rust = (np.array(rgb(c), float) for c in ("#857a66", "#3d3934", "#704535"))
+    oat, charcoal, rust = (np.array(rgb(c), float) for c in ("#7c7466", "#3c3936", "#66463a"))
     base = np.empty((tall, wide, 3))
     base[:] = oat
     span = np.minimum(y, tall - 1 - y)
@@ -156,10 +156,10 @@ def rug():
     rng = np.random.default_rng(12)
     weave = 1 + .09 * np.sin(y * math.pi / 1.5) + .05 * np.sin(x * math.pi / 2)
     # Hand-dyed yarn: every few rows are a little darker or lighter, some only part of the way across.
-    yarn = np.repeat(rng.normal(1, .06, (tall // 2, 1)), 2, 0) * np.repeat(rng.normal(1, .05, (tall, wide // 4)), 4, 1)
+    yarn = np.repeat(rng.normal(1, .025, (tall // 2, 1)), 2, 0) * np.repeat(rng.normal(1, .09, (tall, wide // 4)), 4, 1)
     dye = np.asarray(Image.fromarray((rng.random((64, 3)) * 255).astype(np.uint8)).resize((wide, tall), Image.BICUBIC), float) / 255
     blotch = np.asarray(Image.fromarray((rng.random((12, 8)) * 255).astype(np.uint8)).resize((wide, tall), Image.BICUBIC), float) / 255
-    result = base * (weave * yarn * (1 + (dye - .5) * .2) * (1 + (blotch - .5) * .24))[..., None]
+    result = base * (weave * yarn * (1 + (dye - .5) * .07) * (1 + (blotch - .5) * .2))[..., None]
     save("contact-rug", Image.fromarray(np.clip(result, 0, 255).astype(np.uint8)), 72)
 
 

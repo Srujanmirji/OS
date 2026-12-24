@@ -1,13 +1,14 @@
 import { useFrame } from '@react-three/fiber';
-import { useEffect, useMemo, useRef } from 'react';
+import { use, useDeferredValue, useEffect, useMemo, useRef } from 'react';
 import { ExtrudeGeometry, MeshStandardMaterial, Path, Shape } from 'three';
 import type { Group } from 'three';
 import manifest from '../../../art/exports/rooms/contact/manifest.json' with { type: 'json' };
 import { portfolio } from '../../content/portfolio';
+import { StudioAsset } from '../../world/StudioAsset';
 import { makeSign } from '../sign';
 import { paint, usePrints, write } from './prints';
 import { RoomShell } from './RoomShell';
-import { readManifest } from './shellFiles';
+import { loadRoom, readManifest } from './shellFiles';
 import type { Interior } from './types';
 
 // Modelled and baked by art/source/blender/rooms-v2/contact.py. Move furniture there, not here.
@@ -92,7 +93,9 @@ function makeReel() {
 }
 
 /** The tape machine is the one thing that moves. It stands still for reduced motion. */
-function Reels({ reducedMotion }: { reducedMotion: () => boolean }) {
+function Reels({ high, reducedMotion }: { high: boolean; reducedMotion: () => boolean }) {
+  // Without the machine they would hang in the air, so they wait for the room's files and share their fate.
+  use(loadRoom(room, high));
   const group = useRef<Group>(null);
   const art = useMemo(() => ({
     geometry: makeReel(), material: new MeshStandardMaterial({ color: '#b9b6ae', metalness: 0.75, roughness: 0.38 }),
@@ -114,11 +117,15 @@ function Reels({ reducedMotion }: { reducedMotion: () => boolean }) {
   );
 }
 
+const ignore = () => undefined;
+
 function Scene({ high, reducedMotion }: { high: boolean; reducedMotion: () => boolean }) {
   return (
     <>
       <RoomShell room={room} high={high} prints={usePrints(makePrints)} />
-      <Reels reducedMotion={reducedMotion} />
+      <StudioAsset fallback={null} onFailure={ignore}>
+        <Reels high={useDeferredValue(high)} reducedMotion={reducedMotion} />
+      </StudioAsset>
     </>
   );
 }

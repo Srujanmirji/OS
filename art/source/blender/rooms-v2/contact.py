@@ -3,7 +3,7 @@ the email address on the studio display, between lit signs for the two profiles.
 import math
 import random
 
-from architecture import ceiling, door, floor, outlook, radiator, skirting, slats, socket, switch, wall, window
+from architecture import ceiling, door, outlook, radiator, skirting, slats, socket, switch, wall, window
 import contact_gear as gear
 from contact_desk import TIMBER, desk
 import fittings as fit
@@ -25,6 +25,8 @@ HIDDEN = {"back": [(MIDDLE, .17, 5.8, 3.0), (-3.68, 1.17, .96, 1.46), (3.92, 1.1
           "left": [(.15, 1.17, 1.46, 1.46)], "right": [(1.35, 1.17, 1.46, 1.46)], "front": []}
 KEY = (1, .88, .74)
 FINISHES = {
+    "Sealed planks": {"color": "#ffffff", "roughness": .64, "map": "planks-d", "normalMap": "planks-n", "normalScale": .55, "armMap": "planks-arm", "tile": 2.4,
+                      "use": "oiled boards that mirror the lamps a little"},
     "Sleeves": {"color": "#ffffff", "roughness": .7, "map": "contact-sleeves", "use": "record spines and covers"},
     "Dials": {"color": "#ffffff", "glow": 1, "map": "contact-dials", "use": "meters, level bars and the laptop's screen"},
     "Woven rug": {"color": "#ffffff", "roughness": .97, "map": "contact-rug", "use": "the flat-weave rug"},
@@ -53,7 +55,7 @@ def build(room):
 
 
 def shell(room):
-    floor(room, "Planks", tint="#b9b5b0")
+    boards(room)
     ceiling(room, tint=CEILING)
     for side in ("back", "left", "right", "front"):
         wall(room, side, tint=WALLS, openings=[*HIDDEN[side], *{"left": [WINDOW], "front": [EXIT]}.get(side, ())])
@@ -63,6 +65,14 @@ def shell(room):
         outlook(room, 1.2, 18, -.9)
         socket(room, .75)
         gear.foam(room, .15, 1.15, 3, 3, seed=2)
+
+
+def boards(room):
+    """Like the kit's floor(), which turns boards towards the far wall only for its own finish."""
+    x, y, tile = SIZE[0] / 2 + .3, SIZE[2] / 2 + .3, room.tile("Sealed planks")
+    points = [(-x, -y), (x, -y), (x, y), (-x, y)]
+    with room.lightmap(1.4):
+        room.slab("Sealed planks", points, 0, tint="#b9b5b0", uvs=[(b / tile, -a / tile) for a, b in points])
 
 
 def far_wall(room):
@@ -76,7 +86,7 @@ def far_wall(room):
         fit.wall_screen(room, "Email", MIDDLE, low, wide, tall, paint="#2a2723", power=9)
         for side, name in ((-1, "Profile 1"), (1, "Profile 2")):
             sign(room, name, MIDDLE + side * SIGN_X)
-            room.spot(name, (MIDDLE + side * (SIGN_X + .06), -2.0), 1.15)
+            room.spot(name, (MIDDLE + side * (SIGN_X + .06), -2.0), 1.35)
         gear.foam(room, -3.68, 1.15, 2, 3, seed=5)
         gear.foam(room, 3.92, 1.15, 2, 3, tile=.48, seed=6)
         recording_lamp(room, 3.92, 2.86)
@@ -88,11 +98,11 @@ def far_wall(room):
 def sign(room, name, x):
     """A light box on stand-offs. The strip behind it draws a warm edge on the timber."""
     wide, tall, low = SIGN
-    y = -.115
+    y = -.155
     room.box("Black metal", (x, y + .032, low + tall / 2), (wide + .036, .064, tall + .036), .005)
     room.print(name, "Sign", x, low, wide, tall, y - .002, tint=(.02, .02, .025))
     for z, aim in ((low + .04, -1), (low + tall - .04, 1)):
-        room.area((x, -.050, z), (x, 0, z + aim * .10), (wide * .92, .02), 14, (1, .76, .52))
+        room.area((x, -.084, z), (x, 0, z + aim * .10), (wide * .92, .02), 14, (1, .76, .52))
 
 
 def recording_lamp(room, x, z):
@@ -200,7 +210,7 @@ def lounge(room):
     with room.at((-.05, .1, 0), math.pi / 2):
         rug(room, 2.5, 3.9)
     with room.at((-3.55, 1.02, 0), math.pi / 2 - .5):
-        fur.armchair(room, tint="#7b4d33")
+        fur.armchair(room, tint="#6b4836")
         fur.pillow(room, (.02, -.05, .45), .36, .2, -.3, tint="#5b6a72")
     with room.at((-3.62, 1.95, 0)):
         fur.round_table(room, .24, .5)
@@ -241,10 +251,10 @@ def door_wall(room):
         switch(room, 1.2)
         fit.framed_panel(room, "Exit", 0, 2.58, 1.2, .375, frame="Black metal", bar=.018, depth=.03, paint="#1c1c22", finish="Sign")
         # Facing this wall, x runs towards the shelves' side on the left.
-        for x in (-2.9, 2.9):
+        for x in (-3.06, 3.06):
             for i in (-1, 0, 1):
                 room.box("Fabric", (x + i * .78, -.03, 1.95), (.74, .06, 1.5), .012, omit="back", tint="#5b656a" if i else "#74685a")
-        for i, x in enumerate((1.45, 1.72)):
+        for i, x in enumerate((1.46, 1.71)):
             with room.at((x, 0, 1.62)):
                 gear.cable_coil(room, .13 + i * .015, 4 - i, ("#171717", "#7a3a22")[i])
         with room.at((2.75, -.34, 0), .04):
@@ -285,23 +295,23 @@ def lights(room):
     for y, a, b in ((1.72, -3.9, 3.9), (-2.3, -3.4, 3.4)):
         room.box("Black metal", ((a + b) / 2, y, top), (b - a, .034, .034), .003, omit="top")
     for side in (-1, 1):
-        linear_pendant(room, side * 2.15, -2.2, 1.0, avatar=side < 0)
-    track_head(room, .15, 1.72, (.15, -.3, 0), 330, 100, avatar=True, key=True)
+        linear_pendant(room, side * 2.15, -2.2, 1.0)
+    track_head(room, .15, 1.72, (.15, 1.3, 0), 330, 132, avatar=True, key=True)
     track_head(room, -1.0, 1.72, (-.5, 3.0, .74), 260, 62)
     track_head(room, 1.35, 1.72, (.75, 3.0, .74), 260, 62)
-    track_head(room, -2.6, 1.72, (-2.6, 4.3, .9), 280, 74, avatar=True)
-    track_head(room, 3.0, 1.72, (2.8, 4.3, .9), 280, 74, avatar=True)
+    track_head(room, -2.6, 1.72, (-2.6, 4.3, .9), 280, 74)
+    track_head(room, 3.0, 1.72, (2.8, 4.3, .9), 280, 74)
     track_head(room, 2.1, 1.72, (4.4, 2.7, 1.3), 330, 78)
     track_head(room, 2.1, -2.3, (4.4, .6, 1.4), 330, 80)
     track_head(room, -1.7, -2.3, (-3.4, .9, .4), 220, 60)
     track_head(room, 0, -2.3, (0, -4.4, 1.3), 260, 80)
 
 
-def linear_pendant(room, x, start, end, z=2.92, power=105, avatar=False):
+def linear_pendant(room, x, start, end, z=2.92, power=105):
     """A slim suspended lamp, the room's soft main light."""
     middle, length = (start + end) / 2, end - start
     room.box("Black metal", (x, middle, z), (.08, length, .055), .004)
     room.slab("Bulb", [(x - .032, start + .03), (x + .032, start + .03), (x + .032, end - .03), (x - .032, end - .03)], z - .0285, down=True)
     for y in (start + .4, end - .4):
         room.tube("Black metal", [(x, y, z + .02), (x, y, room.size[1])], .006, 6)
-    room.area((x, middle, z - .035), (x, middle, 0), (.06, length - .06), power, (1, .84, .66), avatar=avatar)
+    room.area((x, middle, z - .035), (x, middle, 0), (.06, length - .06), power, (1, .84, .66), avatar=True)

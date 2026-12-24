@@ -85,7 +85,7 @@ def _things(room):
         gear.boom_arm(room, (.05, .02, .46), (-.46, .10, .40), math.pi / 2)
     with on(-.50, 2.06, 0):
         # The guest's: it points at whoever stands in front of the desk.
-        gear.boom_arm(room, (-.02, .16, .42), (.34, -.02, .37), -math.pi / 2 - .35, tint="#8d8c87")
+        gear.boom_arm(room, (-.02, .16, .42), (.34, -.02, .37), -math.pi / 2 - .35, tint="#66676a")
     with on(-.36, 2.09, .5):
         with room.at((0, 0, .022), tilt=-math.pi / 2 + .08):
             gear.headphones(room)

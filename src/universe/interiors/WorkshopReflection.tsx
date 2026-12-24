@@ -24,7 +24,7 @@ const fragment = (count: number, rigs: number) => /* glsl */ `
     for ( int i = 0; i < ${rigs}; i ++ ) {
       float t = dot( uRig[ i ] - vAt, uRigNormal[ i ] ) / dot( way, uRigNormal[ i ] );
       vec3 hit = vAt + way * t - uRig[ i ];
-      float aside = abs( dot( hit, vec3( uRigNormal[ i ].z, 0., - uRigNormal[ i ].x ) ) ), blur = .03 + soft * t;
+      float aside = abs( dot( hit, vec3( uRigNormal[ i ].z, 0., - uRigNormal[ i ].x ) ) ), blur = .08 + soft * t;
       if ( t > 0. && t < far - .15 ) open *= 1. - smoothstep( uRigHalf.x + blur, uRigHalf.x - blur, aside ) * smoothstep( uRigHalf.y + blur, uRigHalf.y - blur, hit.y );
     }
     return open;
@@ -44,25 +44,25 @@ const fragment = (count: number, rigs: number) => /* glsl */ `
       if ( t > 0. && facing < 0. ) {
         vec3 hit = vAt + way * t - uAt[ ${i} ];
         vec2 at = vec2( dot( hit, vec3( uNormal[ ${i} ].z, 0., - uNormal[ ${i} ].x ) ), hit.y ) / uHalf[ ${i} ];
-        // Rough concrete smears what it mirrors, more so the further away it stands.
-        float blur = .03 + t * .05 * rough;
+        // Rough concrete smears what it mirrors, more so the further away it stands, and mostly towards the viewer.
+        float blur = .05 + t * .09 * rough;
         vec2 edge = smoothstep( 1. + blur / uHalf[ ${i} ], 1. - blur / uHalf[ ${i} ], abs( at ) );
         float shown = edge.x * edge.y;
-        if ( shown > .01 ) shown *= clear( way, t, .025 * rough );
+        if ( shown > .01 ) shown *= clear( way, t, .07 * rough );
         if ( shown > .01 ) {
           float level = log2( 1. + blur * float( textureSize( uBoard[ ${i} ], 0 ).x ) / uHalf[ ${i} ].x * .7 );
-          vec2 uv = at * .5 + .5, off = vec2( .22, .35 ) * blur / uHalf[ ${i} ];
+          vec2 uv = at * .5 + .5, off = vec2( .22, .9 ) * blur / uHalf[ ${i} ];
           vec3 own = .25 * (
             textureLod( uBoard[ ${i} ], uv + off, level ).rgb + textureLod( uBoard[ ${i} ], uv - off, level ).rgb
             + textureLod( uBoard[ ${i} ], uv + off * vec2( 1., -1. ), level ).rgb + textureLod( uBoard[ ${i} ], uv - off * vec2( 1., -1. ), level ).rgb );
           // A white armchair would otherwise land on the floor as a puddle of milk.
-          light += min( own, vec3( .2 ) ) * shown;
+          light += min( own, vec3( .13 ) ) * shown;
         }
       }
     }`).join('\n')}
     float fresnel = .06 + .94 * pow( 1. - clamp( - seen.y, 0., 1. ), 5. );
     float dirt = max( tyres( vAt.xz ) * .42, oil( vAt.xz ) * .55 );
-    float sheen = mix( 3.4, .7, rough ) * ( 1. + oil( vAt.xz ) );
+    float sheen = mix( 3., .6, rough ) * ( 1. + oil( vAt.xz ) );
     gl_FragColor = vec4( light * fresnel * sheen, dirt );
     #include <colorspace_fragment>
   }`;

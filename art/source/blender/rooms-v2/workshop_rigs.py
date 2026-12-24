@@ -18,7 +18,7 @@ SPILL = {"vision3d": (1, .84, .70), "trust-analyzer": (.66, .86, 1), "tanvo": (.
 # Where to stand for a rig: along it, out from it and how near. In the aisle two compete and the one in view wins.
 # Slug, side, metres from the middle line, y and turn. A reader's camera hangs 3.4 m behind him, so the two on the left
 # stand 4.4 m apart. From the door each must show its name past the one in front, and the first must fit a 16:10 screen.
-RIGS = (("vision3d", -1, 3.1, -.2, .25), ("trust-analyzer", 1, 3.1, 1.65, .4), ("tanvo", -1, 2.75, 4.65, .25))
+RIGS = (("vision3d", -1, 3.1, -.2, .25), ("trust-analyzer", 1, 3.1, 1.65, .3), ("tanvo", -1, 2.75, 4.65, .25))
 
 
 def displays(room):
@@ -126,17 +126,17 @@ def cabinets(room):
 
 def wall_display(room):
     """SRUJAN OS hangs on steel rails across the concrete panel, over the model. Clear of the Tanvo rig for a reader."""
-    room.box("Board-formed concrete", (1.05, -.05, 2.42), (6.9, .1, 3.0), .012, omit="back", tint="#d6d1c8")
+    room.box("Board-formed concrete", (.85, -.05, 2.42), (6.5, .1, 3.0), .012, omit="back", tint="#d6d1c8")
     for z in (1.75, 3.2):
-        room.box("Steel", (1.05, -.115, z), (6.6, .03, .045), .003)
+        room.box("Steel", (.85, -.115, z), (6.2, .03, .045), .003)
     slug, foot = "srujan-os", 1.5
-    places = {"cover": (-.42, 3.2, COVER, 70), "phone": (3.52, .92, PHONE, 20)}
+    places = {"cover": (-.37, 2.7, COVER, 60), "phone": (3.0, .78, PHONE, 18)}  # One height, and narrow enough for a phone to show the name.
     for shot, (x, width, ratio, power) in places.items():
         screen(room, slug, shot, x, foot + width * ratio / 2, width, ratio, -.13, power)
-    board(room, f"{slug} header", 2.14, foot, 1.6, 1.72, -.13, .055)
+    board(room, f"{slug} header", 1.79, foot, 1.5, 1.69, -.13, .055)
     with room.lightmap(.4):
-        for x in (3.52, -.42, 2.14):
+        for x in (3.0, -.37, 1.79):
             room.curve("Plastic", [(x + .1, -.13, foot + .1), (x + .12, -.12, foot - .18), (x + .16, -.115, .95)], .011, 5, segments=6, tint="#141415")
-        room.box("Steel", (1.0, -.12, .93), (6.4, .06, .06), .003, tint="#9a9c9d")
-    room.anchor(f"{slug} display", (.7, 0, 0))
-    room.spot(f"{slug} aisle", (.15, -3.38), 1.8)
+        room.box("Steel", (.85, -.12, .93), (6.1, .06, .06), .003, tint="#9a9c9d")
+    room.anchor(f"{slug} display", (.5, 0, 0))
+    room.spot(f"{slug} aisle", (.1, -3.38), 1.8)  # Further right, the end of the Trust Analyzer rig would stand in the picture.

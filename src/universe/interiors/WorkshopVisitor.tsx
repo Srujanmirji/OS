@@ -13,7 +13,7 @@ import type { Point } from '../../world/room';
 const DOMES = { first: 6.35, pitch: 2.85, last: 4, height: 3.58 };
 const WALL_LAMPS = { x: 4.5, y: 2.3, from: -7.4, to: 6.4 };
 const LAMP = '#fbf3ec', BENCH = '#ffc78e', SOFT = '#ffe3c6';
-const CANDELA = { dome: 21, bench: 1.7, soft: 5.4 };
+const CANDELA = { dome: 21, bench: 1.7, soft: 10 };
 const SHADOW_PX = 1024;
 
 /** Slides quickly from one dome to the next as he passes the middle between them, and stays put under each. */

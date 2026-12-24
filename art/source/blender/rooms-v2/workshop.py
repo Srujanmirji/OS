@@ -376,11 +376,11 @@ def shutter(room):
 def bulkhead(room, x, z, power=26):
     """A caged lamp screwed to the brick, always on, over a corner that has no other."""
     with room.at((x, -.004, z), tilt=math.pi / 2):
-        room.lathe(IRON, [(.12, 0), (.12, .035), (.105, .05), (.09, .05)], segments=20)
-        room.lathe("Bulb", [(.09, .04), (.086, .075), (.06, .105), (0, .118)], segments=16, tint="#ffe2bd")
-        for turn in (0, math.pi / 2):
+        room.lathe(IRON, [(.12, 0), (.12, .035), (.105, .05), (.09, .05)], segments=24)
+        room.lathe("Bulb", [(.09, .04), (.086, .075), (.06, .105), (0, .118)], segments=20, tint="#ffe2bd")
+        for turn in (0, math.pi / 2) if room.high else ():
             c, s = math.cos(turn), math.sin(turn)
-            room.curve(IRON, [(-.105 * c, -.105 * s, .045), (-.08 * c, -.08 * s, .115), (0, 0, .137), (.08 * c, .08 * s, .115), (.105 * c, .105 * s, .045)], .0065, 3 if room.high else 2, segments=5)
+            room.curve(IRON, [(-.105 * c, -.105 * s, .045), (-.08 * c, -.08 * s, .115), (0, 0, .137), (.08 * c, .08 * s, .115), (.105 * c, .105 * s, .045)], .0065, 3, segments=5)
     room.tube("Steel", [(x, -.018, z + .11), (x, -.018, EAVES - .3)], .0125, 7)
     room.lamp((x, -.24, z), power, LAMP, .09)
 

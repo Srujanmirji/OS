@@ -10,7 +10,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 import textures as tx
-from textures import arm, mix, noise, normal_map, rgb, save, smooth, veneer
+from textures import arm, load, mix, noise, normal_map, rgb, save, smooth, veneer
 
 tx.OUT = tx.ROOT / "art/exports/rooms/studio"
 
@@ -52,6 +52,21 @@ def oakfloor():
     arm("oakfloor", np.clip(.62 + (polish - .5) * .36 + pick(-.07, .07) + gap * .3 + scratch * .05, 0, 1), 1 - gap * .6, 512, 74)
 
 
+def limewash():
+    """Hand-trowelled wall paint, neutral: broad sweeps, a little grain from the CC0 concrete scan. Tile 2.6 m."""
+    size = 1024
+    # Two directions of sweep, each where the painter happened to work that way.
+    rising, level, where = noise(size, 1.9, 3, 90, 111, (.45, 1.8)), noise(size, 1.9, 3, 90, 112, (1.7, .5)), noise(size, 2.4, 1, 7, 113)
+    sweep = rising + (level - rising) * smooth(.35, .65, where)
+    cloud, stipple = noise(size, 2.0, 2, 24, 114), noise(size, .5, 120, 480, 115)
+    scan = load("brushed_concrete_diff").mean(-1)
+    soft = np.asarray(Image.fromarray((scan * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(24)), float) / 255
+    tone = .95 + (cloud - .5) * .085 + (sweep - .5) * .075 + (stipple - .5) * .03 + np.clip(scan - soft, -.12, .12) * .30
+    warm = mix(np.array([1.0, .992, .978]), np.array([.985, .992, 1.0]), cloud)
+    save("limewash-d", warm * tone[..., None], quality=80)
+    save("limewash-n", normal_map(sweep * .0035 + cloud * .004 + stipple * .00022, 2.6), 512, 88)
+
+
 def loomrug():
     """A hand-knotted rug in faded ink blue: a border, broad brushed bands and years of footsteps. 2.9 x 2.1 m."""
     wide, tall = 1024, 1024
@@ -59,10 +74,11 @@ def loomrug():
     drift, fine, abrash = noise(1024, 2.2, 1, 12, 71), noise(1024, .3, 120, 500, 72), noise(1024, 1.4, 2, 90, 73, (.25, 4))
     ink, slate, mist, bone = (rgb(c) for c in ("2d3a48", "4d5d69", "8d9797", "c2b9a6"))
     color = mix(ink, slate, smooth(.25, .75, abrash))
-    # Overlapping washes with torn edges, like a painter's test sheet.
+    # Overlapping washes. Each knot is either one colour or the other, so an edge frays into single knots.
+    knot = noise(1024, .15, 150, 512, 74, (.55, 1.4))
     for cx, cy, w, h, tone, amount, seed in ((.34, .30, .46, .30, mist, .55, 81), (.70, .55, .40, .42, bone, .42, 82), (.30, .76, .42, .24, slate, .8, 83), (.76, .20, .28, .18, ink, .85, 84)):
-        torn = noise(1024, 1.5, 2, 120, seed, (.5, 2)) * .10 - .05
-        inside = smooth(.012, -.012, np.maximum(np.abs(x - cx) - w / 2, np.abs(y - cy) - h / 2) + torn)
+        drawn = np.maximum(np.abs(x - cx) - w / 2, np.abs(y - cy) - h / 2) + (noise(1024, 2.2, 1, 40, seed, (.6, 1.6)) - .5) * .16
+        inside = smooth(.30, .70, .5 - drawn / .075 + (knot - .5) * 1.1)
         color = mix(color, tone, inside * amount * (.55 + abrash * .6).clip(0, 1))
     edge = np.minimum(np.minimum(x, 1 - x) * 2.9, np.minimum(y, 1 - y) * 2.1)
     color = mix(color, bone, smooth(.004, .0, np.abs(edge - .11) - .008) * .75)
@@ -70,7 +86,7 @@ def loomrug():
     worn = smooth(.55, .95, drift) * .30
     color = mix(color, rgb("8f9290"), worn)
     knots = .5 + .25 * np.cos(x * 2 * np.pi * 290) + .25 * np.cos(y * 2 * np.pi * 256)
-    save("loomrug-d", color * (.86 + knots * .14 + (fine - .5) * .22)[..., None], quality=76)
+    save("loomrug-d", color * (.86 + knots * .14 + (fine - .5) * .20)[..., None], quality=80)
 
 
 def _paper(size, seed, tone):
@@ -83,9 +99,31 @@ def _soft(draw_on, size, radius=0.8):
     return np.asarray(mask.resize((size, size), Image.LANCZOS).filter(ImageFilter.GaussianBlur(radius)), float) / 255
 
 
+def _enso(n):
+    """A circle in one pull of a wide dry brush. Works in the stroke's own axes, so the bristles follow the curve."""
+    big = n * 2
+    y, x = np.mgrid[0:big, 0:big] / big
+    turn = (np.arctan2(y - .49, x - .5) / (2 * np.pi) + .62) % 1
+    wobble = .012 * np.sin(turn * 7.1 + .6) + .006 * np.sin(turn * 17 + 2)
+    width = .058 * (1 - .50 * smooth(.25, 1, turn)) * smooth(-.02, .03, turn) ** .5
+    across = (np.hypot(x - .5, (y - .49) * 1.03) - .285 - wobble) / width
+    bristles, blots = noise(1024, .7, 5, 420, 95, (1, 14)), noise(1024, 1.6, 3, 120, 94, (1, 3))
+    at = ((turn * .98 * 1023).astype(int), np.clip((across * .5 + .5) * 700 + 160, 0, 1023).astype(int))
+    # The brush runs dry along the way, first at its edges, and lifts off in a few last hairs.
+    dry = -.25 + .80 * turn ** 1.3 + .22 * np.abs(across) ** 3 + .9 * smooth(.88, 1, turn)
+    ink = smooth(dry - .05, dry + .05, bristles[at] * .8 + blots[at] * .2)
+    ink = ink * smooth(1.02, .97, np.abs(across) + (blots[at] - .5) * .12)
+    # He sets the brush down with a round, uneven end.
+    ink = ink * smooth(0, .004, turn - .022 * across ** 2 - .012 * blots[at])
+    spots = noise(big, .2, 90, 260, 96)
+    spatter = smooth(.985, .995, spots) * smooth(3.2, 1, np.abs(across)) * .8
+    whole = Image.fromarray((np.maximum(ink, spatter) * 255).astype(np.uint8)).resize((n, n), Image.LANCZOS)
+    return np.asarray(whole, float) / 255
+
+
 def prints():
     """Six pictures, 3 x 2: arcs, contour lines, a leaf / a brushed ink circle, a coast after sunset, tall bands."""
-    n = 512
+    n = 768
     y, x = np.mgrid[0:n, 0:n] / n
     arcs = _paper(n, 91, "d9cdb8")
     for cx, cy, radius, tone in ((.36, .62, .30, "2c3b49"), (.36, .62, .20, "b0663c"), (.36, .62, .10, "d9cdb8"), (.70, .30, .17, "8b8f7a")):
@@ -96,14 +134,10 @@ def prints():
     hills = noise(n, 2.9, 1, 9, 92)
     lines = np.abs((hills * 22) % 1 - .5) * 2
     slope = np.hypot(*np.gradient(hills * 22)) + 1e-4
-    contour = smooth(1.5, .4, (1 - lines) / 2 / slope)
+    contour = smooth(2.2, .8, (1 - lines) / 2 / slope)
     contour = mix(_paper(n, 93, "28343d"), rgb("cdbf9f"), contour * .8)
 
-    ring = np.abs(np.hypot(x - .5, y - .49) - .27 - (noise(n, 1.8, 2, 30, 94) - .5) * .03)
-    dry = noise(n, .9, 6, 300, 95, (.6, 2))
-    turn = (np.arctan2(y - .49, x - .5) / (2 * np.pi) + .62) % 1
-    brush = smooth(.052 * (1.1 - turn * .75), .02 * (1 - turn * .6), ring) * smooth(turn * .85 - .1, turn * .85 + .12, dry) * smooth(1, .93, turn)
-    ink = mix(_paper(n, 96, "e2dac9"), rgb("1f1f22"), brush * .95)
+    ink = mix(_paper(n, 96, "e2dac9"), rgb("1f1f22"), _enso(n) * .95)
 
     swell = noise(n, 1.5, 2, 200, 97, (5, .35))
     sky = mix(np.broadcast_to(rgb("2f3f55"), (n, n, 3)), rgb("d39a72"), smooth(.05, .56, y + (noise(n, 2.4, 1, 20, 98, (2, .4)) - .5) * .12) ** 1.6)
@@ -152,5 +186,5 @@ def city(path):
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--city"]:
         sys.exit(city(sys.argv[2]))
-    for name in sys.argv[2:] or ("oakfloor", "loomrug", "prints"):
+    for name in sys.argv[2:] or ("oakfloor", "limewash", "loomrug", "prints"):
         globals()[name]()

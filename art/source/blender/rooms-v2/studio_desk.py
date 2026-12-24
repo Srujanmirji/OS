@@ -27,7 +27,7 @@ def desk(room):
         with room.at((.24, -.23, .0035)):
             fit.mouse(room, tint="#d2cdc3")
         with room.at((-.66, .17, 0)):
-            fit.desk_lamp(room, 11, tint="#2b2c2e", reach=.24)
+            fit.desk_lamp(room, 8, tint="#2b2c2e", reach=.24)
         with room.at((.61, -.12, 0)):
             tower(room)
             with room.at((-.005, .04, .46), 2.6):

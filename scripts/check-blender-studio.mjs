@@ -7,6 +7,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { dressSurfaces } from '../src/world/studioMaterials.ts';
 import { anchors, blocks, colliders, MONITOR_SIZE, ROOM_MIDDLE } from '../src/world/room.ts';
+import { checkWalks } from './check-studio-walks.mjs';
 import { avatarSeatOffset, STRIDE_LENGTH } from '../src/world/avatar-fit.ts';
 
 const { assets } = JSON.parse(await readFile(new URL('../art/studio-manifest.json', import.meta.url), 'utf8'));
@@ -82,7 +83,7 @@ function checkRoom(scene, tier) {
   const clear = (space, message) => assert.equal(intruder(scene, space), null, `${tier}: ${message}`);
   const floor = new Box3().setFromObject(scene.getObjectsByProperty('isMesh', true).find(({ userData }) => userData.finish === 'Oak boards')).translate(middle);
   assert.ok(Math.abs(floor.max.y) < 1e-3, 'Floor must be at Y=0');
-  assert.ok(floor.min.x < -3 && floor.max.x > 3 && floor.min.z < -2.5 && floor.max.z > 2.57, 'The floor must reach under every step');
+  assert.ok(floor.min.x < -3 && floor.max.x > 3 && floor.min.z < -2.5 && floor.max.z > 5.5, 'The floor must reach under every step');
 
   const { width, height } = MONITOR_SIZE;
   const [x, y, z] = anchors.Monitor_Surface;
@@ -109,22 +110,21 @@ for (const [name, position] of Object.entries(anchors)) {
 }
 
 // Rapier reads room.ts and Blender drew the furniture. Whatever a walking visitor can touch must be in both, at the same place.
-const shell = new Set(['Floor', 'Rear wall', 'Left wall', 'Right wall', 'Front boundary']);
-const furniture = colliders.filter(({ name }) => !shell.has(name)).map(({ name, position, size }) => ({ name, box: new Box3().setFromCenterAndSize(new Vector3(...position), new Vector3(...size)) }));
-const front = colliders.find(({ name }) => name === 'Front boundary');
-const reach = front.position[2] - front.size[2] / 2;
-const drawn = roomManifest.solids.map(({ half, position, turn }) => {
-  const [c, s] = [Math.abs(Math.cos(turn ?? 0)), Math.abs(Math.sin(turn ?? 0))];
-  const size = new Vector3(half[0] * c + half[2] * s, half[1], half[0] * s + half[2] * c).multiplyScalar(2);
-  return new Box3().setFromCenterAndSize(toWorld(position), size);
-}).filter(({ min }) => min.z < reach);
-const apart = (a, b) => Math.max(a.min.distanceTo(b.min), a.max.distanceTo(b.max));
-for (const { name, box: solid } of furniture) {
-  assert.ok(drawn.some((other) => apart(solid, other) < 0.02), `Nothing is drawn where room.ts has "${name}"`);
+const shell = new Set(['Floor', 'Rear wall', 'Left wall', 'Right wall', 'Front wall']);
+const corners = (centre, [x, y, z], turn = 0) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) =>
+  new Vector3(a * x / 2, y / 2, b * z / 2).applyAxisAngle(new Vector3(0, 1, 0), turn).add(centre));
+const furniture = colliders.filter(({ name }) => !shell.has(name))
+  .map(({ name, position, size, turn }) => ({ name, spots: corners(new Vector3(...position), size, turn) }));
+const drawn = roomManifest.solids.map(({ half, position, turn }) => corners(toWorld(position), half.map((value) => value * 2), turn));
+// A box turned by a quarter names its corners in another order, so each corner looks for its nearest.
+const apart = (a, b) => Math.max(...a.map((spot) => Math.min(...b.map((other) => spot.distanceTo(other)))));
+for (const { name, spots } of furniture) {
+  assert.ok(drawn.some((other) => apart(spots, other) < 0.02), `Nothing is drawn where room.ts has "${name}"`);
 }
-for (const solid of drawn) {
-  assert.ok(furniture.some(({ box: other }) => apart(solid, other) < 0.02), `room.ts lacks the furniture at ${solid.getCenter(new Vector3()).toArray()}`);
+for (const spots of drawn) {
+  assert.ok(furniture.some(({ spots: other }) => apart(spots, other) < 0.02), `room.ts lacks the furniture with a corner at ${spots[0].toArray()}`);
 }
+await checkWalks();
 
 const room = await readModel(roomSpec.glbPath, roomSpec);
 checkRoom(room.scene, 'High');

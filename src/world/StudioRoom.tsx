@@ -11,6 +11,12 @@ import { StudioGlass } from './StudioGlass';
 // Modelled and baked by art/source/blender/rooms-v2/studio.py. Move furniture there, then in room.ts.
 const room = readManifest(manifest);
 
+/**
+ * What the lit walls and the floor throw back at the visitor: sky, ground and strength. In the room this light is
+ * baked, and without it he would pass a bright wall as a silhouette. The room's own materials ignore it.
+ */
+const BOUNCE = ['#ffdcb8', '#a07a58', 1.5] as const;
+
 /** Longest the first frame may wait for the room. After that the bare walls stand in until it arrives. */
 const PATIENCE_MS = 7000;
 const arrivals = new Map<boolean, Promise<void>>();
@@ -46,6 +52,7 @@ export function StudioRoom({ high, greybox, onFailure }: { high: boolean; greybo
   const shell = useRef<Group>(null);
   return (
     <>
+      <hemisphereLight args={[...BOUNCE]} />
       <group position={[0, 0, ROOM_MIDDLE]}>
         <group ref={shell}>
           <RoomShell room={room} high={high} onFailure={() => { setFailed(true); onFailure(); }} />

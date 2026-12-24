@@ -144,15 +144,16 @@ def curtain_rail(room, x, width, z=2.77):
 
 # ---- furniture -----------------------------------------------------------------
 
-def woven_rug(room, width, length):
-    """The blue rug. Its pattern lies along x."""
-    x, y, z = width / 2, length / 2, .009
+def flat_rug(room, width, length, finish, edge, whole=False, tint="#ffffff"):
+    """A thin rug, 5 mm high, so that the visitor's shoes and the shadow under them rest on it. `whole` spreads one
+    picture over it, with the pattern along x."""
+    x, y, z = width / 2, length / 2, .005
     corners = [(-x, -y, z), (x, -y, z), (x, y, z), (-x, y, z)]
     with room.lightmap(1.5):
-        room.quad("Loom rug", *corners, uvs=[(0, 0), (1, 0), (1, 1), (0, 1)])
+        room.quad(finish, *corners, tint=tint, **({"uvs": [(0, 0), (1, 0), (1, 1), (0, 1)]} if whole else {}))
     for a, b in zip(corners, corners[1:] + corners[:1]):
         out = [Vector((*p[:2], 0)) * 1.003 for p in (a, b)]
-        room.quad("Carpet", out[0], out[1], b, a, tint="#2b3743")
+        room.quad("Carpet", out[0], out[1], b, a, tint=edge)
 
 
 def shelving(room, width, height, depth, levels=6):

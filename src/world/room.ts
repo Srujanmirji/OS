@@ -38,6 +38,9 @@ export const blocks: Block[] = [
   { name: 'Keyboard', position: [-0.08, 0.775, -1.37], size: [0.36, 0.028, 0.11], material: 'equipment', reviewProp: true },
   { name: 'Low cabinet', position: [-2.22, 0.35, -2.28], size: [1.4, 0.7, 0.44], material: 'wood', collision: true },
   { name: 'Bookcase block', position: [2.22, 1.16, -2.34], size: [1.4, 2.32, 0.32], material: 'wood', collision: true },
+  { name: 'Low chest', position: [-2.81, 0.23, -0.12], size: [0.38, 0.46, 1.5], material: 'wood', collision: true },
+  { name: 'Guitar', position: [-2.66, 0.5, -1.48], size: [0.5, 1, 0.5], material: 'wood', collision: true },
+  { name: 'Plant', position: [2.66, 0.81, -1.78], size: [0.36, 1.62, 0.36], material: 'equipment', collision: true },
 ];
 
 export const colliders = blocks.filter(({ collision }) => collision);

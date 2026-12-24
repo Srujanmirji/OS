@@ -30,7 +30,7 @@ def oakfloor():
     ends = np.minimum.reduce([np.abs(u - at + wrap) for at in (low, high) for wrap in (-1, 0, 1)]) * 2.4
     fv = v * rows - row
     edge = np.minimum(np.minimum(fv, 1 - fv) * .16, ends)
-    source = veneer("a5845f", 1.55, .34, 61)
+    source = veneer("a3835f", 1.45, .30, 61)
     across = ((fv * .16 / 1.1 * 1.9 + pick(0, 1)) % 1 * size).astype(int) % size
     along = ((u * 2.4 / 1.1 + pick(0, 1)) % 1 * size).astype(int) % size
     wood = source[across, along]
@@ -39,13 +39,13 @@ def oakfloor():
     wear, scratch = noise(size, 2.1, 1, 30, 63), noise(size, .5, 60, 500, 64, (16, .6))
     color = wood * hue * (pick(.88, 1.07) * (.94 + wear * .12) * (.985 + scratch * .03))[..., None]
     # Knots, a handful of them.
-    for _ in range(9):
+    for _ in range(6):
         cx, cy, r = rng.uniform(0, 1), rng.integers(rows), rng.uniform(.004, .009)
         dx = np.abs(u - cx)
         away = np.hypot(np.minimum(dx, 1 - dx) * .55, v - (cy + rng.uniform(.3, .7)) / rows)
-        color = mix(color, rgb("4b3322"), smooth(r * 1.5, r * .35, away) * .75)
+        color = mix(color, rgb("4b3322"), smooth(r * 1.5, r * .35, away) * .5)
     gap = smooth(.0026, .0008, edge)
-    save("oakfloor-d", mix(color, rgb("1d130b"), gap * .85), quality=76)
+    save("oakfloor-d", mix(color, rgb("2e2115"), gap * .62), quality=76)
     height = -smooth(.0050, .0006, edge) * .0014 + wood.mean(-1) * .0016 + pick(0, 1) * .0005
     save("oakfloor-n", normal_map(height, 2.4, 1.3), 1024, 86)
     polish = noise(size, 2.3, 1, 26, 65)
@@ -84,7 +84,7 @@ def _soft(draw_on, size, radius=0.8):
 
 
 def prints():
-    """Four pictures for the walls, 2 x 2: arcs, contour lines, a brushed ink circle, and a coast after sunset."""
+    """Six pictures, 3 x 2: arcs, contour lines, a leaf / a brushed ink circle, a coast after sunset, tall bands."""
     n = 512
     y, x = np.mgrid[0:n, 0:n] / n
     arcs = _paper(n, 91, "d9cdb8")
@@ -111,10 +111,42 @@ def prints():
     coast = np.where((y < .56)[..., None], sky, water)
     ridge = .56 - .075 * smooth(.35, 1, x) * (.6 + noise(n, 2.2, 2, 60, 99)[0] * .8)
     coast = mix(coast, rgb("1b2230"), smooth(-.004, .004, y - ridge) * smooth(.562, .556, y))
-    sheet = np.concatenate((np.concatenate((arcs, contour), 1), np.concatenate((ink, coast), 1)), 0)
+
+    # A pressed leaf, and three bands of dry colour.
+    leaf = _paper(n, 101, "d7d0bf")
+    up = (.92 - y) / .80
+    across = (x - .5 - .05 * np.sin(up * 3)) / np.maximum(.30 * np.sin(np.pi * np.clip(up, 0, 1) ** .8), 1e-3)
+    inside = smooth(1, .985, np.abs(across)) * (up > 0) * (up < 1)
+    veins = np.abs((up * 13 - np.abs(across) * 2.6) % 1 - .5) * 2
+    cut = np.maximum(smooth(.80, .94, veins), smooth(.030, .012, np.abs(across)))
+    dabs = noise(n, 1.3, 4, 200, 102, (.6, 2))
+    leaf = mix(leaf, mix(rgb("3e5547"), rgb("6d8068"), dabs), inside * (1 - cut) * (.80 + dabs * .2))
+    bands = _paper(n, 103, "e3d9c6")
+    grain = noise(n, .8, 8, 300, 104, (3, .5))
+    for left, right, top, tone, seed in ((.12, .36, .30, "31465a", 105), (.38, .62, .12, "c08a4c", 106), (.64, .88, .44, "7e4634", 107)):
+        torn = (noise(n, 1.4, 2, 90, seed) - .5) * .018
+        shape = smooth(.004, -.004, np.maximum(np.abs(x - (left + right) / 2) - (right - left) / 2, np.maximum(top - y, y - .90)) + torn)
+        bands = mix(bands, rgb(tone), shape * smooth(-.15, .45, grain) * .94)
+    sheet = np.concatenate([np.concatenate(row, 1) for row in ((arcs, contour, leaf), (ink, coast, bands))], 0)
     save("prints-d", sheet, quality=80)
 
 
+CITY_GLOW = 1.3  # The finish "City" shines this many times white, so that lit windows keep their colour.
+
+
+def city(path):
+    """The render of studio_city.py. Its colours stay linear until here, where the late hour cools them."""
+    light = np.clip(np.load(path) * (.64, .84, 1.10) / CITY_GLOW, 0, 1)
+    coded = np.where(light <= .0031308, light * 12.92, 1.055 * np.maximum(light, 1e-9) ** (1 / 2.4) - .055)
+    # A long evening gradient shows bands without a little noise.
+    coded += np.random.default_rng(1).uniform(-.5, .5, coded.shape[:2])[..., None] / 255
+    picture = Image.fromarray((np.clip(coded, 0, 1) * 255 + .5).astype(np.uint8))
+    picture.save(tx.OUT / "nightcity-d.webp", quality=82, method=6)
+    print(f"nightcity-d      {picture.size}  {(tx.OUT / 'nightcity-d.webp').stat().st_size / 1024:6.0f} KB")
+
+
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--city"]:
+        sys.exit(city(sys.argv[2]))
     for name in sys.argv[2:] or ("oakfloor", "loomrug", "prints"):
         globals()[name]()

@@ -2,6 +2,7 @@
 import math
 
 import fittings as fit
+import studio_objects as things
 from studio_pc import FANS, RADIUS
 
 TOP = .76
@@ -20,14 +21,47 @@ def desk(room):
     room.solid((0, 0, .375), (1.6, .75, .75))
     with room.at((0, 0, TOP)):
         screen(room)
-        with room.at((-.08, -.23, 0)):
-            fit.keyboard(room)
-        with room.at((.24, -.23, 0)):
-            fit.mouse(room)
-        with room.at((-.64, .12, 0)):
-            fit.desk_lamp(room, 9, tint="#2b2c2e", reach=.2)
+        room.box("Leather", (-.02, -.215, .0015), (.80, .30, .004), .001, omit="bottom", tint="#7a5a45")
+        with room.at((-.08, -.23, .0035)):
+            fit.keyboard(room, tint="#8c8a86", keys="#d9d4ca")
+        with room.at((.24, -.23, .0035)):
+            fit.mouse(room, tint="#d2cdc3")
+        with room.at((-.66, .17, 0)):
+            fit.desk_lamp(room, 11, tint="#2b2c2e", reach=.24)
         with room.at((.61, -.12, 0)):
             tower(room)
+            with room.at((-.005, .04, .46), 2.6):
+                things.headphones(room)
+        clutter(room)
+    under(room)
+
+
+def clutter(room):
+    with room.lightmap(.8):
+        with room.at((-.60, -.20, 0), .16):
+            things.open_notebook(room)
+        with room.at((-.50, .02, 0)):
+            fit.mug(room, "#d9cfbd", 2.7)
+        with room.at((-.745, .02, 0)):
+            fit.pen_pot(room, "#5a6a62", 4)
+        with room.at((.42, -.17, 0), -.20):
+            things.phone(room)
+        with room.at((.36, .13, 0), .5):
+            things.swatches(room)
+        with room.at((-.50, .26, 0)):
+            things.speaker(room)
+        with room.at((.40, .26, 0)):
+            things.speaker(room)
+
+
+def under(room):
+    """The bin, the power strip and the leads nobody tidies."""
+    with room.at((-.52, .18, 0)):
+        things.bin_basket(room)
+    room.box("Plastic", (.18, .335, .60), (.34, .05, .035), .004, tint="#d8d4ca")
+    for x, sag, end in ((.02, .46, .10), (.50, .40, .22), (-.42, .50, .06)):
+        fit.cable(room, [(x, .372, .755), (x + (end - x) * .3, .36, sag), (end, .345, .585)])
+    fit.cable(room, [(.34, .345, .60), (.52, .36, .34), (.60, .33, .05), (.78, .45, .012), (.95, .60, .03), (1.02, .665, .28)], .004)
 
 
 def screen(room):
@@ -62,7 +96,7 @@ def tower(room):
         for x, y, z in FANS:
             fan_frame(room, x, y, z, dark["tint"])
         insides(room, w, d, h)
-    room.area((-.01, 0, h - skin - .004), (-.02, 0, 0), (.12, .34), 1.5, (1, .86, .72))
+    room.area((-.01, 0, h - skin - .004), (-.02, 0, 0), (.12, .34), 5, (1, .90, .80))
 
 
 def fan_frame(room, x, y, z, tint):
@@ -79,7 +113,7 @@ def fan_frame(room, x, y, z, tint):
 def insides(room, w, d, h):
     """Board, cooler, memory and graphics card, seen through the side glass from -x."""
     inner = w / 2 - .010
-    room.box("Plastic", (inner - .004, .02, .255), (.006, .30, .31), .001, omit="right", tint="#1f2629")
+    room.box("Plastic", (inner - .004, .02, .255), (.006, .30, .31), .001, omit="right", tint="#33403f")
     room.box("Enamel", (.0, .02, .058), (w - .03, d - .10, .064), .003, tint="#26282b")  # Power supply shroud
     for i in range(9 if room.high else 4):  # Cooler fins
         room.box("Steel", (.030, .045, .275 + i * .112 / (9 if room.high else 4)), (.095, .060, .0035 if room.high else .012), tint="#c9c6c1")

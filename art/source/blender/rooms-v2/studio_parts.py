@@ -7,9 +7,11 @@ from mathutils import Vector
 from architecture import OUTER, reveal
 import fittings as fit
 import furniture as fur
+import studio_objects as things
+from studio_city import SPAN
 
 SOFT = (1, .74, .48)
-CELLS = {1: (0, .5, .5, 1), 2: (.5, .5, 1, 1), 3: (0, 0, .5, .5), 4: (.5, 0, 1, .5)}  # prints-d, 2 x 2
+CELLS = {n: ((n - 1) % 3 / 3, .5 if n < 4 else 0, ((n - 1) % 3 + 1) / 3, 1 if n < 4 else .5) for n in range(1, 7)}  # prints-d, 3 x 2
 
 
 # ---- walls ---------------------------------------------------------------------
@@ -21,17 +23,17 @@ def cove_slats(room, x, width, height, foot=.02, pitch=.062):
         room.panel("Fabric", x, foot, width, top - foot + .05, -.012, tint="#2a2523")
         for i in range(count):
             at = x - width / 2 + (i + .5) * width / count
-            room.box("Walnut", (at, -.034, (foot + top) / 2), (.036, .044, top - foot), .004, omit="back bottom", tint="#e4d6cb")
-        room.box("Walnut", (x, -.10, height - .08), (width + .05, .20, .16), .005, omit="back", grain=0, tint="#d5c7bd")
+            room.box("Walnut", (at, -.034, (foot + top) / 2), (.036, .044, top - foot), .004, omit="back bottom", tint="#d3dcda")
+        room.box("Walnut", (x, -.10, height - .08), (width + .05, .20, .16), .005, omit="back", grain=0, tint="#c6cfcd")
         for s in (-1, 1):
-            room.box("Walnut", (x + s * (width / 2 + .014), -.034, (foot + height) / 2), (.022, .068, height - foot), .003, omit="back bottom", tint="#d5c7bd")
+            room.box("Walnut", (x + s * (width / 2 + .014), -.034, (foot + height) / 2), (.022, .068, height - foot), .003, omit="back bottom", tint="#c6cfcd")
     room.box("Bulb", (x, -.135, height - .163), (width - .08, .022, .006), omit="top")
     for i in range(3):
         at = x + (i - 1) * width / 3
-        room.area((at, -.13, height - .172), (at, -.03, height - 1.6), (width / 3, .03), 13, SOFT)
+        room.area((at, -.15, height - .172), (at, -.03, height - 1.9), (width / 3, .03), 30, (1, .80, .60))
 
 
-def wall_moulding(room, x, width, low=.26, high=2.72, finish="Plaster", tint="#aba698"):
+def wall_moulding(room, x, width, low=.42, high=2.62, finish="Wall paint", tint="#ffffff"):
     """A raised rectangle in the wall's own colour, which only the raking light shows."""
     w, middle = .034, (low + high) / 2
     with room.lightmap(.5):
@@ -41,7 +43,7 @@ def wall_moulding(room, x, width, low=.26, high=2.72, finish="Plaster", tint="#a
 
 
 def framed(room, cell, x, z, width, height, frame="Black metal", mount="#ddd6c8", bar=.018, edge=.05):
-    """One of the four pictures of prints-d behind a card mount. z is the foot of the frame."""
+    """One of the six pictures of prints-d behind a card mount. z is the foot of the frame."""
     outer_w, outer_h = width, height
     room.panel("Paper", x, z, outer_w, outer_h, -.010, tint=mount)
     w, h = outer_w - edge * 2, outer_h - edge * 2
@@ -78,8 +80,19 @@ def steel_window(room, x, z, width, height, wall_tint):
         room.box("Oak", (x, .085, z + .008), (width + .16, .31, .04), .006)
 
 
-def city(room, x):
-    room.picture("City", x, -2, 20, 6.4, 3.2)
+def city(room, x, eye=1.62, radius=24):
+    """The panorama of studio_city.py on a piece of a sphere round the window, its horizon at eye height."""
+    left, right, low, high = SPAN
+    columns, rows = (24, 8) if room.high else (16, 5)
+    points, uvs = [], []
+    for j in range(rows + 1):
+        for i in range(columns + 1):
+            across, up = math.radians(left + (right - left) * i / columns), math.radians(low + (high - low) * j / rows)
+            points.append(Vector((x - math.sin(across) * math.cos(up) * radius, math.cos(across) * math.cos(up) * radius, eye + math.sin(up) * radius)))
+            uvs.append((i / columns, j / rows))
+    middle = Vector((x, 0, eye))
+    faces = [(k, k + 1, k + columns + 2, k + columns + 1) for j in range(rows) for i in range(columns) for k in [j * (columns + 1) + i]]
+    room.add("City", points, faces, [middle - p for p in points], uvs)
 
 
 def drape(room, x, width, seed=1, top=2.74, tint="#c9bfae"):
@@ -157,11 +170,15 @@ def shelving(room, width, height, depth, levels=6):
             room.box("Oak", (0, -depth / 2, z - .014), (width - bar * 2 - .004, depth - .012, .028), .003, omit="left right")
             if i < levels - 1:
                 with room.at((0, -depth + .03, z)):
-                    fur.books(room, width - .12, step - .03, .72, 40 + i, depth - .1)
+                    things.shelf_scene(room, i, width - .10, step - .05)
+                # A thin lamp under the front edge of the shelf above
+                over = z + step - .029
+                room.box("Shelf light", (0, -depth + .020, over - .002), (width - .12, .010, .004), omit="top")
+                room.area((0, -depth + .022, over - .006), (0, -.02, z + .05), (width - .14, .01), 4.2, SOFT)
     room.solid((0, -depth / 2, height / 2), (width, depth, height))
 
 
-def task_chair(room, tint="#8a5636"):
+def task_chair(room, tint="#79492f"):
     """An armless desk chair: padded leather on a slim metal frame. The visitor slides in from the side, so it has no arms.
 
     The seat is 0.46 m high at the origin and the sitter faces -y.

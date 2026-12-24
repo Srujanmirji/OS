@@ -1,9 +1,12 @@
-import { use, useState } from 'react';
+import { use, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import type { Group } from 'three';
 import manifest from '../../art/exports/rooms/studio/manifest.json' with { type: 'json' };
 import { RoomShell } from '../universe/interiors/RoomShell';
 import { loadRoom, readManifest } from '../universe/interiors/shellFiles';
 import { ROOM_MIDDLE } from './room';
+import { StudioAsset } from './StudioAsset';
+import { StudioGlass } from './StudioGlass';
 
 // Modelled and baked by art/source/blender/rooms-v2/studio.py. Move furniture there, then in room.ts.
 const room = readManifest(manifest);
@@ -32,10 +35,14 @@ export function StudioArrival({ high }: { high: boolean }) {
 /** The baked room. `greybox` stands in for its furniture if the files never come. */
 export function StudioRoom({ high, greybox, onFailure }: { high: boolean; greybox: ReactNode; onFailure: () => void }) {
   const [failed, setFailed] = useState(false);
+  const shell = useRef<Group>(null);
   return (
     <>
       <group position={[0, 0, ROOM_MIDDLE]}>
-        <RoomShell room={room} high={high} onFailure={() => { setFailed(true); onFailure(); }} />
+        <group ref={shell}>
+          <RoomShell room={room} high={high} onFailure={() => { setFailed(true); onFailure(); }} />
+        </group>
+        {high && !failed && <StudioAsset fallback={null} onFailure={() => undefined}><StudioGlass room={room} shell={shell} /></StudioAsset>}
       </group>
       {failed && greybox}
     </>

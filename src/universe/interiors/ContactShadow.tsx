@@ -17,6 +17,12 @@ const ANKLE_TO_MIDDLE = 0.05;
 /** Just over the rug and the doormat. */
 const CLEAR = 0.014;
 
+function isIn(scene: Object3D, bone?: Object3D | null) {
+  let top = bone;
+  while (top?.parent) top = top.parent;
+  return top === scene;
+}
+
 const softDisc = () => paint(64, 64, (context) => {
   const gradient = context.createRadialGradient(32, 32, 2, 32, 32, 32);
   gradient.addColorStop(0, 'rgba(0, 0, 0, 1)');
@@ -49,8 +55,8 @@ export function ContactShadow({ body }: { body: boolean }) {
   }, [art]);
 
   useFrame(() => {
-    // The visitor may still be loading, so look again until he is there.
-    if (!joints.current.footL) joints.current = findBones(scene);
+    // The visitor may still be loading, or a quality change may have replaced him: look again.
+    if (!isIn(scene, joints.current.footL)) joints.current = findBones(scene);
     const { footL, footR, thighL, thighR } = joints.current;
     if (!floor.current || !footL || !footR || !thighL || !thighR) return;
     const across = thighR.getWorldPosition(at.across).sub(thighL.getWorldPosition(at.hip));

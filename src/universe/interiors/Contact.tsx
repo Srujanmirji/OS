@@ -164,7 +164,7 @@ function DisplayGlass() {
   return (
     <mesh position={[x, y, z + 0.004]}>
       <planeGeometry args={[display.width, display.height]} />
-      <meshStandardMaterial color="#000000" roughness={0.34} envMapIntensity={0.55} blending={AdditiveBlending} transparent depthWrite={false} />
+      <meshPhysicalMaterial color="#000000" roughness={0.38} specularIntensity={0.45} envMapIntensity={0.9} blending={AdditiveBlending} transparent depthWrite={false} />
     </mesh>
   );
 }

@@ -6,10 +6,14 @@ from bpy_extras.anim_utils import action_ensure_channelbag_for_slot
 from rigmath import SIDES, apply, exp_rotation, frame, matrix_quat, rotate, transpose, unit
 
 FINGERS = ("index", "middle", "ring", "pinky")
-SPLAY = {"index": -2, "middle": 0, "ring": 1.5, "pinky": 3.5}
+# Degrees each finger leans out of the palm: gathered when the hand hangs, spread when it works.
+SPLAY = {"index": (1.5, -2), "middle": (0, 0), "ring": (-1.5, 1.5), "pinky": (-3, 3.5)}
 FPS = 30
-THUMB_TUCK = 32  # degrees from the rest pose towards the index finger
-HAND_ROOM = .068  # wrist centre to thigh
+# The thumb at rest in a hanging and in a working hand: degrees turned towards the index finger at each joint, and below the palm.
+THUMB_TUCK = np.array([[33, 16], [44, 32], [55, 48]])
+THUMB_BEND = np.array([[.75, .5], [1, 1], [1.25, 1.5]])
+THUMB_DROP = (12, 28)
+HAND_ROOM = .058  # wrist centre to thigh
 MAX_EXTENSION = .9965  # leaves about ten degrees at the straightest knee
 REQUIRED = ["pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head"] + [
     f"{b}_{s}" for s in SIDES for b in ("clavicle", "upperarm", "lowerarm", "hand", "thigh", "calf", "foot", "ball")]
@@ -176,27 +180,29 @@ class Rig:
         d[f"upperarm_{s}"] = d_upper @ self.align[f"upperarm_{s}"]
         d[f"lowerarm_{s}"] = d_fore @ self.align[f"lowerarm_{s}"]
         d[f"hand_{s}"] = hand @ self.align[f"hand_{s}"]
-        self._fingers(d, hand, pose[f"curl_{s}"], s)
+        self._fingers(d, hand, pose[f"curl_{s}"], s, pose[f"reach_{s}"])
 
-    def _fingers(self, d, hand, curls, s):
+    def _fingers(self, d, hand, curls, s, work):
+        """work is 0 for a hanging hand and 1 for one that reaches for something."""
         sign = SIDES[s]
+        mix = lambda pair: pair[0] + (pair[1] - pair[0]) * work
         for i, finger in enumerate(FINGERS):
             bend = 0
             for joint in range(3):
                 bend = bend + curls[:, i * 3 + joint]
                 name = f"{finger}_{joint + 1:02}_{s}"
-                d[name] = hand @ rotate("z", np.full(len(hand), SPLAY[finger] * sign * 1.)) @ rotate("y", sign * bend) @ self.align[name]
-        thumb = curls[:, 12] + THUMB_TUCK
+                d[name] = hand @ rotate("z", sign * mix(SPLAY[finger])) @ rotate("y", sign * bend) @ self.align[name]
         for joint in range(3):
             name = f"thumb_{joint + 1:02}_{s}"
-            d[name] = hand @ rotate("x", np.full(len(hand), -28.)) @ rotate("z", sign * thumb * (joint + 1) / 2) @ self.align[f"hand_{s}"]
+            turn = mix(THUMB_TUCK[joint]) + curls[:, 12] * mix(THUMB_BEND[joint])
+            d[name] = hand @ rotate("x", -mix(THUMB_DROP)) @ rotate("z", sign * turn) @ self.align[f"hand_{s}"]
 
     def wrist_for(self, s, palm, curls, finger, target):
         """Wrist position that puts a fingertip on target with this hand orientation and curl."""
         pose = {"palm": np.array(palm, float)[None], "curl": np.array(curls, float)[None]}
         hand = exp_rotation(np.radians(pose["palm"]))
         d = {f"hand_{s}": hand @ self.align[f"hand_{s}"]}
-        self._fingers(d, hand, pose["curl"], s)
+        self._fingers(d, hand, pose["curl"], s, np.ones(1))
         chain = [f"hand_{s}"] + [f"{finger}_{j:02}_{s}" for j in (1, 2, 3)]
         reach = np.zeros(3)
         for bone, nxt in zip(chain, chain[1:]):

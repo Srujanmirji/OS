@@ -84,7 +84,7 @@ def facial_strokes(position, mask, face, tree, rng):
         x = a * half
         lip = float(np.interp(min(x, face['corner'] - .002), *face['top'].T))
         low = lip + .0012 - .0022 * float(smoothstep(.86, 1, a))
-        thick = .0046 - .0026 * a ** 2
+        thick = .0040 - .0022 * a ** 2
         z = low + thick * rng.beta(1.3, 1.6)
         hair_at(side * x, z, side * (.45 + 1.5 * a), -1, rng.uniform(.0028, .0052), rng.uniform(.18, .55) * (1 - .55 * a ** 4))
     brow = face['eye'][2]
@@ -154,13 +154,13 @@ def paint_skin(baker, sources, face, scalp, tree, joints):
     # Lips follow the mesh: the painted parting is traced from the geometry, not from a level line.
     parting = np.polyval(face['line'], x ** 2)
     across = np.clip(np.abs(x) / face['corner'], 0, 1.3)
-    lips = blur(smoothstep(.25, .75, baker.attribute('lips')).astype(np.float32), 1.4) * front
+    lips = blur(smoothstep(.25, .75, baker.attribute('lips')).astype(np.float32), 2.6) * front
     lower = smoothstep(0, -.003, z - parting)
-    lip_tone = linear(hexa('#8a5644')) * (1 - lower[..., None]) + linear(hexa('#a4685a')) * lower[..., None]
+    lip_tone = linear(hexa('#8a5644')) * (1 - lower[..., None]) + linear(hexa('#a9675c')) * lower[..., None]
     texture = np.clip(level, .8, 1.2)[..., None]
     colour = colour * (1 - .78 * lips[..., None]) + lip_tone * texture * (.78 * lips)[..., None]
-    near_line = np.exp(-((z - parting) / .0011) ** 2) * smoothstep(1.02, .62, across) * front
-    tint(near_line, (.52, .40, .39))
+    near_line = np.exp(-((z - parting) / .0014) ** 2) * smoothstep(1.04, .55, across) * front
+    tint(near_line, (.64, .51, .50))
     tint(np.exp(-((np.abs(x) - face['corner']) / .0030) ** 2 - ((z - parting) / .0028) ** 2) * front, (.84, .79, .78))
     # Soft smile folds from the wings of the nose to just outside the corners.
     t = np.clip((face['nose'] + .006 - z) / (face['nose'] + .006 - face['mouth'] + .004), 0, 1)
@@ -201,9 +201,9 @@ def paint_skin(baker, sources, face, scalp, tree, joints):
 
     # Clipped fade under every hair border: single hairs thin out over about 15 mm of bare skin.
     forehead = (np.abs(x) < .055) & (y < 0)
-    reach = np.where(forehead, -5., -11.)
-    fade = np.clip((inside + 2.5 * (field(position, mask, 160, 8) - .5) - reach) / (2.0 - reach), 0, 1) ** 1.6
-    solid = smoothstep(.0, 4., inside + 3 * (field(position, mask, 300, 11) - .5))
+    reach = np.where(forehead, -3.5, -11.)
+    fade = np.clip((inside + 1.3 * (field(position, mask, 330, 8) - .5) - reach) / (2.0 - reach), 0, 1) ** 1.6
+    solid = smoothstep(.0, 4.5, inside + 1.2 * (field(position, mask, 300, 11) - .5))
     chance = .5 * smoothstep(.25, .75, field(position * [1, 1, .5], mask, 1300, 9)) + .5 * rng.random(mask.shape)
     stipple = blur((chance < .75 * fade).astype(np.float32), .55)
     under = np.clip(np.maximum(.72 * stipple + .22 * fade, solid * .97), 0, .97)
@@ -226,7 +226,7 @@ def paint_skin(baker, sources, face, scalp, tree, joints):
     rough = np.where(under > .5, .72, rough) + .06 * beard - .20 * nails
     rough = rough + (.80 - rough) * np.clip(ink[..., 0], 0, 1)
     inner = np.clip(baker.attribute('inner') * 1.3, 0, 1)  # mouth slit: dark and matt
-    colour = colour * (1 - inner[..., None]) + linear(hexa('#2c1612')) * inner[..., None]
+    colour = colour * (1 - inner[..., None]) + linear(hexa('#46251f')) * inner[..., None]
     rough = np.clip(rough * (1 - inner) + inner, .3, 1)
     base = srgb(np.clip(colour * (.80 + .20 * ao)[..., None], 0, 1))
     normal = add_normals(relief, pores)

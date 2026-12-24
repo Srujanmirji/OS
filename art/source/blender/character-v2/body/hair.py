@@ -1,7 +1,8 @@
-"""Scripted card hair: close sides, a parted top that sweeps up and out in broad waves, and brows.
+"""Scripted card hair: close sides, a parted top that sweeps up and back in broad locks, a crown whorl, and brows.
 
-A height field over the scalp defines the silhouette. A dark under-shell fills the volume and strand cards
-flow over it, so the alpha-tested cards never show scalp through the top.
+A height field over the scalp defines the volume. A dark matt under-shell fills it, one layer of broad cards covers
+the shell, and locks flow over both. A lock is a bundle of cards that share a guide line, close up towards the tip
+and are shaded as one rounded strand of hair, so light breaks on every lock instead of on the skull.
 """
 import math
 
@@ -17,6 +18,9 @@ HAIRLINE = np.array([(0, 27), (12, 28.5), (26, 29), (40, 26), (50, 19), (57, 9),
                      (82, -4), (96, -3), (107, -8), (115, -21), (124, -34), (136, -42), (155, -45), (180, -45)], float)
 PART, FAN = .12, .74  # the part sits over his left eye; FAN is how fast the locks spread towards the back
 CLUMPS = 3.1  # waves per unit of the fan coordinate, about six across the top
+WHORL = np.array([-.13, .66, .74]) / np.linalg.norm([-.13, .66, .74])  # a little to his right of the crown
+
+CEILING = 1.7378323  # working height of the highest hair, 1.725 m once finished
 
 
 def directions(azimuth, elevation):
@@ -30,9 +34,9 @@ def angles(d):
 
 
 def hairline(azimuth):
-    """Slightly irregular line, so the front never reads as cut with a ruler."""
+    """Gently irregular line. Anything quicker than this reads as saw-teeth across the forehead."""
     a = np.asarray(azimuth, float)
-    ragged = 1.1 * np.sin(a * .21 + .7) + .8 * np.sin(a * .47 + 2.1) + .5 * np.sin(a * .93)
+    ragged = .9 * np.sin(a * .17 + .7) + .35 * np.sin(a * .41 + 2.1)
     return np.interp(np.abs(a), HAIRLINE[:, 0], HAIRLINE[:, 1]) + ragged
 
 
@@ -42,6 +46,13 @@ def fan(d):
     spread = .34 + FAN * along
     across = (d[:, 0] - PART) / spread
     return across - .13 * np.sin(3.4 * along + 1.1 + across), along, spread
+
+
+def whorl(d):
+    """(distance, outward direction, winding direction) on the unit sphere around the crown whorl."""
+    out = d * (d @ WHORL)[:, None] - WHORL
+    out /= np.maximum(np.linalg.norm(out, axis=1, keepdims=True), 1e-6)
+    return np.arccos(np.clip(d @ WHORL, -1, 1)), out, np.cross(d, out)
 
 
 class Scalp:
@@ -90,7 +101,7 @@ class Scalp:
         front = smoothstep(78, 40, np.abs(a))
         # Clipped sides: 6 to 9 mm below the temple line, then growing into the swept top.
         side = .0048 + .0042 * smoothstep(-8, 16, e) + .0185 * smoothstep(12, 42, e)
-        rear = .0036 + .0054 * smoothstep(-36, -4, e) + .0120 * smoothstep(8, 50, e)
+        rear = .0036 + .0060 * smoothstep(-34, -2, e) + .0165 * smoothstep(0, 46, e)
         back = smoothstep(110, 165, np.abs(a))
         base = side * (1 - back) + rear * back
         top = smoothstep(34, 60, e)
@@ -102,6 +113,7 @@ class Scalp:
         wave = np.cos(2 * np.pi * (q * CLUMPS + .22 * np.sin(5 * q + 1)))
         h *= 1 + crest * (.10 * wave - .26 * np.exp(-(q / .07) ** 2) * smoothstep(1.2, .5, along))
         h *= 1 + .07 * noise3(d * [1, .45, 1], 6.5, 3) * crest + .04 * noise3(d, 15, 5)
+        h *= 1 - .16 * np.exp(-(whorl(d)[0] / .13) ** 2)
         return h * smoothstep(-1, 7, inside)
 
     def surface(self, d, level):
@@ -146,6 +158,11 @@ def flow(d):
     crown = smoothstep(.15, .75, d[:, 1])[:, None]
     over = over * (1 - crown) + np.c_[.4 * swirl + .5 * d[:, 0], .5 * ones, -ones] * crown
     f = over * top + low * (1 - top)
+    # Hair winds out of the whorl behind the crown; ahead of it the swept top curls round to join in.
+    distance, out, around = whorl(d)
+    near = np.exp(-(distance / .36) ** 2)[:, None]
+    behind = smoothstep(-.5, .4, -out[:, 2] + .4 * out[:, 1])[:, None]
+    f = f * (1 - .9 * near) + (around * (.55 + .45 * behind) + out * 1.2 * behind) * near
     f = f - d * np.sum(f * d, 1)[:, None]
     return f / np.linalg.norm(f, axis=1, keepdims=True)
 
@@ -162,22 +179,30 @@ class Cards:
     def __init__(self):
         self.verts, self.faces, self.uvs, self.normals = [], [], [], []
 
-    def add(self, spine, across, width, normal, strip, taper=.75, v0=0., v1=1.):
-        """spine (k, 3), across unit vectors (k, 3), normal (k, 3)."""
+    def add(self, spine, across, width, normal, strip, taper=.75, v0=0., v1=1., round_=0., root=1.):
+        """spine (k, 3), across unit vectors (k, 3), normal (k, 3). round_ turns the edge normals outwards, root narrows the start."""
         k = len(spine)
         base = len(self.verts)
         t = np.linspace(0, 1, k)
-        half = width / 2 * (1 - (1 - taper) * t)
+        half = width / 2 * (1 - (1 - taper) * t) * (root + (1 - root) * np.clip(t / .3, 0, 1))
         for i in range(k):
             for s in (-1, 1):
                 self.verts.append(spine[i] + across[i] * half[i] * s)
-                self.normals.append(normal[i])
+                self.normals.append(normal[i] + across[i] * s * round_)
         u0, u1 = (strip + .02) / STRIPS, (strip + .98) / STRIPS
         for i in range(k - 1):
             a = base + 2 * i
             self.faces.append((a, a + 1, a + 3, a + 2))
             va, vb = v0 + (v1 - v0) * t[i], v0 + (v1 - v0) * t[i + 1]
             self.uvs += [(u0, va), (u1, va), (u1, vb), (u0, vb)]
+
+    def settle(self):
+        """Press the tallest tips down to CEILING. The figure is scaled to its top and the strides follow that scale."""
+        co = np.array(self.verts)
+        knee, top = CEILING - .006, co[:, 2].max()
+        over = co[:, 2] > knee
+        co[over, 2] = knee + .006 * (1 - ((top - co[over, 2]) / (top - knee)) ** 2)
+        self.verts = list(co)
 
     def build(self, name):
         obj = make_object(name, self.verts, self.faces, self.uvs)
@@ -230,7 +255,8 @@ def make_hair(tree, rig):
         faces.append([index[i] for i in ids])
     bm.free()
     kept = dirs[verts]
-    shell = scalp.surface(kept, .66) + kept * .0004
+    # It lies on the skin at the border and rises from there: an open edge standing off the head shows as a dark ledge.
+    shell = scalp.surface(kept, .10 + .54 * smoothstep(5, 30, scalp.inside(kept))) + kept * .0004
     norms = scalp.normal(kept)
     a, e = angles(kept)
     along = np.where((e > 50)[:, None], np.c_[kept[:, 0] * 3, kept[:, 1] * 1.2], np.c_[np.radians(a) * 2.2, np.radians(e) * -1.0])
@@ -240,26 +266,85 @@ def make_hair(tree, rig):
     shell_obj = make_object('Hair', shell, faces, uvs)
     shell_obj.data.normals_split_custom_set_from_vertices([Vector(n) for n in norms])
 
-    for zone in ZONES:
+    for zone in COVER:
         lay_zone(cards, scalp, rng, **zone)
+    lay_locks(cards, scalp, rng)
+    for zone in FRINGE:
+        lay_zone(cards, scalp, rng, **zone)
+    cards.settle()
     return scalp, shell_obj, cards.build('Hair')
 
 
-# Inner layers first. window: degrees inside the hairline. up: True for the swept top, False for the clipped sides.
-# Front strands are the longest and lie over the ones behind, so no row of tips shows across the forehead.
-ZONES = [
-    dict(count=75, up=True, window=(8, 99), length=.080, width=.0260, level=(.35, .80), strips=(1, 2, 3), steps=5, clump=.3),
-    dict(count=160, up=True, window=(4, 99), length=.095, width=.0190, level=(.45, .96), strips=(1, 2, 3, 4), steps=6, clump=.7),
-    dict(count=125, up=True, window=(.5, 13), length=.112, width=.0160, level=(.0, 1.03), strips=(2, 3, 4), steps=7, clump=.8),
-    dict(count=80, up=True, window=(-2.4, 2.5), length=.080, width=.0075, level=(.0, 1.0), strips=(6, 6, 5), steps=6, clump=.5),
-    dict(count=34, up=True, window=(8, 99), length=.075, width=.0110, level=(.80, 1.05), strips=(5, 6), steps=6, clump=.9),
-    dict(count=180, up=False, window=(7, 99), length=.036, width=.0165, level=(.30, .95), strips=(1, 2, 3), steps=2),
-    dict(count=150, up=False, window=(4, 99), length=.034, width=.0125, level=(.50, 1.04), strips=(3, 4, 5), steps=2),
-    dict(count=185, up=False, window=(-2.5, 6), length=.017, width=.0085, level=(.02, .55), strips=(6, 6, 5), steps=1),
+# window: degrees inside the hairline. up: True for the swept top, False for the clipped sides and back.
+# Broad cards that hide the shell.
+COVER = [
+    dict(count=70, up=True, window=(9, 99), length=.070, width=.0270, level=(.35, .78), strips=(1, 2, 3), steps=4, clump=.2),
+    dict(count=125, up=False, window=(6, 99), length=.036, width=.0175, level=(.30, .72), strips=(1, 2, 3), steps=2),
 ]
+# Fine hairs along the border, and strays that break the outline.
+FRINGE = [
+    dict(count=64, up=True, window=(.5, 10), length=.100, width=.0150, level=(.0, 1.10), strips=(3, 4, 5), steps=6, clump=.7, root=.35),
+    dict(count=110, up=True, window=(-2.0, 3.0), length=.080, width=.0085, level=(.0, .92), strips=(5, 6), steps=5, clump=.5, root=.5),
+    dict(count=165, up=False, window=(-2.5, 6), length=.017, width=.0085, level=(.02, .55), strips=(6, 6, 5), steps=1),
+    dict(count=43, up=True, window=(10, 99), length=.055, width=.0085, level=(.70, 1.32), strips=(6, 5), steps=4, clump=.6),
+]
+LOCKS = 155
 
 
-def lay_zone(cards, scalp, rng, count, up, window, length, width, level, strips, steps, clump=0.):
+def lock_size(d):
+    """(length, half width, rise of the middle) in metres: long over the top, short and tight at the nape and sides."""
+    azimuth, elevation = angles(d)
+    top = np.maximum(smoothstep(22, 58, elevation), smoothstep(66, 46, np.abs(azimuth)) * smoothstep(5, 20, elevation))
+    crown = np.exp(-(whorl(d)[0] / .55) ** 2)
+    low = smoothstep(-34, 24, elevation)
+    length = (.016 + .032 * low) * (1 - top) + (.108 - .040 * crown) * top
+    return length, .0068 + .0022 * low + .0050 * top, .0008 + .0016 * low + .0040 * top
+
+
+def lay_locks(cards, scalp, rng):
+    """Bundles of cards along a shared guide line, spread over the scalp in proportion to their size."""
+    cover = fibonacci(7000) @ rotation(rng.uniform(0, 6, 3))
+    seeds = cover[(scalp.inside(cover) > 1.5) & (cover[:, 2] > -.75)]
+    size = lock_size(seeds)[1] * (1 - .55 * np.exp(-(whorl(seeds)[0] / .16) ** 2))  # crowded roots close the whorl
+    picked, gap = [int(whorl(seeds)[0].argmin())], np.full(len(seeds), 9.)
+    while len(picked) < LOCKS:
+        gap = np.minimum(gap, np.linalg.norm(seeds - seeds[picked[-1]], axis=1) / size)
+        picked.append(int(np.argmax(gap * rng.uniform(.8, 1, len(gap)))))
+    for d in seeds[picked]:
+        near = float(scalp.inside(d[None])[0])
+        length, half, rise = (float(v[0]) for v in lock_size(d[None]))
+        long = float(smoothstep(.030, .080, length))
+        length *= rng.uniform(.80, 1.18)
+        if long < .3:  # clipped hair ends just past the border
+            length = min(length, (near + rng.uniform(2, 6)) * .00175)
+        steps = 5 if long > .7 else 3 if length > .024 else 2
+        ramp = np.linspace(0, 1, steps + 1)
+        middle = math.exp(-(float(whorl(d[None])[0][0]) / .20) ** 2)
+        start = np.interp(near, (0, 10, 30), (0, .22, .55)) * (1 - middle) + .86 * middle
+        # Tips over the crown lift a little, so the outline is hair and not a dome.
+        tip = rng.uniform(.86, 1.10) + .10 * long * rng.random()
+        levels = start + (tip - start) * ramp ** .6
+        spine, path = walk(scalp, d, length, steps, levels, rng.normal(0, .16))
+        normal = scalp.normal(path)
+        tangent = np.gradient(spine, axis=0)
+        tangent /= np.linalg.norm(tangent, axis=1, keepdims=True)
+        across = np.cross(tangent, normal)
+        across /= np.linalg.norm(across, axis=1, keepdims=True)
+        pitch = rng.normal(0, .13)  # each lock catches the light at its own place
+        close = 1 - .62 * ramp ** 1.4
+        swell = np.sin(math.pi * (.12 + .76 * ramp))
+        places = (-.85, .85, -.42, .42, 0) if long > .3 else (-.6, .6, 0)
+        for order, place in enumerate(places):
+            place = place + rng.normal(0, .08)
+            reach = rng.uniform(.88, 1.0) if order < len(places) - 1 else 1
+            lifted = spine + across * (place * half * close)[:, None] + normal * (rise * swell * (1 - place * place) + .0005 * order)[:, None]
+            lifted = lifted[0] + (lifted - lifted[0]) * reach
+            shade = normal + across * (place * .75) + tangent * pitch
+            cards.add(lifted, across, half * rng.uniform(1.0, 1.35), shade, int(rng.choice((1, 2, 3, 4, 5) if order > 1 else (1, 2, 3))),
+                      taper=.45, round_=.38, root=.4 + .5 * middle)
+
+
+def lay_zone(cards, scalp, rng, count, up, window, length, width, level, strips, steps, clump=0., root=1.):
     """Scatter one layer of cards evenly over the part of the scalp inside the window."""
     cover = fibonacci(6000) @ rotation(rng.uniform(0, 6, 3))
     azimuth, elevation = angles(cover)
@@ -292,7 +377,7 @@ def lay_zone(cards, scalp, rng, count, up, window, length, width, level, strips,
         roll = rng.normal(0, .08 if up else .12)
         across = across * math.cos(roll) + normal * math.sin(roll)
         shade = normal + across * rng.normal(0, .10)
-        cards.add(spine, across, width * rng.uniform(.8, 1.2), shade, int(rng.choice(strips)), taper=.55 if up else .7)
+        cards.add(spine, across, width * rng.uniform(.8, 1.2), shade, int(rng.choice(strips)), taper=.55 if up else .7, round_=.35, root=root)
 
 
 def rotation(v):

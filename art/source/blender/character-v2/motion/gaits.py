@@ -7,8 +7,10 @@ from feet import Plant, Roll, Track, to_root
 from rig import FPS, MAX_EXTENSION
 from rigmath import SIDES, apply, exp_rotation, pchip, smoothstep
 
-RELAXED_HAND = (14, 20, 10, 20, 26, 14, 25, 30, 16, 28, 32, 18, 6)
+# Degrees at each joint, index to little finger, then the thumb. Nearly equal, so the hand hangs as one soft curve.
+RELAXED_HAND = (17, 24, 13, 20, 28, 15, 24, 31, 16, 27, 33, 17, 8)
 
+PALM_IN = -30  # degrees the wrist rolls back, so the thumb points ahead although the forearm crosses inwards
 
 # Metres per cycle for a leg .84 m long.
 STRIDE = {"Walk": 1.395, "WalkBack": 1.0667, "StrafeLeft": .587, "StrafeRight": .587, "Run": 2.347, "Sprint": 3.293}
@@ -20,7 +22,7 @@ def neutral(n):
         return np.tile(np.array(v, float), (n, 1))
     pose = {"pelvis": fill(1, 0, 0), "chest": fill(1.5, 0, 0), "head": fill(-1, 0, 0), "hip": fill(0, 0, 0)}
     for s in SIDES:
-        pose |= {f"clavicle_{s}": fill(0, 0, 0), f"arm_{s}": fill(1, 9, 17, 24), f"hand_{s}": fill(0, 0, 0),
+        pose |= {f"clavicle_{s}": fill(0, 0, 0), f"arm_{s}": fill(4, 7, 18, 24), f"hand_{s}": fill(PALM_IN, 0, 0),
                  f"curl_{s}": fill(*RELAXED_HAND), f"reach_{s}": np.zeros(n), f"wrist_{s}": fill(0, 0, 0),
                  f"palm_{s}": fill(0, 0, 0), f"elbow_{s}": fill(0, 1, 0)}
     return pose
@@ -106,7 +108,7 @@ def walk(rig, cap):
     relaxed, plain = cap("walk-relaxed"), cap("walk")
     add_torso(pose, relaxed, t + .03, pelvis=(.5, .8, .75), chest=(.5, .4, .85), head=.2, sway=.55 * rig.leg, chest_from=plain)
     pose["chest"][:, 0] += 1.5
-    swing_arms(pose, plain, t, flex=(-2, 1.15), abduct=(9.5, .25), elbow=(21, 2.1))
+    swing_arms(pose, plain, t, flex=(-2, 1.15), abduct=(8.5, .25), elbow=(21, 2.1))
     return finish()
 
 
@@ -121,7 +123,7 @@ def walk_back(rig, cap):
     pose["hip"][:, 0] += .016 * k * np.sin(2 * np.pi * (t - .07))
     pose["pelvis"][:, 1] -= 2.2 * np.sin(2 * np.pi * (t - .05))
     pose["chest"][:, 0] += 2
-    swing_arms(pose, back, t + .48, flex=(-3, .6), abduct=(10, .3), elbow=(22, 1.5))
+    swing_arms(pose, back, t + .48, flex=(-3, .6), abduct=(13, .3), elbow=(22, 1.5))
     return finish()
 
 
@@ -138,7 +140,7 @@ def strafe(rig, cap, sign):
     pose["chest"][:, 2] += 5 * sign
     pose["chest"][:, 1] += 2 * sign
     pose["chest"][:, 0] += 2
-    swing_arms(pose, side, t, flex=(-1, .8), abduct=(15, .5), elbow=(28, .7))
+    swing_arms(pose, side, t, flex=(-1, .8), abduct=(12, .5), elbow=(26, .7))
     return finish()
 
 
@@ -155,8 +157,8 @@ def run(rig, cap):
     pose["pelvis"][:, 2] -= 6 * np.cos(2 * np.pi * (t + .02))
     pose["chest"][:, 0] += 8
     pose["head"][:, 0] += 3
-    swing_arms(pose, jog, t + .05, flex=(-25, .75), abduct=(19, .2), elbow=(88, 2.2))
-    tighten(pose, 2.4)
+    swing_arms(pose, jog, t + .05, flex=(-25, .75), abduct=(24, .2), elbow=(88, 2.2))
+    tighten(pose, 3.1)
     return finish()
 
 
@@ -173,8 +175,8 @@ def sprint(rig, cap):
     pose["pelvis"][:, 2] -= 8 * np.cos(2 * np.pi * (t + .02))
     pose["chest"][:, 0] += 15
     pose["head"][:, 0] += 6
-    swing_arms(pose, fast, t, flex=(-26, 1), abduct=(19, .3), elbow=(90, 2.2))
-    tighten(pose, 2.3)
+    swing_arms(pose, fast, t, flex=(-26, 1), abduct=(24, .3), elbow=(90, 2.2))
+    tighten(pose, 3)
     return finish()
 
 

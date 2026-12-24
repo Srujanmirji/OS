@@ -355,8 +355,7 @@ class Grain:
         behind = -look(self.back) * (1 - high) + flat * high
         is_front = rel[:, 1] < 0
         yoke = ((p[:, 2] > YOKE_BACK) & (p[:, 1] > YOKE_FRONT))
-        across = np.arctan2(p[:, 2] - 1.33, p[:, 1] - .0) * .085
-        s = np.where(yoke, across, np.where(is_front, front, behind))
+        s = np.where(yoke, flat, np.where(is_front, front, behind))  # the yoke is cut lengthwise, so the back's stripes run on over it
         lower = p[:, 2] < YOKE_BACK
         seam = np.where(lower, np.where(np.abs(x) > .08, np.abs(rel[:, 1]), 9), 9)
         edge = np.where((p[:, 1] > YOKE_FRONT) & (np.abs(p[:, 2] - YOKE_BACK) < .01) & (p[:, 1] > .0), np.abs(p[:, 2] - YOKE_BACK), 9)

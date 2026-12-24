@@ -138,6 +138,7 @@ function Avatar({ input, interaction, onArtFailure }: {
   const alignAge = useRef(0);
   const alignLimit = useRef(0);
   const parked = useRef<Point>([0, 0, 0]);
+  const hasSat = useRef(false);
   const frameState = useRef({ phase: 'loading', time: 0 });
   const cameraStart = useMemo(() => new Vector3(), []);
   const lookStart = useMemo(() => new Vector3(), []);
@@ -240,7 +241,9 @@ function Avatar({ input, interaction, onArtFailure }: {
         new rapier.Ray(position, target.normalize()), rayLength - 0.05, true,
         undefined, undefined, playerCollider, player,
       );
-      const inRange = canReachPC(eligible.current, distance, visible);
+      // Whoever just got up from the chair is still at the computer, on whichever side of it he stands.
+      const inRange = canReachPC(eligible.current || hasSat.current, distance, visible);
+      hasSat.current = false;
       if (eligible.current !== inRange) {
         eligible.current = inRange;
         interaction.eligibility(inRange);
@@ -264,6 +267,7 @@ function Avatar({ input, interaction, onArtFailure }: {
     stride.current = 0;
     animation.current.turn = 0;
     if (sequence.phase !== 'align') {
+      hasSat.current = true;
       pace.current = 0;
       state.current = createMotionState();
       return;

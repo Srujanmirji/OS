@@ -11,6 +11,7 @@
   color-scheme: dark;
   --night: #14151c;
   --bezel: #050609;
+  --dusk: #10111e;
   --plate: #1e2029;
   --board: #f6e9d2;
   --dim: #cdbfa9;
@@ -180,53 +181,75 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
   .portfolio-grid { grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem); }
 }
 
-/* First screen: the plaza at dusk, with the name set like a sign over it. */
+/*
+ * First screen, set like a title card: the name stands in the evening sky and he stands in front of it.
+ * Everything is measured in --u, one step of the picture as it is drawn, so the letters keep their place behind his head.
+ */
 .landing-frame {
+  --u: max(100vw / 375, 100svh / 812);
+  --name: min(88 * var(--u), 23.4vw);
+  --name-start: 74 * var(--u);
+  --name-lines: 1.9;
+  --fade: 9rem;
   position: relative;
   isolation: isolate;
+  overflow: clip;
   display: flex;
   flex-direction: column;
   max-inline-size: none;
   min-block-size: 100svh;
+  background: var(--night);
 }
 
-.landing-header { justify-content: flex-end; border: 0; }
+.landing-header { position: relative; z-index: 3; justify-content: flex-end; border: 0; }
+.landing-frame .skip-link { z-index: 4; }
 
-.landing-scene { position: absolute; inset: 0 0 auto; z-index: -2; block-size: 62svh; }
-.landing-scene img { display: block; inline-size: 100%; block-size: 100%; object-fit: cover; object-position: 50% 100%; }
-
-.landing-frame::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background:
-    linear-gradient(var(--shade) 2.5rem, transparent 8rem),
-    linear-gradient(to top, var(--night) 38%, transparent 56%);
-}
-
-/* The text always stands on solid night, however short the screen is. */
-.landing-description { position: relative; }
-.landing-description::before {
-  content: "";
-  position: absolute;
-  inset: -7rem calc(-1 * var(--edge)) calc(-1 * var(--space-md));
-  z-index: -1;
-  background: linear-gradient(to top, var(--night) calc(100% - 7rem), transparent);
-}
+.landing-scene { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.landing-scene img { display: block; inline-size: 100%; block-size: 100%; object-fit: cover; object-position: 50% 0; }
+.landing-figure { z-index: 1; }
 
 [data-page="landing"] {
   flex: 1;
   grid-template-columns: minmax(0, 1fr);
   align-content: end;
-  padding-block: var(--space-md) var(--space-md);
+  /* Room for the name, less the header above, so the text can never climb over it. */
+  padding-block: calc(var(--name-start) + var(--name) * var(--name-lines) - 5rem) var(--space-md);
 }
 
-[data-page="landing"] h1 { margin-block-end: var(--space-sm); font-size: var(--display); line-height: 0.9; }
-[data-page="landing"] h1 span { display: block; }
+.landing-name {
+  position: absolute;
+  inset-block-start: calc(var(--name-start));
+  inset-inline: 0;
+  z-index: 0;
+  margin: 0;
+  padding-inline-start: 4.4vw;
+  font-size: calc(var(--name));
+  letter-spacing: -0.045em;
+  line-height: 0.86;
+  white-space: nowrap;
+}
+.landing-name span { display: block; }
 
-.landing-description p { max-inline-size: 30rem; font-size: 1.0625rem; }
-.landing-description .nameplate { font-size: clamp(1.25rem, 1rem + 1vw, 1.5rem); }
+.landing-description { position: relative; z-index: 2; }
+.landing-description::before {
+  content: "";
+  position: absolute;
+  inset: calc(-1 * var(--fade)) calc(-1 * var(--edge)) calc(-1 * var(--space-md));
+  z-index: -1;
+  background: linear-gradient(to top, var(--dusk) calc(100% - var(--fade)), transparent);
+}
+
+.landing-description p { max-inline-size: 28rem; text-wrap: pretty; font-size: 1.0625rem; }
+.landing-description .nameplate { margin: 0; font-size: clamp(1.25rem, 1rem + 1vw, 1.5rem); }
+.landing-description .nameplate + p { margin-block-start: var(--space-xs); }
+
+/* One move as the page opens: the shot settles and the name comes up behind him. */
+@media (prefers-reduced-motion: no-preference) {
+  .landing-scene img { transform-origin: 64% 30%; animation: landing-settle 1.6s cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .landing-name { animation: landing-rise 1.1s 0.15s cubic-bezier(0.16, 1, 0.3, 1) both; }
+}
+@keyframes landing-settle { from { transform: scale(1.06); } }
+@keyframes landing-rise { from { opacity: 0; transform: translateY(45%); } }
 
 .landing-portrait {
   display: block;
@@ -263,16 +286,30 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
   .landing-scroll { inline-size: auto; }
 }
 
-@media (min-width: 64rem) {
-  .landing-scene { inset: 0; block-size: auto; }
-  .landing-scene img { object-position: 50% 88%; }
-  .landing-frame::before {
-    background:
-      linear-gradient(var(--shade) 2.5rem, transparent 8rem),
-      linear-gradient(to right, var(--shade) 26rem, rgb(16 20 42 / 0.8) 31rem, transparent calc(31rem + 24vw));
+/* Matches WIDE in PortfolioApp.tsx. */
+@media (min-aspect-ratio: 1/1) {
+  .landing-frame {
+    --u: max(100vw / 1600, 100svh / 900);
+    --name: 14.1vw;
+    --name-start: 117 * var(--u);
+    --name-lines: 1.15;
+    --fade: 11rem;
   }
-  .landing-description::before { content: none; }
-  [data-page="landing"] { align-content: center; padding-block: var(--space-lg) clamp(3rem, 12svh, 7rem); }
+  .landing-name { padding: 0; text-align: center; line-height: 0.8; }
+  .landing-name span { display: inline; }
+  .landing-description { justify-self: start; }
+  .landing-description::before {
+    inset: calc(-1 * var(--fade)) -16rem calc(-1 * var(--space-lg)) calc(-1 * var(--edge));
+    background: radial-gradient(100% 100% at 0% 100%, var(--dusk) 30%, rgb(16 17 30 / 0.82) 58%, transparent);
+  }
+  [data-page="landing"] { padding-block-end: var(--space-lg); }
+}
+
+/* Short screens bring the text close to the name, so its shade must stop sooner or it would dim the letters. */
+@media (max-height: 42rem) and (max-aspect-ratio: 1/1) { .landing-frame { --fade: 3.5rem; } }
+@media (max-height: 34rem) and (min-aspect-ratio: 1/1) {
+  .landing-frame { --fade: 2rem; }
+  .landing-description::before { background: linear-gradient(to right, var(--dusk) 45%, transparent); mask: linear-gradient(transparent, #000 var(--fade)); }
 }
 
 .studio {

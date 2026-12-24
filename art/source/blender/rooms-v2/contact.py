@@ -244,7 +244,7 @@ def rug(room, width, length):
         room.quad("Woven rug", foot[0], foot[1], b, a, uvs=[(.02, .04), (.98, .04), (.98, .045), (.02, .045)])
 
 
-def track_head(room, x, y, target, power, angle=52, avatar=False, key=False, color=KEY):
+def track_head(room, x, y, target, power, angle=52, blend=.65, avatar=False, key=False, color=KEY):
     """A can on the ceiling rail, aimed at a (x, y, z) target."""
     z = room.size[1] - .17
     reach = math.dist((x, y), target[:2])
@@ -257,7 +257,7 @@ def track_head(room, x, y, target, power, angle=52, avatar=False, key=False, col
             lens = room.world((0, 0, -.095))
     # Everything outside this frame is in room coordinates. The wide heads shine past the pendants, so a larger
     # source keeps those from drawing hard bars on the walls.
-    room.spotlight(tuple(lens), target, power, angle, .65, color, .16 if avatar else .05, avatar, key)
+    room.spotlight(tuple(lens), target, power, angle, blend, color, .16 if avatar else .05, avatar, key)
 
 
 def lights(room):
@@ -266,9 +266,11 @@ def lights(room):
         room.box("Black metal", ((a + b) / 2, y, top), (b - a, .034, .034), .003, omit="top")
     for side in (-1, 1):
         linear_pendant(room, side * 2.15, -2.2, 1.0)
-        # The four that also light the visitor. They cross, so whichever side of him the camera sees is lit.
-        track_head(room, side * 2.3, -2.3, (-side * .9, 2.7, .6), 285, 116, avatar=True, key=side < 0)
-        track_head(room, side * 2.3, 1.72, (-side * .5, -3.6, .6), 340, 116, avatar=True, color=(1, .86, .70))
+        # Two small heads for whoever stands at a cabinet, where the main lamp is far behind him.
+        track_head(room, side * 2.05, 1.72, (side * 1.85, 3.9, 1.25), 150 if side < 0 else 140, 71, blend=1, avatar=True)
+    # One wide head towards the signs and one towards the door. With the two above they also light the visitor.
+    track_head(room, -1.0, -2.3, (.5, 3.6, 1.5), 655, 118, blend=1, avatar=True, key=True)
+    track_head(room, 1.0, 1.72, (-.2, -3.8, .9), 580, 115, blend=.8, avatar=True, color=(1, .86, .70))
     track_head(room, -1.0, 1.72, (-.5, 3.0, .74), 125, 62)
     track_head(room, 1.35, 1.72, (.75, 3.0, .74), 125, 62)
     track_head(room, -3.1, 1.72, (-2.6, 4.3, .9), 165, 74)

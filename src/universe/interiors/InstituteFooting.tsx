@@ -10,7 +10,7 @@ const ABOVE_FLOOR = 0.014;
 const ANKLE = 0.145;
 const LIFTED = 0.27;
 const SOLE = { width: 0.42, length: 0.62, strength: 0.88 };
-const BODY = { size: 1.3, strength: 0.5 };
+const BODY = { size: 1.1, strength: 0.3 };
 
 function softSpot() {
   const canvas = document.createElement('canvas');

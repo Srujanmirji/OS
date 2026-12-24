@@ -8,7 +8,7 @@ from pathlib import Path
 import sys
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 import textures as kit
 
@@ -178,6 +178,60 @@ def leather():
     kit.arm("institute-leather", np.clip(.56 + (kit.load("brown_leather_arm")[..., 1] - .72) * .6 - (worn - .5) * .22 + crease * .10, 0, 1), None, 256, 70)
 
 
+def _type(pen, rng, x, y, reach, tall, ink):
+    """Upright strokes of uneven height, close enough to read as type a metre away."""
+    while x < reach:
+        end = min(reach, x + rng.uniform(1.6, 6.5) * tall)
+        while x < end:
+            pen.rectangle((x, y - tall * (1.45 if rng.random() < .22 else 1), x + tall * .22, y), fill=ink)
+            pen.line((x, y - tall * rng.choice((0, .5, 1)), x + tall * .5, y - tall * rng.choice((0, .5, 1))), fill=ink, width=2)
+            x += tall * .62
+        x += tall * .75
+
+
+def _printed(pen, rng, x, y, right, bottom, tall, head):
+    if head:
+        _type(pen, rng, x + (right - x) * .22, y, x + (right - x) * .75, tall * 1.5, 40)
+        y += tall * 5
+    row = 0
+    while y < bottom:
+        row += 1
+        _type(pen, rng, x + (tall * 2 if row % 7 == 1 else 0), y, x + (right - x) * (1 if row % 7 else rng.uniform(.3, .7)), tall, 70)
+        y += tall * 2.5
+
+
+def _scrawl(pen, rng, x, y, reach, tall):
+    while x < reach:
+        end, dots = min(reach, x + rng.uniform(3, 8) * tall), []
+        while x < end:
+            dots.append((x, y - rng.uniform(0, 1.1) * tall))
+            x += tall * .38
+        if len(dots) > 1:
+            pen.line(dots, fill=84, width=5, joint="curve")
+        x += tall * .9
+
+
+def page():
+    """Two leaves of a book, a sheet of notes and a typed sheet, for the tables. Every word is a row of strokes and says nothing."""
+    size, cell, rng = 512, 1024, np.random.default_rng(241)
+    sheet = Image.new("L", (cell * 2, cell * 2), 255)
+    pen, edge = ImageDraw.Draw(sheet), cell * .11
+    _printed(pen, rng, edge, edge * 1.3, cell - edge * .8, cell - edge, 13, True)
+    _printed(pen, rng, cell + edge * .8, edge * 1.3, cell * 2 - edge, cell * .50, 13, False)
+    # A figure on the right-hand leaf: a curve on its axes.
+    x0, y0, x1, y1 = cell * 1.18, cell * .56, cell * 1.82, cell * .84
+    pen.line([(x0, y0), (x0, y1), (x1, y1)], fill=60, width=6)
+    pen.line([(x0 + (x1 - x0) * t / 60, y1 - (y1 - y0) * (.12 + .8 * math.exp(-((t - 30) / 11) ** 2))) for t in range(61)], fill=50, width=7)
+    _type(pen, rng, cell * 1.3, cell * .905, cell * 1.7, 10, 80)
+    for row in range(17):
+        if row % 6 != 5:
+            _scrawl(pen, rng, edge * rng.uniform(.8, 1.1), cell + edge * 1.2 + row * cell * .049, cell * rng.uniform(.6, .9), 20)
+    _printed(pen, rng, cell + edge, cell + edge * 1.6, cell * 2 - edge, cell * 2 - edge * 2, 12, True)
+    ink = np.asarray(sheet.resize((size, size), Image.LANCZOS), float)[..., None] / 255
+    paper = np.array((255, 250, 240)) * (.93 + kit.noise(size, 2.2, 2, 40, 242)[..., None] * .09)
+    Image.fromarray((paper * (.30 + .70 * ink)).clip(0, 255).astype(np.uint8)).save(OUT / "institute-page-d.webp", quality=40, method=6)
+
+
 def outlook(folder):
     """Three upright pictures side by side, and the ground below them, laid flat. institute_finish.py reads the same cells."""
     wide, tall, low = OUTLOOK
@@ -207,7 +261,7 @@ def ground(shots, width, height, reach=7.0, eye=2.0, deepest=12.0):
 
 
 OUTLOOK = (608, 527, 400)  # Pixels: width and height of an upright picture, height of the ground.
-GENERATORS = (rug, wood, parquet, wall, leather)
+GENERATORS = (rug, wood, parquet, wall, leather, page)
 
 if __name__ == "__main__":
     if kit.POLY is None or not kit.POLY.is_dir():

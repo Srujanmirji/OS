@@ -10,13 +10,13 @@ const PAGE = { width: 1280, height: 802, left: 56, right: 1224 };
 const YEARS = { top: 62, size: 118 };
 const AXIS = 688;
 /** Two years a label's width apart stand back to back over the stretch between them. */
-const LABEL = { size: 56, nudge: 22, clear: 3 };
+const LABEL = { size: 58, nudge: 26, clear: 3 };
 /** Below this share of its size a line is hard to read from the reading zone, and wraps instead. */
 const MIN_FIT = 0.8;
 /** Space a short entry keeps above the timeline. */
 const SLACK = 40;
 const PAPER = '#bdab86';
-const INK = { title: '#0f1012', body: '#121313', year: '#17110a', rule: '#7d6c4c' };
+const INK = { title: '#0f1012', body: '#0f1012', year: '#0f1012', rule: '#7d6c4c' };
 /** Printer's inks: oxblood, bottle green and ink blue, one for each stage. */
 const INKS = ['#5c231b', '#1d4030', '#1f3853'] as const;
 /** Where each board has room for its engraving, clear of the words. */
@@ -82,7 +82,7 @@ function drawTimeline(context: CanvasRenderingContext2D, index: number) {
     context.fillStyle = INKS[index % INKS.length]!;
     context.fillRect(at(own.from), AXIS - 8, at(own.to) - at(own.from), 16);
   }
-  context.font = `700 ${LABEL.size}px Archivo, system-ui, sans-serif`;
+  context.font = `800 ${LABEL.size}px Archivo, system-ui, sans-serif`;
   const named = own ? [own.from, own.to] : [];
   // The ends of the scale are named too, unless they would crowd this stage's own years.
   const ends = [first, last].filter((year) => named.every((other) => Math.abs(other - year) >= LABEL.clear));
@@ -108,9 +108,9 @@ export function board(index: number) {
       if (!detail) return y;
       // One line reads better than two, so a long degree is set a little smaller.
       const size = 88 * scale;
-      context.font = `660 ${size}px Archivo, system-ui, sans-serif`;
+      context.font = `760 ${size}px Archivo, system-ui, sans-serif`;
       const fit = Math.max(MIN_FIT, Math.min(1, (column.width - 2) / context.measureText(detail).width));
-      return write(context, detail, { ...column, y, size: size * fit, weight: 660, maxLines: 2 });
+      return write(context, detail, { ...column, y, size: size * fit, weight: 760, maxLines: 2 });
     };
     // Long entries repaint smaller until the text clears the timeline along the bottom.
     const lowest = AXIS - 44;

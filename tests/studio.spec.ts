@@ -141,7 +141,7 @@ test.describe('studio settings', () => {
     await expect.poll(density).toBe(2);
   });
 
-  test('keyboard disclosure keeps settings collapsed initially and sound muted', async ({ page }) => {
+  test('keyboard disclosure keeps settings collapsed initially', async ({ page }) => {
     await page.goto('/#studio');
     const studio = page.getByRole('region', { name: 'Srujan Universe', exact: true });
     const settings = studio.locator('summary').filter({ hasText: 'Settings' });
@@ -162,7 +162,7 @@ test.describe('studio settings', () => {
     const sound = controls.getByRole('button', { name: 'Sound', exact: true });
     await page.keyboard.press('Tab');
     await expect(sound).toBeFocused();
-    await expect(sound).toHaveAttribute('aria-pressed', 'false');
+    await expect(sound).toHaveAttribute('aria-pressed', 'true');
     await settings.press('Enter');
     await expect(controls).toBeHidden();
   });

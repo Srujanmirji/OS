@@ -504,7 +504,7 @@ test('clicking the 3D computer initiates the handoff', async ({ page }) => {
   await expect(studio.getByRole('group', { name: 'Plaza movement area' })).toBeFocused({ timeout: limit(20000) });
 });
 
-test('opting in to sound plays the startup cue and stays muted after reload', async ({ page }) => {
+test('sound is on for the startup cue, and stays off once turned off', async ({ page }) => {
   await page.addInitScript(() => {
     const original = OscillatorNode.prototype.start;
     OscillatorNode.prototype.start = function (when) {
@@ -519,10 +519,8 @@ test('opting in to sound plays the startup cue and stays muted after reload', as
   const settings = studio.locator('summary').filter({ hasText: 'Settings' });
   await settings.press('Enter', { timeout: limit(15000) });
   const toggle = studio.getByRole('button', { name: 'Sound', exact: true });
-  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.locator('html')).not.toHaveAttribute('data-oscillators', /./);
-  await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('html')).not.toHaveAttribute('data-oscillators', /./);
   await settings.press('Enter');
   await studio.getByRole('button', { name: 'Walk there myself' }).click();
   await expect(viewport).toBeFocused();
@@ -533,6 +531,10 @@ test('opting in to sound plays the startup cue and stays muted after reload', as
   await expect(audio).toHaveAttribute('data-oscillators', '2', { timeout: limit(20000) });
   await expect(studio.getByRole('button', { name: 'Leave' })).toBeVisible({ timeout: limit(15000) });
   await expect(audio).toHaveAttribute('data-oscillators', '2');
+  await page.reload();
+  await settings.press('Enter', { timeout: limit(15000) });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await page.reload();
   await settings.press('Enter', { timeout: limit(15000) });
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');

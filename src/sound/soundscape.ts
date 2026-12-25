@@ -2,8 +2,8 @@ import { createMixer } from './mixer';
 import type { DoorSound, HumKind, Mixer, Place, Spot, Weather } from './mixer';
 
 /**
- * What the world is doing, whether or not anyone listens. The scene reports here, and nothing is made until the visitor
- * turns sound on. Turning it on halfway through picks up everything that is already running.
+ * What the world is doing, whether or not anyone listens. The scene reports here, and nothing is made until the visitor's
+ * first click or key press, if sound is on. Turning it on halfway through picks up everything that is already running.
  */
 
 type Hum = { kind: HumKind; spot: Spot; voice: ReturnType<Mixer['hum']> | null };

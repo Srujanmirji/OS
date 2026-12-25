@@ -49,7 +49,7 @@ export function StudioEntry() {
   const [aura, setAura] = useState(readAura);
   const [meetsVisitors, setMeetsVisitors] = useState(readsCompany);
   const climate = useStudioClimate(isLive);
-  const { enabled: sound, toggle: toggleSound, boot } = useStudioSound();
+  const { enabled: sound, toggle: toggleSound, boot } = useStudioSound(section);
   const viewport = useRef<HTMLDivElement>(null);
   const activate = useRef<HTMLButtonElement>(null);
   const drag = useRef<{ id: number; x: number; owner: HTMLElement } | null>(null);
@@ -374,7 +374,7 @@ export function StudioEntry() {
               }}>
                 {auras.map(({ name }, index) => <option key={name} value={index}>{name}</option>)}
               </select>
-              <button type="button" className="studio-button" aria-pressed={sound} onClick={() => { void toggleSound(); }}>
+              <button type="button" className="studio-button" aria-pressed={sound} onClick={toggleSound}>
                 Sound
               </button>
               {isLive && <p className="studio-credit">Live weather by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo<span className="visually-hidden"> (opens in a new tab)</span></a></p>}

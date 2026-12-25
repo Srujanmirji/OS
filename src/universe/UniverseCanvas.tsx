@@ -17,7 +17,7 @@ import type { Input } from '../character/movement';
 import { AnimatedAvatar, AvatarArrival, createAvatarSample } from '../world/AnimatedAvatar';
 import { PictureLoader } from '../world/PictureLoader';
 import { HoldScene, StudioAsset, usePatience } from '../world/StudioAsset';
-import { usePrecompile } from '../world/usePrecompile';
+import { isHeld, useHoldFor, WhenShown } from '../world/drawGate';
 import { Effects, PLAZA_LOOK, ROOM_LOOK } from '../world/Effects';
 import { Grade } from '../world/grade';
 import { StudioQuality } from '../world/StudioQuality';
@@ -212,7 +212,7 @@ function CampusArt({ high, reducedMotion }: { high: boolean; reducedMotion: () =
   const anisotropy = useThree(({ gl }) => gl.capabilities.getMaxAnisotropy());
   useLayoutEffect(() => applyFinishes(scene, maps, tier, anisotropy), [scene, maps, tier, anisotropy]);
   useLayoutEffect(() => hangDoors(scene), [scene]);
-  usePrecompile(scene, tier, maps);
+  useHoldFor(maps);
   useFrame((_, delta) => {
     if (!reducedMotion()) breeze.value += Math.min(delta, 0.05);
   });
@@ -403,8 +403,8 @@ function glance(into: Vector3, near: BuildingId | null, room: BuildingId | null,
   return true;
 }
 
-function Player({ input, link, softShadow, reducedMotion, onReady }: {
-  input: Input; link: UniverseLink; softShadow: boolean; reducedMotion: () => boolean; onReady: () => void;
+function Player({ input, link, softShadow, reducedMotion }: {
+  input: Input; link: UniverseLink; softShadow: boolean; reducedMotion: () => boolean;
 }) {
   const body = useRef<RapierRigidBody>(null);
   const capsule = useRef<RapierCollider>(null);
@@ -414,7 +414,6 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
   const isBlocked = useRef(false);
   const footing = useRef(0);
   const command = useRef({ x: 0, z: 0 });
-  const ready = useRef(false);
   const facing = useRef({ yaw: 0, rate: 0 });
   const near = useRef<BuildingId | null>(null);
   const room = useRef<BuildingId | null>(null);
@@ -622,7 +621,7 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
     );
   }
 
-  useFrame(({ camera }, frameDelta) => {
+  useFrame(({ camera, gl }, frameDelta) => {
     const player = body.current;
     const avatar = visual.current;
     if (!player || !avatar?.parent) return;
@@ -662,7 +661,8 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
     if (walkIn.current !== null && room.current) {
       const [x, , z] = arrivalPoint(interiors[room.current]);
       const before = walkInLeft(walkIn.current);
-      walkIn.current += dt;
+      // His steps into a room, or out of a door, wait until they can be seen.
+      if (!isHeld(gl)) walkIn.current += dt;
       const left = walkInLeft(walkIn.current);
       goal.set(x, p.y, z);
       stage.at.set(x, p.y, z + left);
@@ -674,7 +674,7 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
     if (run) {
       const { plan } = run;
       const { id, kind, marks } = plan;
-      run.time = Math.min(run.time + Math.min(frameDelta, LONGEST_FRAME), marks.done);
+      if (kind === 'enter' || !isHeld(gl)) run.time = Math.min(run.time + Math.min(frameDelta, LONGEST_FRAME), marks.done);
       const now = momentOf(plan, run.time, wetStone.heightAt(p.x, p.z));
       if (!run.isFree) {
         p.copy(toWorld(id, now.x, p.y, now.z, stage.at));
@@ -718,10 +718,6 @@ function Player({ input, link, softShadow, reducedMotion, onReady }: {
     sample.look = glance(view.look, near.current, room.current, spot.current)
       && view.look.distanceTo(p) < GLANCE_RANGE ? view.look
       : view.look.set(p.x - sin * 8 + way.x * 6, p.y + 0.6, p.z - cos * 8 + way.z * 6);
-    if (!ready.current) {
-      ready.current = true;
-      onReady();
-    }
   }, AVATAR_FRAME.body);
 
   return (
@@ -752,7 +748,7 @@ function CanvasStatus({ onFailure }: { onFailure: () => void }) {
   return null;
 }
 
-export default function UniverseCanvas({ input, link, inside, paused, quality, adaptive, reportQuality, reducedMotion, onReady, onFailure, onArtFailure, onRoomFailure }: {
+export default function UniverseCanvas({ input, link, inside, paused, quality, adaptive, reportQuality, reducedMotion, onShown, onFailure, onArtFailure, onRoomFailure }: {
   input: Input;
   link: UniverseLink;
   inside: BuildingId | null;
@@ -761,7 +757,8 @@ export default function UniverseCanvas({ input, link, inside, paused, quality, a
   adaptive: boolean;
   reportQuality: (p90: number) => void;
   reducedMotion: () => boolean;
-  onReady: () => void;
+  /** The place he is in now can be seen, for the first time since he came. */
+  onShown: () => void;
   onFailure: () => void;
   onArtFailure: () => void;
   onRoomFailure: () => void;
@@ -794,7 +791,8 @@ export default function UniverseCanvas({ input, link, inside, paused, quality, a
           </group>
           {!inside && <PlazaLife high={high} reducedMotion={reducedMotion} />}
           {inside && <Room key={inside} id={inside} high={high} reducedMotion={reducedMotion} onFailure={onRoomFailure} />}
-          <Player input={input} link={link} softShadow={!high} reducedMotion={reducedMotion} onReady={onReady} />
+          <Player input={input} link={link} softShadow={!high} reducedMotion={reducedMotion} />
+          <WhenShown place={inside ?? 'plaza'} onShown={onShown} />
           {high && !inside && <WetStoneMirror />}
         </Physics>
       </Suspense>

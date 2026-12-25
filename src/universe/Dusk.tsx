@@ -8,6 +8,7 @@ import {
 import type { DirectionalLight, PointLight, Texture, WebGLRenderer } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { AFTERGLOW, air, makeNoise, MOON, SKY } from './atmosphere';
+import { bakeWhenBuilt, isHeld } from '../world/drawGate';
 import { drawsInSoftware } from '../world/gpu';
 import { buildings, lamps } from './buildings';
 import { wetStone } from './campusMaterials';
@@ -52,7 +53,7 @@ function addProbeCampus(scene: Scene) {
 
 /** The dusk dome. `probe` also bakes reflections from it, which costs every lit pixel a lookup. */
 function Sky({ probe: bakes, reducedMotion }: { probe: boolean; reducedMotion: () => boolean }) {
-  const { gl, scene } = useThree();
+  const { camera, gl, scene } = useThree();
   const sky = useMemo(() => makeSky(drawsInSoftware(gl)), [gl]);
   useLayoutEffect(() => {
     const noise = makeNoise();
@@ -66,27 +67,32 @@ function Sky({ probe: bakes, reducedMotion }: { probe: boolean; reducedMotion: (
     sky.geometry.dispose();
     sky.material.dispose();
   }, [sky]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!bakes) return;
     const probeScene = new Scene();
     const dome = new Mesh(sky.geometry, sky.material);
     addProbeCampus(probeScene);
     const props = [...probeScene.children] as Mesh<BoxGeometry, MeshBasicMaterial>[];
     probeScene.add(dome);
-    const generator = new PMREMGenerator(gl);
-    const probe = generator.fromScene(probeScene, 0, 0.1, SKY_RADIUS * 2, { position: new Vector3(0, 1.8, 0) });
-    generator.dispose();
-    for (const { geometry, material } of props) {
-      geometry.dispose();
-      material.dispose();
-    }
-    scene.environment = probe.texture;
-    scene.environmentIntensity = 0.6;
+    let probe: WebGLRenderTarget | null = null;
+    const callOff = bakeWhenBuilt(gl, probeScene, camera, () => {
+      const generator = new PMREMGenerator(gl);
+      probe = generator.fromScene(probeScene, 0, 0.1, SKY_RADIUS * 2, { position: new Vector3(0, 1.8, 0) });
+      generator.dispose();
+      scene.environment = probe.texture;
+      scene.environmentIntensity = 0.6;
+    });
     return () => {
+      callOff();
+      for (const { geometry, material } of props) {
+        geometry.dispose();
+        material.dispose();
+      }
+      if (!probe) return;
       scene.environment = null;
       probe.dispose();
     };
-  }, [bakes, gl, scene, sky]);
+  }, [bakes, camera, gl, scene, sky]);
   useFrame((_, delta) => {
     if (!reducedMotion()) air.time.value += Math.min(delta, 0.05);
   });
@@ -234,7 +240,7 @@ export function WetStoneMirror() {
 
   useFrame(({ gl, scene, camera }) => {
     const { ground, tiers: { high: fine, low: coarse } } = wetStone;
-    if (!ground.length) return;
+    if (!ground.length || isHeld(gl)) return;
     const { camera: below, direction } = mirror;
     camera.updateMatrixWorld();
     camera.getWorldDirection(direction);

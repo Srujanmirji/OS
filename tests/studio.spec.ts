@@ -102,7 +102,8 @@ test('studio art is lazy and a failed prop export preserves greybox movement', a
   await expect(page.getByRole('heading', { name: 'Resume', level: 1 })).toBeVisible();
   expect(glbs.size).toBe(0);
   await page.goto('/#studio');
-  await expect.poll(() => glbs.size).toBe(3);
+  // The plaza's own model starts to download as soon as the studio opens, so it may be here already.
+  await expect.poll(() => [...glbs].filter((path) => !path.includes('/campus-')).length).toBe(3);
   const studio = page.getByRole('region', { name: 'Srujan Universe', exact: true });
   await expect(studio.getByRole('button', { name: 'Enter Srujan Universe' })).toBeVisible();
 

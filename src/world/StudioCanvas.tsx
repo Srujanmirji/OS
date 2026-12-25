@@ -19,6 +19,7 @@ import type { Point } from './room';
 import { makeMonitor } from './monitor';
 import { StudioProps } from './StudioProps';
 import { HoldScene, StudioAsset, usePatience } from './StudioAsset';
+import { WhenShown } from './drawGate';
 import { Effects, STUDIO_LOOK } from './Effects';
 import { Grade } from './grade';
 import { StudioQuality } from './StudioQuality';
@@ -531,13 +532,12 @@ function Limb({ size, color }: { size: [number, number, number]; color: string }
   );
 }
 
-function CanvasStatus({ onReady, onFailure }: { onReady: () => void; onFailure: () => void }) {
+function CanvasStatus({ onFailure }: { onFailure: () => void }) {
   const element = useThree(({ gl }) => gl.domElement);
   useEffect(() => {
-    onReady();
     element.addEventListener('webglcontextlost', onFailure);
     return () => element.removeEventListener('webglcontextlost', onFailure);
-  }, [element, onReady, onFailure]);
+  }, [element, onFailure]);
   return null;
 }
 
@@ -572,7 +572,8 @@ export default function StudioCanvas({
           <Avatar input={input} interaction={interaction} onArtFailure={onPropFailure} />
           <StudioArrival high={high} />
           {!isLate && <HoldScene><AvatarArrival /></HoldScene>}
-          <CanvasStatus onReady={onReady} onFailure={onFailure} />
+          <CanvasStatus onFailure={onFailure} />
+          <WhenShown onShown={onReady} />
         </Physics>
       </Suspense>
     </Canvas>

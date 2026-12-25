@@ -503,6 +503,16 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - OPEN — The rooms, studio and first page stay at dusk, so a visitor can walk from daylight into a room with an evening view.
 - OPEN — Frame rate in heavy rain, GitHub's software renderer, Safari, Firefox, a physical phone and a deployment.
 
+### Srujan Universe U17 soundscape
+
+- [x] Synthesised footsteps, weather, thunder, drone, printer and doors, with no audio files. Off until the visitor turns it on. See [ADR 0018](docs/decisions/0018-soundscape.md).
+- PASS — Footsteps in `check-locomotion.mjs`: the same count at 30, 60 and 120 fps at a steady walk and sprint, and never closer than 0.2 s.
+- PASS — `tests/soundscape.spec.ts`, 7 tests. Six check the mix from offline renderings and the weather codes. One walks the real plaza and through the Workshop door in Chrome.
+- PASS — TypeScript, lint, build, all `scripts/check-*.mjs`, `check-kit.py` and a build from only the files Vercel receives.
+- PARTIAL — Full Playwright suite in hardware Chrome, twice: 90 passed and 1 failed each time, a different timing test each time (`studio.spec.ts` "art is lazy", `studio-camera.spec.ts` "touch orbit"). Two other checkouts were running tests on the same PC. Run in turns with `main`, "touch orbit" failed 1 of 3 on both, and "art is lazy" passed all 3 on both.
+- PASS — The owner listened to a 40-second demo made by the real mixer and approved it. The levels were set by measurement.
+- OPEN — Safari, Firefox, a physical phone and the cost of sound on one.
+
 ### Srujan Universe U18 other visitors
 
 - [ ] Whoever else is on the site walks in the plaza and the rooms as a figure of light. The relay in `relay/` is deployed and this branch uses it. It is on for visitors once the site is published. See [ADR 0019](docs/decisions/0019-other-visitors.md).
@@ -514,4 +524,5 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - PASS — Two Chrome windows met through the deployed relay on 2026-12-25, with this build served under the site's real address and its security headers. No console errors.
 - PASS — The deployed relay accepted the site and refused another origin. In three runs all 180 positions arrived, in about 0.17 s, the slowest in 0.96 s.
 - PASS — Full Playwright suite again with the relay's address in place: 91 passed. The tests never contact the real relay.
+- PARTIAL — Full Playwright suite after combining with the soundscape: 97 passed, 1 failed (`studio-camera.spec.ts` "touch orbit"). Repeated alone, it failed 5 of 10 on `main` and 5 of 10 here.
 - OPEN — The published site, visitors on different networks, daylight, phones, Safari, Firefox and GitHub's software renderer.

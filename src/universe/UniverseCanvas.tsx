@@ -41,6 +41,8 @@ import type { Passage, Phase, SwingDoor } from './entrance';
 import { hangDoors, hasDoor, makeEntranceCamera, makeSpill, setDoor, setGlow, toLocal, toWorld } from './entranceStage';
 import { preloadRoom } from './interiors/shellFiles';
 import { PlazaLife } from './PlazaLife';
+import { Ears } from '../sound/Ears';
+import { soundscape } from '../sound/soundscape';
 import { makeSign } from './sign';
 
 /** Buildings he has been in since the page opened. */
@@ -426,10 +428,10 @@ function Player({ input, link, crowd, softShadow, reducedMotion }: {
   const snapCamera = useRef(true);
   const pose = useRef(createAvatarSample('explore'));
   /** A walk through a door that is under way. It moves the body, so the controls and the physics stand aside until `isFree`. */
-  const passage = useRef<{ plan: Passage; time: number; told: Phase; isFree: boolean } | null>(null);
+  const passage = useRef<{ plan: Passage; time: number; told: Phase; isFree: boolean; open: number } | null>(null);
   /** Seconds into the last steps after arriving in a room, or null. */
   const walkIn = useRef<number | null>(null);
-  const stage = useMemo(() => ({ camera: makeEntranceCamera(), spill: makeSpill(), at: new Vector3(), grip: new Vector3(),
+  const stage = useMemo(() => ({ camera: makeEntranceCamera(), spill: makeSpill(), at: new Vector3(), grip: new Vector3(), door: new Vector3(),
     /** World position of the handle on a door that is `open`. */
     hold(id: BuildingId, door: SwingDoor, open: number) {
       const { x, y, z } = handleAt(door, open);
@@ -465,7 +467,7 @@ function Player({ input, link, crowd, softShadow, reducedMotion }: {
     pose.current.grip = pose.current.groundAt = null;
   }, [stage]);
   const beginPassage = useCallback((plan: Passage, time = 0) => {
-    passage.current = { plan, time, told: 'approach', isFree: false };
+    passage.current = { plan, time, told: 'approach', isFree: false, open: plan.kind === 'leave' ? 1 : 0 };
     pose.current.groundAt = (x, z) => treadAt(doors[plan.id], toLocal(plan.id, x, z).z, wetStone.heightAt(x, z));
   }, []);
   useEffect(() => () => {
@@ -492,6 +494,8 @@ function Player({ input, link, crowd, softShadow, reducedMotion }: {
     if (link.destination) {
       const { id, inside, walk } = link.destination;
       const building = buildingById[id];
+      // Without the walk he is simply there, and the door is all there is to hear. A tour cuts from place to place.
+      if (!walk && !link.tour && inside !== Boolean(room.current)) soundscape.door('open', null);
       link.destination = link.entrance = null;
       endPassage();
       walkIn.current = inside && walk ? 0 : null;
@@ -690,6 +694,11 @@ function Player({ input, link, crowd, softShadow, reducedMotion }: {
       }
       setDoor(id, now.open);
       setGlow(id, now.glow);
+      const starts = !run.open && now.open > 0;
+      if (starts || (run.open && !now.open)) {
+        soundscape.door(!starts ? 'shut' : doors[id].kind === 'slide' ? 'slide' : 'open', toWorld(id, 0, doors[id].floor + 1.2, doors[id].leaves[0]!.hinge[1], stage.door));
+      }
+      run.open = now.open;
       stage.spill.set(id, now.glow);
       const door = doors[id];
       pose.current.grip = door.kind === 'swing' && now.hand > 0 ? { hand: handOf(door), ...stage.hold(id, door, now.open), amount: now.hand } : null;
@@ -789,6 +798,8 @@ export default function UniverseCanvas({ input, link, city, crowd, others, insid
 }) {
   const high = quality === 'high';
   const isLate = usePatience();
+  const { rain, wet, hasThunder } = city.climate;
+  useEffect(() => soundscape.setWeather({ rain, wet, hasThunder }), [rain, wet, hasThunder]);
   return (
     <Canvas
       frameloop={paused ? 'never' : 'always'} dpr={high ? [1, 1.5] : 1} shadows={high ? 'percentage' : false}
@@ -799,6 +810,7 @@ export default function UniverseCanvas({ input, link, city, crowd, others, insid
       {/* Only step down here. The studio, with its lighter scene, can step back up. */}
       <StudioQuality active={adaptive && high && !paused} high={high} report={reportQuality} />
       <CanvasStatus onFailure={onFailure} />
+      <Ears place={inside ?? 'plaza'} paused={paused} />
       <BuildingPicker link={link} />
       <Suspense fallback={null}>
         <Physics timeStep={STEP} colliders={false} updatePriority={AVATAR_FRAME.physics}>

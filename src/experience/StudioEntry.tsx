@@ -348,7 +348,7 @@ export function StudioEntry() {
                 <option value="dusk">Always dusk</option>
               </select>
               <button type="button" className="studio-button" aria-pressed={sound} onClick={() => { void toggleSound(); }}>
-                Studio sound
+                Sound
               </button>
               {isLive && <p className="studio-credit">Live weather by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo<span className="visually-hidden"> (opens in a new tab)</span></a></p>}
             </div>

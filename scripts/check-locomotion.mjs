@@ -76,6 +76,8 @@ async function measure({ weight, floor, legs }, dt) {
   let floating = 0;
   let travelled = 0;
   let kneeRate = 0;
+  const footfalls = [];
+  let elapsed = 0;
   const knees = [];
   for (const [seconds, x, z, top, turn = 0] of legs) {
     pose.turn = turn;
@@ -91,6 +93,8 @@ async function measure({ weight, floor, legs }, dt) {
       mover.rotation.y = body.facing.yaw;
       mover.updateMatrixWorld(true);
       animator.update(pose, dt);
+      elapsed += dt;
+      if (animator.footfall() !== null) footfalls.push(elapsed);
       mover.updateMatrixWorld(true);
       for (const [index, side] of ['L', 'R'].entries()) {
         const [hip, knee, ankle] = ['thigh', 'shin', 'foot'].map((name) => bones[name + side].getWorldPosition(new Vector3()));
@@ -121,6 +125,9 @@ async function measure({ weight, floor, legs }, dt) {
   const total = plants.reduce((sum, drift) => sum + drift, 0);
   return {
     plants: plants.length,
+    footfalls: footfalls.length,
+    quickestStep: +Math.min(...footfalls.slice(1).map((at, index) => at - footfalls[index])).toFixed(3),
+    travelled: +travelled.toFixed(2),
     meanMm: +(1000 * total / plants.length).toFixed(1),
     worstMm: +(1000 * Math.max(...plants)).toFixed(1),
     mmPerMetre: travelled > 0.1 ? +(1000 * total / travelled).toFixed(1) : null,
@@ -193,6 +200,9 @@ for (const fps of [30, 60, 120]) {
     assert.ok(after.worstMm < 35 && (after.mmPerMetre ?? 0) < 12, `Planted feet slide: ${label}.`);
     // Nothing starts or stops in these two, so the feet must hold still.
     if (name === 'steady' || name === 'onTheSpot') assert.ok(after.worstMm < 4, `Planted feet creep: ${label}.`);
+    // A steady walk or run puts a foot down at the pace of the clip, whatever the frame rate.
+    if (after.footfalls) assert.ok(after.quickestStep >= 0.2, `Footsteps stutter: ${label}.`);
+    if (name === 'steady' || name === 'steadySprint') assert.ok(Math.abs(after.footfalls - (name === 'steady' ? 14 : 11)) <= 1, `Footsteps are missed: ${label}.`);
     assert.ok(after.lowestMm > -3, `Feet sink into the floor: ${label}.`);
     // About 18 degrees a frame at 60 fps. The clips alone reach 1000 to 2000 degrees a second.
     assert.ok(after.kneeDegPerSecond < (fps > 60 ? 1900 : 1200), `A knee snaps: ${label}.`);

@@ -11,6 +11,7 @@ import { createAnimator } from '../character/animator';
 import type { Animator, AvatarPose } from '../character/animator';
 import { clamp } from '../character/locomotion';
 import { timing } from '../interactions/sequence';
+import { soundscape } from '../sound/soundscape';
 import { MOVING_CASTER } from '../universe/shadowLayers';
 import { AVATAR_FRAME } from './avatar-fit';
 
@@ -101,6 +102,8 @@ export function AnimatedAvatar({ pose }: { pose: AvatarSample }) {
   // Runs once the canvas has placed the body for this frame, so planted feet can be held still.
   useFrame(({ camera }, dt) => {
     animator.current?.update({ ...stageClip(pose), turn: pose.turn, look: pose.look, reduced: pose.reduced, grip: pose.grip, groundAt: pose.groundAt }, Math.min(dt, 0.25));
+    const footfall = animator.current?.footfall() ?? null;
+    if (footfall !== null) soundscape.step(footfall);
     // The camera flies through his head on its way to and from the monitor. Never show the hollow inside.
     avatar.visible = !(avatar.getObjectByName('head')!.getWorldPosition(headPosition).distanceTo(camera.position) < 0.45);
   }, AVATAR_FRAME.pose);

@@ -1,9 +1,10 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
-import { BoxGeometry, CylinderGeometry, MathUtils } from 'three';
+import { BoxGeometry, CylinderGeometry, MathUtils, Vector3 } from 'three';
 import type { BufferGeometry, Group } from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { soundscape } from '../../sound/soundscape';
 import type { Point } from '../../world/room';
 import type { RoomManifest } from './shellFiles';
 
@@ -41,18 +42,39 @@ function useOwned(make: () => BufferGeometry) {
 
 const TURN_SPEED = 0.35;
 const TRAVEL = 0.052;
+/** Metres per second of the head at its quickest. */
+const TOP_SPEED = 2 * TRAVEL * 1.3;
+const headAt = new Vector3();
 
 /** What still runs on the scanning bench: the turntable and the printer. Both hold still for reduced motion. */
 export function WorkshopMachines({ anchors, high, reducedMotion }: { anchors: RoomManifest['anchors']; high: boolean; reducedMotion: () => boolean }) {
   const chair = useOwned(makeChair), head = useOwned(makeHead);
   const table = useRef<Group>(null), carriage = useRef<Group>(null);
   const time = useRef(0);
+  const motor = useRef<ReturnType<typeof soundscape.hum> | null>(null);
+  useEffect(() => {
+    const hum = motor.current = soundscape.hum('stepper', carriage.current!.getWorldPosition(headAt));
+    return () => {
+      motor.current = null;
+      hum.stop();
+    };
+  }, []);
   useFrame((_, delta) => {
-    if (reducedMotion()) return;
-    time.current += Math.min(delta, 0.05);
+    if (reducedMotion()) {
+      // The head stands still, so only the fan is heard.
+      if (carriage.current) motor.current?.move(carriage.current.getWorldPosition(headAt), 0);
+      return;
+    }
+    const step = Math.min(delta, 0.05);
+    const before = carriage.current?.position.x ?? 0;
+    time.current += step;
     if (table.current) table.current.rotation.y = 0.6 + time.current * TURN_SPEED;
     // The head lays its lines to and fro, a little uneven, as it follows the shape.
     if (carriage.current) carriage.current.position.x = MathUtils.lerp(-TRAVEL, TRAVEL, MathUtils.pingpong(time.current * 1.3, 1)) * (0.75 + 0.25 * Math.sin(time.current * 0.37));
+    if (carriage.current && step > 0) {
+      const effort = Math.min(1, Math.abs(carriage.current.position.x - before) / step / TOP_SPEED);
+      motor.current?.move(carriage.current.getWorldPosition(headAt), effort);
+    }
   });
   const { turntable, printer } = anchors;
   return (

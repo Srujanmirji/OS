@@ -8,7 +8,8 @@ import sys
 import numpy as np
 from PIL import Image
 
-QUALITY = 95
+# 95 is no closer to the bake once a finish is on top, and takes half as much again.
+QUALITY = 88
 # WebP's slower methods may turn their deblocking filter up to its maximum, at any quality, which smears light across chart
 # edges: the error jumps from 7% to 30%. Pillow cannot set the filter, but method 2 keeps it near zero for 14% more bytes.
 METHOD = 2

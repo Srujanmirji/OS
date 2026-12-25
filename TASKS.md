@@ -512,3 +512,15 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - PARTIAL — Full Playwright suite in hardware Chrome, twice: 90 passed and 1 failed each time, a different timing test each time (`studio.spec.ts` "art is lazy", `studio-camera.spec.ts` "touch orbit"). Two other checkouts were running tests on the same PC. Run in turns with `main`, "touch orbit" failed 1 of 3 on both, and "art is lazy" passed all 3 on both.
 - PASS — The owner listened to a 40-second demo made by the real mixer and approved it. The levels were set by measurement.
 - OPEN — Safari, Firefox, a physical phone and the cost of sound on one.
+
+### Srujan Universe U18 cohesive light and smaller downloads
+
+- [x] The studio window and all four rooms follow the plaza's sky, and a visit downloads less. See [ADR 0019](docs/decisions/0019-cohesive-light.md).
+- PASS — Full visit, with code and models compressed as the host sends them: High 17.95 to 16.18 MB, phone 12.18 to 10.12 MB. Before the plaza on a phone: 8.39 to 6.71 MB.
+- PASS — "Always dusk" against the build before this change, studio, plaza and four rooms: mean difference under 1 of 255 on High. The same at phone size, except the Institute, where on-screen text had faded at a different moment.
+- PASS — Looked at noon, golden hour, rain and night in the studio and all four rooms on High, and noon at phone size, in hardware Chrome on the Windows development PC, with a set clock and made-up weather. No console errors.
+- PASS — TypeScript, lint, build, all `scripts/check-*.mjs`, `check-kit.py` and a build from only the files Vercel receives.
+- PASS — Full Playwright suite in hardware Chrome: 87 passed, three of them new in `tests/city.spec.ts`.
+- PASS — After merging the soundscape: TypeScript, lint, build, all check scripts, and the full Playwright suite in hardware Chrome, 94 passed.
+- OPEN — The owner's resume PDF and achievements. The pages show both as soon as they are added.
+- OPEN — Frame rate with the new light, GitHub's software renderer, Safari, Firefox, a physical phone and a deployment.

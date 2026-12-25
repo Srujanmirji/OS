@@ -8,6 +8,7 @@ import { prepareUniverse, SrujanUniverse } from '../universe/SrujanUniverse';
 import { dataSaving, useStudioQuality } from '../preferences/useStudioQuality';
 import { readsLiveSky, saveSky } from '../preferences/sky';
 import { parseQuality } from '../preferences/quality';
+import { useStudioClimate } from '../universe/useLiveCity';
 import { useStudioSound } from './useStudioSound';
 import { portfolio } from '../content/portfolio';
 import { ControlsHint, useControlsHint } from './ControlsHint';
@@ -41,6 +42,7 @@ export function StudioEntry() {
   const [hidden, setHidden] = useState(() => document.hidden);
   const { mode, quality, chooseQuality, reportSample } = useStudioQuality();
   const [isLive, setLive] = useState(readsLiveSky);
+  const climate = useStudioClimate(isLive);
   const { enabled: sound, toggle: toggleSound, boot } = useStudioSound();
   const viewport = useRef<HTMLDivElement>(null);
   const activate = useRef<HTMLButtonElement>(null);
@@ -336,7 +338,7 @@ export function StudioEntry() {
                 <option value="low">Low</option>
                 <option value="high">High</option>
               </select>
-              <label htmlFor="plaza-sky">Plaza sky</label>
+              <label htmlFor="plaza-sky">Sky outside</label>
               <select id="plaza-sky" value={isLive ? 'live' : 'dusk'} onChange={(event) => {
                 const live = event.target.value === 'live';
                 setLive(live);
@@ -382,7 +384,7 @@ export function StudioEntry() {
           <StudioBoundary onFailure={fail}>
             <Suspense fallback={null}>
               <StudioCanvas
-                input={input.current} interaction={interaction} quality={quality}
+                input={input.current} interaction={interaction} climate={climate} quality={quality}
                 paused={inUniverse || hidden || !inView}
                 adaptive={mode === 'auto' && stage === 'explore'} reportQuality={reportSample}
                 onReady={ready} onFailure={fail} onPropFailure={remindPropFallback}

@@ -25,6 +25,8 @@ import { Grade } from './grade';
 import { StudioQuality } from './StudioQuality';
 import type { Quality } from '../preferences/quality';
 import { StudioArrival, StudioRoom } from './StudioRoom';
+import type { Climate } from '../universe/climate';
+import { DaylightContext, daylightOf } from '../universe/interiors/daylight';
 import { preloadRoom } from '../universe/interiors/shellFiles';
 import { Ears } from '../sound/Ears';
 import { AnimatedAvatar, AvatarArrival, createAvatarSample, seatProgress } from './AnimatedAvatar';
@@ -543,9 +545,11 @@ function CanvasStatus({ onFailure }: { onFailure: () => void }) {
 }
 
 export default function StudioCanvas({
-  input, interaction, paused, quality, adaptive, reportQuality, onReady, onFailure, onPropFailure,
+  input, interaction, climate, paused, quality, adaptive, reportQuality, onReady, onFailure, onPropFailure,
 }: {
   input: Input;
+  /** The hour outside the window. */
+  climate: Climate;
   interaction: Interaction;
   paused: boolean;
   quality: Quality;
@@ -557,6 +561,7 @@ export default function StudioCanvas({
 }) {
   const high = quality === 'high';
   const isLate = usePatience();
+  const daylight = useMemo(() => daylightOf(climate), [climate]);
   // The canvas starts its physics first, so ask for the room now.
   useEffect(() => { void preloadRoom('studio', high); }, [high]);
   return (
@@ -570,7 +575,7 @@ export default function StudioCanvas({
       <StudioQuality active={adaptive && !paused} high={high} report={reportQuality} />
       <Suspense fallback={null}>
         <Physics timeStep={STEP} colliders={false} updatePriority={AVATAR_FRAME.physics}>
-          <Room interaction={interaction} high={high} onPropFailure={onPropFailure} />
+          <DaylightContext value={daylight}><Room interaction={interaction} high={high} onPropFailure={onPropFailure} /></DaylightContext>
           <Avatar input={input} interaction={interaction} onArtFailure={onPropFailure} />
           <StudioArrival high={high} />
           {!isLate && <HoldScene><AvatarArrival /></HoldScene>}

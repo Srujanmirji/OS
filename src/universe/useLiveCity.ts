@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { portfolio } from '../content/portfolio';
 import { countActivity, reachesPastWeek, readEvents } from './activity';
 import type { Activity, GitHubEvent } from './activity';
@@ -22,6 +22,16 @@ const account = profile?.split('/')[3];
 type Answers = { askedAt: number; weather: Weather | null; activity: Activity | null };
 /** Kept between visits, so coming back to the plaza does not ask again. */
 let latest: Answers = { askedAt: -Infinity, weather: null, activity: null };
+const listeners = new Set<() => void>();
+function keep(part: Partial<Answers>) {
+  latest = { ...latest, ...part };
+  listeners.forEach((listener) => listener());
+}
+const listen = (listener: () => void) => {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+};
+const useAnswers = () => useSyncExternalStore(listen, () => latest);
 
 async function ask(url: string, signal: AbortSignal): Promise<unknown> {
   const answer = await fetch(url, { signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
@@ -45,7 +55,7 @@ async function askGitHub(signal: AbortSignal): Promise<Activity | null> {
 /** The time and weather in Hubballi and the owner's week on GitHub. What cannot be fetched is null, never made up. */
 export function useLiveCity(isLive: boolean): City {
   const [now, setNow] = useState(Date.now);
-  const [{ weather, activity }, setAnswers] = useState(latest);
+  const { weather, activity } = useAnswers();
 
   useEffect(() => {
     if (!isLive) return;
@@ -55,18 +65,13 @@ export function useLiveCity(isLive: boolean): City {
     const look = () => {
       setNow(Date.now());
       if (document.hidden || Date.now() - latest.askedAt < ASK_EVERY) return;
-      latest = { ...latest, askedAt: Date.now() };
+      keep({ askedAt: Date.now() });
       const { signal } = request = new AbortController();
       window.clearTimeout(late);
       late = window.setTimeout(() => request.abort(), PATIENCE);
-      const keep = (part: Partial<Answers>) => {
-        latest = { ...latest, ...part };
-        if (!isOver) setAnswers(latest);
-      };
       // An old answer would pass for a live one, so a failure clears it.
       const giveUp = (part: Partial<Answers>) => {
-        if (isOver) latest = { ...latest, askedAt: -Infinity };
-        else keep(part);
+        keep(isOver ? { askedAt: -Infinity } : part);
       };
       ask(weatherUrl, signal).then((answer) => keep({ weather: readWeather(answer) }), () => giveUp({ weather: null }));
       askGitHub(signal).then((found) => keep({ activity: found }), () => giveUp({ activity: null }));
@@ -86,4 +91,22 @@ export function useLiveCity(isLive: boolean): City {
   const step = Math.floor(now / LOOK_EVERY) * LOOK_EVERY;
   const climate = useMemo(() => isLive ? climateAt(step, weather) : DUSK, [isLive, step, weather]);
   return useMemo(() => ({ climate, now, weather, activity: isLive ? activity : null, profile }), [climate, now, weather, activity, isLive]);
+}
+
+/**
+ * The light outside the studio's window. It goes by the clock, and by the weather if the plaza has already asked for it.
+ * The studio itself asks nobody: only entering the plaza shows a visitor's address to anyone.
+ */
+export function useStudioClimate(isLive: boolean): Climate {
+  const [now, setNow] = useState(Date.now);
+  const { weather } = useAnswers();
+  useEffect(() => {
+    if (!isLive) return;
+    const look = () => setNow(Date.now());
+    look();
+    const timer = window.setInterval(look, MINUTE);
+    return () => window.clearInterval(timer);
+  }, [isLive]);
+  const step = Math.floor(now / LOOK_EVERY) * LOOK_EVERY;
+  return useMemo(() => isLive ? climateAt(step, weather) : DUSK, [isLive, step, weather]);
 }

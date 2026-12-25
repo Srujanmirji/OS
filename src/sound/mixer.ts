@@ -93,7 +93,7 @@ export function createMixer(context: BaseAudioContext, random: () => number = Ma
       if (!next) return;
       const wanted = echoOf(next);
       for (const send of echoes.values()) send.gain.setTargetAtTime(send === wanted ? places[next].echo!.level : 0, now(), 0.03);
-      // The studio is a place of its own, with no Hubballi outside its window.
+      // The studio is heard without the weather, although its window shows it.
       const isHeard = next !== 'studio';
       if (isHeard && !weather) {
         weather = makeWeather(kit, walls);

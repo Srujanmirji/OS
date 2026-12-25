@@ -3,11 +3,13 @@ import type { City } from './useLiveCity';
 
 const clock = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: HUBBALLI.zone });
 
-/** Says what the sky and the lit tower stand for. */
-export function CityNote({ city: { now, weather, activity, profile } }: { city: City }) {
+/** Says what the sky, the lit tower and the figures of light stand for. */
+export function CityNote({ city, others }: { city: City | null; others: number }) {
+  if (!city && !others) return null;
+  const { now, weather, activity, profile } = city ?? {};
   return (
     <div className="city-note">
-      <p><strong>{HUBBALLI.name}</strong> {clock.format(now)}{weather && `, ${Math.round(weather.celsius)}°C, ${describeWeather(weather)}`}</p>
+      {now !== undefined && <p><strong>{HUBBALLI.name}</strong> {clock.format(now)}{weather && `, ${Math.round(weather.celsius)}°C, ${describeWeather(weather)}`}</p>}
       {activity && profile && (
         <p>
           <a href={profile} target="_blank" rel="noopener noreferrer">
@@ -16,6 +18,7 @@ export function CityNote({ city: { now, weather, activity, profile } }: { city: 
           {activity.today > 0 && <span className="city-today">{activity.today} in the past day</span>}
         </p>
       )}
+      {others > 0 && <p className="city-people"><strong>{others + 1} people exploring right now</strong><span>They see you as a figure of light, too.</span></p>}
     </div>
   );
 }

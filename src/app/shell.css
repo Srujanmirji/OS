@@ -1010,6 +1010,7 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
 .city-note p { margin: 0; }
 .city-note a { font-weight: 600; }
 .city-today { display: block; color: var(--lamp); }
+.city-people span { display: block; }
 .studio-credit { margin: 0; color: var(--soft); font-size: var(--small); }
 @media (max-width: 48rem) {
   .city-note { inset: 4.75rem var(--space-sm) auto auto; max-inline-size: 11.5rem; padding: 0.375rem 0.625rem; font-size: 0.8125rem; }

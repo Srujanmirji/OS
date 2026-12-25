@@ -502,3 +502,13 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - PASS — Full Playwright suite in hardware Chrome: 83 passed, 1 failed. The failure was the keyboard order in Settings, which has a new control. The test now expects it, and that file and the seven new tests in `tests/city.spec.ts` pass. The whole suite was not run again.
 - OPEN — The rooms, studio and first page stay at dusk, so a visitor can walk from daylight into a room with an evening view.
 - OPEN — Frame rate in heavy rain, GitHub's software renderer, Safari, Firefox, a physical phone and a deployment.
+
+### Srujan Universe U18 other visitors
+
+- [ ] Whoever else is on the site walks in the plaza and the rooms as a figure of light. Built, but off until the relay in `relay/` is deployed. See [ADR 0019](docs/decisions/0019-other-visitors.md).
+- PASS — Three Chrome windows met through the real relay on Cloudflare's local runtime, two of them went into the Workshop, and the count fell as each left. No console errors.
+- PASS — The relay refused another site's origin, cut 200 messages at once to 28, closed a connection that sent text, held one address to 6 places, and told the others when a connection broke.
+- PASS — 31 made-up figures on High in hardware Chrome on the Windows development PC: frame p50/p95 11.1/16.8 ms, against 11.1/16.7 ms alone. Making the figure took two tasks of about 0.1 s, once.
+- PASS — TypeScript, lint, build, all `scripts/check-*.mjs` and `check-kit.py`.
+- PASS — Full Playwright suite in hardware Chrome: 91 passed, including the seven new tests in `tests/visitors.spec.ts`.
+- OPEN — The relay on Cloudflare itself, visitors on different networks, daylight, phones, Safari, Firefox and GitHub's software renderer.

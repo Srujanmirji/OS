@@ -7,6 +7,7 @@ import {
 import type { Group, Scene } from 'three';
 import { loadRoom } from '../universe/interiors/shellFiles';
 import type { RoomManifest } from '../universe/interiors/shellFiles';
+import { isHeld, whenBuilt } from './drawGate';
 
 const EYE = 1.5;
 const MIRROR_PX = 512;
@@ -58,10 +59,11 @@ export function StudioGlass({ room, shell }: { room: RoomManifest; shell: RefObj
     });
     return { target, material, camera: new CubeCamera(0.1, 60, target) };
   }, []);
-  useEffect(() => () => { mirror.target.dispose(); mirror.material.dispose(); }, [mirror]);
+  const callOff = useRef<() => void>(undefined);
+  useEffect(() => () => { callOff.current?.(); mirror.target.dispose(); mirror.material.dispose(); }, [mirror]);
 
-  useFrame(() => {
-    if (!shell.current || frames.current > SETTLED) return;
+  useFrame(({ camera }) => {
+    if (!shell.current || frames.current > SETTLED || isHeld(gl)) return;
     frames.current += 1;
     if (frames.current <= SETTLED) return;
     const [width, height, depth] = room.size;
@@ -71,8 +73,11 @@ export function StudioGlass({ room, shell }: { room: RoomManifest; shell: RefObj
     shell.current.localToWorld(uMin.value.set(-width / 2, 0, -depth / 2));
     shell.current.localToWorld(uMax.value.set(width / 2, height, depth / 2));
     mirror.camera.position.copy(uProbe.value);
-    mirror.camera.update(gl, shell.current as unknown as Scene);
-    uReady.value = 1;
+    const view = shell.current as unknown as Scene;
+    callOff.current = whenBuilt(gl, view, camera, () => {
+      mirror.camera.update(gl, view);
+      uReady.value = 1;
+    });
   });
 
   if (!(pane instanceof Mesh)) return null;

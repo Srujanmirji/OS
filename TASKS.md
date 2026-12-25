@@ -465,3 +465,18 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - RELEASED — Owner approved merge and deploy on 2026-12-24 with two door tests timed out on GitHub. Revision `8a388c6` is live at https://srujan-os-beta.vercel.app, built locally and uploaded, because `.vercelignore` leaves out `art/source/`, which holds the campus materials table. The previous deployment is `dpl_FzPXvDct2J3PbXbXoALYGuaw1gVo`.
 - RESOLVED — On the live site at phone size, two of three slow visits ended in "The plaza could not load". The 12-second limit covered both the code's download and the scene's 7-second wait for its art. Loading now has 30 seconds. A new test delays both, fails on `8a388c6` and passes with the fix. 45 related tests pass. Not deployed yet.
 - GitHub's first run of this fix failed five door tests. Four waited a fixed 15 seconds for a button that came just after. In the fifth, the walk ended before the test could press the map. The waits now scale on GitHub, and the test presses Skip, the map and Leave from inside the page during the walk. With software drawing and an 8x slower processor, one old test failed the same way and the new ones passed. The fifth failure did not reproduce locally. The second run left two failures, both from timing the skip from the start of the walk, which counted the runner's own delay. It is now timed from the press: 9 ms for Skip and 65 ms for a hidden page, with a 14x slower processor. All 16 door tests pass in hardware Chrome.
+
+### Srujan Universe U14 shader freezes
+
+- [x] Hold the picture until a place's shaders are built, instead of stopping the page. See point 8 of [ADR 0015](docs/decisions/0015-shorter-waits.md).
+- Total time the page was frozen, old build to new, in hardware Chrome on the Windows development PC at local speeds. Medians of 3 visits each on High; ranges of 2 visits each on Low.
+  - High: studio 2.2 s to 0.4 s, plaza 1.5 s to 0.5 s, Institute door and room 1.2 s to 0.3 s. Longest single freeze 1.4 s to about 0.2 s.
+  - Low: studio 1.0-2.0 s to 0.2-0.3 s, plaza 1.0-1.1 s to 0.3 s, Institute door and room 1.8-1.9 s to 0.3 s.
+  - Waits are shorter as well. High: studio 2.3 s to 1.7 s, plaza 2.0 s to 1.6 s, Institute door 3.7 s to 2.6 s.
+- PASS — Studio, plaza, all four rooms and the way back look the same side by side on High, with no console errors.
+- PASS — TypeScript, lint, build, all nine `scripts/check-*.mjs` and `check-kit.py`.
+- PASS — Full Playwright suite in hardware Chrome: 71 passed, 1 skipped.
+- RESOLVED — The first full run failed three tests. Two were a fault in this change: E was ignored for a moment after the first arrival in the plaza. The third counted the studio's models before the plaza's own had started to download, and now counts only the studio's.
+- NOT COMPARED — A run with `--fully-parallel`, which draws many 3D scenes at once, failed nine tests. It was not repeated on the old build.
+- OPEN — Freezes of 0.1 to 0.2 s remain, from sending large pictures to the graphics card and from making reflections.
+- OPEN — Safari, Firefox, a physical phone, and the live site. Not deployed.

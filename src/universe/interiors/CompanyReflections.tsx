@@ -5,6 +5,7 @@ import {
   MeshStandardMaterial, PerspectiveCamera, PlaneGeometry, ShaderMaterial, Texture, UnsignedIntType, Vector3, WebGLCubeRenderTarget, WebGLRenderTarget,
 } from 'three';
 import type { Material, Object3D } from 'three';
+import { isHeld } from '../../world/drawGate';
 import { drawsInSoftware } from '../../world/gpu';
 import { loadRoom } from './shellFiles';
 import type { RoomFiles, RoomManifest } from './shellFiles';
@@ -97,7 +98,7 @@ function Panes({ room, files, high }: { room: RoomManifest; files: RoomFiles; hi
   useFrame(({ gl }) => {
     const home = files.scene.parent;
     // Wait until RoomShell has hung the room and given it its light.
-    if (view.taken || !home || !meshes.some(({ material }) => material instanceof MeshStandardMaterial && material.lightMap === files.light)) return;
+    if (view.taken || isHeld(gl) || !home || !meshes.some(({ material }) => material instanceof MeshStandardMaterial && material.lightMap === files.light)) return;
     view.taken = true;
     home.updateWorldMatrix(true, true);
     home.localToWorld(view.camera.position.set(0, EYE, 0));
@@ -182,7 +183,7 @@ function PolishedFloor({ room, files }: { room: RoomManifest; files: RoomFiles }
   // The visitor's own frame callback runs before this one, so the camera has already moved.
   useFrame(({ gl, scene, camera }) => {
     const home = files.scene.parent;
-    if (!home) return;
+    if (!home || isHeld(gl)) return;
     const { below, ahead, eye, target, material } = mirror;
     const lens = camera as PerspectiveCamera;
     camera.updateMatrixWorld();

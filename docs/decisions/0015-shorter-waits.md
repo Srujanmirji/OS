@@ -15,6 +15,7 @@ Measured in Chrome on an Apple M5, frames were quick and the waits were not: 8.4
 5. **Later visits to a building start with his hand at the door.** The first visit keeps the whole walk.
 6. **Pictures are unpacked off the main thread** in Chromium. Other browsers keep the old path until they have been checked.
 7. **A place's shaders go to the driver together**, before its first frame.
+8. **Nothing is drawn until those shaders are built** (added 2026-12-25). Handing them over together was not enough: drawing straight afterwards still made the page wait for each one. The canvas now keeps its last picture, for 6 seconds at most, while the page stays usable. The loading text and the fade stay up until the new place can be seen, and pictures go to the graphics card a few at a time. See `src/world/drawGate.ts`.
 
 ## Consequences
 

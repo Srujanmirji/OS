@@ -1,12 +1,13 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo } from 'react';
 import {
-  DepthTexture, HalfFloatType, NoBlending, ShaderMaterial, UnsignedIntType, Vector2, WebGLRenderTarget,
+  DepthTexture, HalfFloatType, Mesh, NoBlending, PlaneGeometry, Scene, ShaderMaterial, UnsignedIntType, Vector2, WebGLRenderTarget,
 } from 'three';
-import type { Camera, Scene, WebGLRenderer } from 'three';
+import type { Camera, Material, WebGLRenderer } from 'three';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { handOver, isHeld, useDrawGate } from './drawGate';
 import { drawsOffscreen } from './gpu';
 import { developing } from './grade';
 
@@ -75,9 +76,26 @@ function makeChain(gl: WebGLRenderer, scene: Scene, camera: Camera) {
       }`,
   });
   const quad = new FullScreenQuad(merge);
+  // The passes draw a shape without normals, and Three builds a different shader for one that has them.
+  const sheet = new PlaneGeometry(2, 2).deleteAttribute('normal');
   const size = new Vector2();
+  const aim = (look: Look) => occlusion.updateGtaoMaterial({ radius: look.radius, distanceExponent: 1.4, thickness: look.thickness, scale: 1.15, samples: 8, distanceFallOff: 1 });
+  const build = (materials: Material[], offscreen: boolean) => {
+    const sheets = new Scene();
+    sheets.add(...materials.map((material) => new Mesh(sheet, material)));
+    handOver(gl, sheets, camera, sheets, offscreen);
+  };
 
   return {
+    /** Has the driver build the shaders of every pass. */
+    handOver(look: Look) {
+      aim(look);
+      build([
+        occlusion.gtaoMaterial, occlusion.pdMaterial, merge,
+        bloom.materialHighPassFilter, ...bloom.separableBlurMaterials, bloom.compositeMaterial, bloom.blendMaterial,
+      ], true);
+      build([develop], false);
+    },
     render(look: Look, near: number, far: number) {
       const next = gl.getDrawingBufferSize(size);
       next.multiplyScalar(Math.min(1, Math.sqrt(PIXEL_BUDGET / (next.x * next.y)))).floor();
@@ -92,7 +110,7 @@ function makeChain(gl: WebGLRenderer, scene: Scene, camera: Camera) {
       gl.setRenderTarget(frame);
       gl.render(scene, camera);
 
-      occlusion.updateGtaoMaterial({ radius: look.radius, distanceExponent: 1.4, thickness: look.thickness, scale: 1.15, samples: 8, distanceFallOff: 1 });
+      aim(look);
       occlusion.render(gl, lit, frame, 0, false);
 
       uniforms.amount.value = look.occlusion;
@@ -112,10 +130,17 @@ function makeChain(gl: WebGLRenderer, scene: Scene, camera: Camera) {
       quad.render(gl);
     },
     dispose() {
-      for (const part of [frame.depthTexture, frame, lit, occlusion, occlusion.blendMaterial, occlusion.gtaoMaterial, bloom, bloom.materialHighPassFilter, merge, develop, quad]) part?.dispose();
+      for (const part of [frame.depthTexture, frame, lit, occlusion, occlusion.blendMaterial, occlusion.gtaoMaterial, bloom, bloom.materialHighPassFilter, merge, develop, quad, sheet]) part?.dispose();
       gl.setRenderTarget(null);
     },
   };
+}
+
+/** The plain path: straight to the canvas. */
+function Direct() {
+  useDrawGate(false);
+  useFrame(({ gl, scene, camera }) => { if (!isHeld(gl)) gl.render(scene, camera); }, 1);
+  return null;
 }
 
 /** Occlusion, bloom and the final grade. While mounted, this draws the frame instead of the canvas. */
@@ -123,9 +148,11 @@ function Chain({ look }: { look: Look }) {
   const { gl, scene, camera } = useThree();
   const chain = useMemo(() => makeChain(gl, scene, camera), [gl, scene, camera]);
   useEffect(() => () => chain.dispose(), [chain]);
+  useDrawGate(true, () => chain.handOver(look));
   // Bracket every draw of the frame, the plaza's mirror included, then leave other canvases alone.
   useFrame(() => { developing.value = gl.toneMappingExposure; }, -1);
   useFrame(() => {
+    if (isHeld(gl)) return;
     const { near, far } = camera as unknown as { near: number; far: number };
     chain.render(look, near, far);
     developing.value = 0;
@@ -133,8 +160,9 @@ function Chain({ look }: { look: Look }) {
   return null;
 }
 
+/** Draws the canvas, once its shaders are built. */
 export function Effects({ enabled, look }: { enabled: boolean; look: Look }) {
   const gl = useThree((state) => state.gl);
   const affordable = useMemo(() => drawsOffscreen(gl), [gl]);
-  return enabled && affordable ? <Chain look={look} /> : null;
+  return enabled && affordable ? <Chain look={look} /> : <Direct />;
 }

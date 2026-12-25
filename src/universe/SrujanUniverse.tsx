@@ -102,6 +102,7 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
   /** The control that E presses: whatever the prompt offers right now. */
   const primary = useRef<HTMLElement | null>(null);
   const pressedByKey = useRef(false);
+  /** When the last fade began. Infinity while the place behind it is not drawn yet, and there is none on the first arrival. */
   const fadedAt = useRef(-Infinity);
   const setPrimary = useCallback((element: HTMLElement | null) => { primary.current = element; }, []);
   const [near, setNear] = useState<BuildingId | null>(null);
@@ -111,6 +112,8 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
   /** The building whose door he is going through, before the room takes over. */
   const [entering, setEntering] = useState<BuildingId | null>(null);
   const [covering, setCovering] = useState(false);
+  /** The place he has just cut to is not drawn yet. */
+  const [isHidden, setHidden] = useState(false);
   const finish = useRef<(walk: boolean) => void>(() => undefined);
   /** The last place whose title card has finished. */
   const [introduced, setIntroduced] = useState('');
@@ -138,7 +141,11 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
     }
   }, []);
 
-  const ready = useCallback(() => setStatus((value) => value === 'loading' ? 'ready' : value), []);
+  const reveal = useCallback(() => {
+    if (fadedAt.current === Infinity) fadedAt.current = performance.now();
+    setHidden(false);
+    setStatus((value) => value === 'loading' ? 'ready' : value);
+  }, []);
   const fail = useCallback(() => {
     release();
     setArrival(null);
@@ -191,7 +198,10 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
     setArrival(null);
     setInside(into ? id : null);
     setCameOut(Boolean(inside) && !into);
-    if (into || inside) fadedAt.current = performance.now();
+    if (into || inside) {
+      fadedAt.current = Infinity;
+      setHidden(true);
+    }
     setEntering(null);
     setCovering(false);
     link.entrance = null;
@@ -380,12 +390,12 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
               <Suspense fallback={null}>
                 <UniverseCanvas input={input.current} link={link} inside={inside} paused={paused || Boolean(open)}
                   quality={quality} adaptive={adaptive} reportQuality={reportQuality}
-                  reducedMotion={reducedMotion} onReady={ready} onFailure={fail} onArtFailure={noteArtFailure} onRoomFailure={roomFailed} />
+                  reducedMotion={reducedMotion} onShown={reveal} onFailure={fail} onArtFailure={noteArtFailure} onRoomFailure={roomFailed} />
               </Suspense>
             </StudioAsset>
           )}
         </div>
-        <div key={inside ?? 'plaza'} className="universe-fade" data-covering={covering || undefined} aria-hidden="true" />
+        <div key={inside ?? 'plaza'} className="universe-fade" data-covering={covering || undefined} data-hidden={(isHidden && status === 'ready') || undefined} aria-hidden="true" />
         {status === 'loading' && <p className="universe-status" role="status">Loading the plaza…</p>}
         {status === 'ready' && artFailed && (
           <p className="universe-status" role="status">Campus art could not load. You can still explore the plaza.</p>

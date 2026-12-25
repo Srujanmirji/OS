@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { KeyboardEvent, PointerEvent, Ref } from 'react';
+import type { CSSProperties, KeyboardEvent, PointerEvent, Ref } from 'react';
 import { Arrow } from '../app/Arrow';
 import { EmailAddress } from '../apps/ContactDetails';
 import { PortfolioContent, ProfileEntries } from '../apps/PortfolioContent';
@@ -15,7 +15,9 @@ import { buildingById } from './buildings';
 import { PlazaMap } from './PlazaMap';
 import { CityNote } from './CityNote';
 import { useLiveCity } from './useLiveCity';
+import { auras } from '../presence/aura';
 import { useCrowd } from '../presence/useCrowd';
+import { soundscape } from '../sound/soundscape';
 import { tourStops } from './tour';
 import { TourCard } from './TourCard';
 import type { BuildingId, UniverseLink } from './buildings';
@@ -34,6 +36,7 @@ export function prepareUniverse(quality: Quality) {
 }
 
 const TAP_SLOP = 8;
+const SAID_MS = 6000;
 /** Room for a slow line to bring the code, on top of the scene's own wait for its art. Files that fail outright are caught at once. */
 const LOADING_LIMIT_MS = 30000;
 /** How long the fade covers a new place. Matches `universe-fade` in shell.css. */
@@ -87,11 +90,13 @@ function EmailPrompt({ ref, email }: { ref: Ref<HTMLButtonElement>; email: strin
   );
 }
 
-export function SrujanUniverse({ isLive, meetsVisitors, startsTour, holdsTour, paused, quality, adaptive, reportQuality, reducedMotion }: {
+export function SrujanUniverse({ isLive, meetsVisitors, aura, startsTour, holdsTour, paused, quality, adaptive, reportQuality, reducedMotion }: {
   /** The plaza follows the time and weather in Hubballi and the owner's work on GitHub. Otherwise it stays at dusk and asks nobody. */
   isLive: boolean;
   /** He sees the other visitors, and they see him. */
   meetsVisitors: boolean;
+  /** The colour of his light, by its place in `auras`. */
+  aura: number;
   /** He was sent here for the guided tour. */
   startsTour: boolean;
   /** Something else has his attention, so the tour waits. */
@@ -144,6 +149,16 @@ export function SrujanUniverse({ isLive, meetsVisitors, startsTour, holdsTour, p
 
   const city = useLiveCity(isLive);
   const { crowd, others } = useCrowd(meetsVisitors && status === 'ready' && !paused);
+  useEffect(() => crowd.wear(aura), [crowd, aura]);
+  /** Said for a while after a chime: that it was silent, or that the plaza answered. */
+  const [said, setSaid] = useState<'silent' | 'answered' | 'both' | null>(null);
+  const hasHinted = useRef(false);
+  useEffect(() => crowd.watch(({ kind }) => { if (kind === 'pulse') setSaid((now) => now === 'silent' ? 'both' : 'answered'); }), [crowd]);
+  useEffect(() => {
+    if (!said) return;
+    const timer = window.setTimeout(() => setSaid(null), SAID_MS);
+    return () => window.clearTimeout(timer);
+  }, [said]);
   const place = inside ? buildingById[inside] : PLAZA;
   // The hint waits for the title card, so a phone never shows both.
   const hint = useControlsHint('plaza', status === 'ready' && !paused && !open && tour === null && introduced === place.title);
@@ -327,6 +342,12 @@ export function SrujanUniverse({ isLive, meetsVisitors, startsTour, holdsTour, p
     else travel(id, keyboard);
   }
 
+  function chime() {
+    if (open || paused || entering || isHidden || !crowd.ring() || soundscape.isOn() || hasHinted.current) return;
+    hasHinted.current = true;
+    setSaid('silent');
+  }
+
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (open || paused || status !== 'ready' || event.altKey || event.ctrlKey || event.metaKey) return;
     // E has nothing to press on the tour, and walking off ends it below.
@@ -339,6 +360,9 @@ export function SrujanUniverse({ isLive, meetsVisitors, startsTour, holdsTour, p
       pressedByKey.current = true;
       primary.current.click();
       pressedByKey.current = false;
+    } else if (event.code === 'KeyC' && !event.repeat) {
+      event.preventDefault();
+      chime();
     } else if (movementKeys.has(event.code)) {
       event.preventDefault();
       moved();
@@ -537,19 +561,31 @@ export function SrujanUniverse({ isLive, meetsVisitors, startsTour, holdsTour, p
               <kbd aria-hidden="true">E</kbd>Enter {buildingById[near].title}
             </button>
           )}
+          {status === 'ready' && !entering && (
+            <button type="button" className="studio-button universe-chime" style={{ '--aura': auras[aura]!.css } as CSSProperties}
+              disabled={Boolean(open)} onPointerDown={keepWalking} onClick={chime}>
+              <kbd aria-hidden="true">C</kbd>Chime
+            </button>
+          )}
+          {status === 'ready' && (
+            <p className="universe-said" role="status">
+              {(said === 'answered' || said === 'both') && !inside && 'Visitors chimed together, and the plaza answered. '}
+              {(said === 'silent' || said === 'both') && 'Chimes make sound once Sound is on in Settings.'}
+            </p>
+          )}
         </div>
         {isTouring && (
           <TourCard ref={tourCard} index={tour} isPaused={isTourPaused} isWaiting={isHidden || paused || holdsTour}
             onPause={() => setTourPaused(!isTourPaused)} onNext={nextStop} onEnd={endTour} onReplay={startTour} />
         )}
         {status === 'ready' && !entering && !open && (
-          <CityNote city={isLive && !inside ? city : null} others={others} />
+          <CityNote city={isLive && !inside ? city : null} others={others} canChime={!inside && crowd.canChime()} />
         )}
         <PlazaMap ref={map} near={inside ?? near} action={status === 'fallback' ? 'Open' : 'Travel to'} onVisit={visit} />
         {status === 'ready' && (
           <>
             <ControlsHint id="plaza-controls" shown={hint.shown} onToggle={hint.toggle}>
-              <span className="studio-keyboard-hint">WASD or arrows to walk. {!inside && 'Shift to sprint. '}Drag to look. Press E {!inside ? 'at a door' : leaving ? 'to leave' : 'to read'}.</span>
+              <span className="studio-keyboard-hint">WASD or arrows to walk. {!inside && 'Shift to sprint. '}Drag to look. Press E {!inside ? 'at a door' : leaving ? 'to leave' : 'to read'}. Press C to chime.</span>
               <span className="studio-touch-hint">{inside ? 'Drag the movement pad to walk up to a display.' : 'Tap a building to travel there. Drag the movement pad to walk.'}</span>
             </ControlsHint>
             {/* The live region above names the place for screen readers. */}

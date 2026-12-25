@@ -108,6 +108,8 @@ export const soundscape = {
   },
   step(weight: number) { live?.mixer.step(weight); },
   door(sound: DoorSound, spot: Spot | null) { live?.mixer.door(sound, spot); },
+  bell(note: number, spot: Spot) { live?.mixer.bell(note, spot); },
+  answer(hasBirds: boolean) { live?.mixer.answer(hasBirds); },
   hear(at: Spot, forward: Spot, up: Spot) { live?.mixer.hear(at, forward, up); },
   chime() {
     if (live?.context.state === 'running' && !document.hidden) live.mixer.chime();

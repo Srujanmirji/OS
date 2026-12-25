@@ -1,15 +1,11 @@
 import { BufferAttribute, BufferGeometry, DynamicDrawUsage, InstancedBufferAttribute, InstancedBufferGeometry, ShaderMaterial } from 'three';
 import { MOST_PEOPLE } from '../../relay/room';
+import { AURA_COLOR } from './aura';
 import { RUN_FRAMES, WALK_FRAMES } from './ghostShape';
 import type { GhostShape } from './ghostShape';
 
 export const MOST_GHOSTS = MOST_PEOPLE - 1;
 
-const COLOR = /* glsl */ `
-  // Lamplight, dusk blue and leaf green, all pale enough to read as light.
-  vec3 ghostColor(float hue) {
-    return hue < .34 ? vec3(.42, .78, 1.) : hue < .67 ? vec3(1., .66, .34) : vec3(.55, 1., .72);
-  }`;
 const OUTPUT = /* glsl */ `
   #include <tonemapping_fragment>
   #include <colorspace_fragment>`;
@@ -61,13 +57,13 @@ export function makeGhosts({ motion, triangles, points }: GhostShape) {
     uniforms, vertexShader, transparent: true, depthWrite: false,
     fragmentShader: /* glsl */ `
       varying vec3 vNormal, vToEye; varying vec2 vLook; varying float vHeight;
-      ${COLOR}
+      ${AURA_COLOR}
       void main() {
         float facing = clamp(dot(normalize(vNormal), normalize(vToEye)), 0., 1.);
         float rim = pow(1. - facing, 2.2);
         // He is brightest at the edge, and his feet melt into the light he leaves behind.
         float ground = smoothstep(-.02, .3, vHeight);
-        gl_FragColor = vec4(ghostColor(vLook.y) * (.7 + 1.7 * rim), vLook.x * mix(.2, 1., ground) * min(1., .3 + .8 * rim));
+        gl_FragColor = vec4(auraColor(vLook.y) * (.7 + 1.7 * rim), vLook.x * mix(.2, 1., ground) * min(1., .3 + .8 * rim));
         ${OUTPUT}
       }`,
   });
@@ -95,10 +91,10 @@ export function makeTrails() {
     vertexShader: 'attribute vec3 glow; varying vec3 vGlow; void main() { vGlow = glow; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: /* glsl */ `
       varying vec3 vGlow;
-      ${COLOR}
+      ${AURA_COLOR}
       void main() {
         float across = 1. - abs(vGlow.z);
-        gl_FragColor = vec4(ghostColor(vGlow.y) * 1.5, vGlow.x * across * across);
+        gl_FragColor = vec4(auraColor(vGlow.y) * 1.5, vGlow.x * across * across);
         ${OUTPUT}
       }`,
   });

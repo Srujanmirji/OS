@@ -12,7 +12,7 @@ import type { PlaceName } from './track';
 type Ghost = {
   x: number; y: number; z: number; yaw: number;
   /** How far through his step he is, from 0 to 1, how he goes (0 stands, 1 walks, 2 runs), and how clear he is. */
-  step: number; gait: number; shown: number; hue: number;
+  step: number; gait: number; shown: number; aura: number;
   /** Where he walked, the newest last, and when. */
   trail: { x: number; y: number; z: number; at: number }[];
 };
@@ -65,7 +65,7 @@ function Figures({ crowd, place, groundAt, reducedMotion, shape }: Props & { sha
     const reduced = reducedMotion();
     const all = ghosts.current;
     for (const id of crowd.people.keys()) {
-      if (!all.has(id)) all.set(id, { x: Infinity, y: 0, z: 0, yaw: 0, step: 0, gait: 0, shown: 0, hue: id * 0.618 % 1, trail: [] });
+      if (!all.has(id)) all.set(id, { x: Infinity, y: 0, z: 0, yaw: 0, step: 0, gait: 0, shown: 0, aura: 0, trail: [] });
     }
     let count = 0;
     let ribbons = 0;
@@ -85,6 +85,7 @@ function Figures({ crowd, place, groundAt, reducedMotion, shape }: Props & { sha
           const gait = MathUtils.clamp(speed / 1.2, 0, 1) + MathUtils.smoothstep(speed, 2.2, 4.2);
           ghost.gait = reduced ? 0 : MathUtils.damp(ghost.gait, gait, 9, dt);
         }
+        ghost.aura = crowd.auraOf(id);
         ghost.x = seen.x;
         ghost.z = seen.z;
         ghost.yaw = seen.yaw;
@@ -104,7 +105,7 @@ function Figures({ crowd, place, groundAt, reducedMotion, shape }: Props & { sha
       const away = Math.hypot(ghost.x - camera.position.x, ghost.y + 1.2 - camera.position.y, ghost.z - camera.position.z);
       const clear = ghost.shown * MathUtils.smoothstep(away, 0.6, 1.8);
       figures.at.setXYZW(count, ghost.x, ghost.y, ghost.z, ghost.yaw);
-      figures.look.setXYZW(count, ghost.step, ghost.gait, clear, ghost.hue);
+      figures.look.setXYZW(count, ghost.step, ghost.gait, clear, ghost.aura);
       count += 1;
 
       if (ghost.trail.length < 2) continue;
@@ -119,7 +120,7 @@ function Figures({ crowd, place, groundAt, reducedMotion, shape }: Props & { sha
         for (const side of [-1, 1]) {
           const vertex = (ribbons * TRAIL_POINTS + i) * 2 + (side > 0 ? 1 : 0);
           trails.position.setXYZ(vertex, here.x - dz * across * side, here.y, here.z + dx * across * side);
-          trails.glow.setXYZ(vertex, glow, ghost.hue, side);
+          trails.glow.setXYZ(vertex, glow, ghost.aura, side);
         }
       }
       ribbons += 1;

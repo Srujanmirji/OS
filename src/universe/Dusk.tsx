@@ -118,11 +118,11 @@ function makeLampGlow() {
   geometry.instanceCount = lamps.length;
   const material = new ShaderMaterial({
     transparent: true, depthWrite: false, blending: AdditiveBlending,
-    uniforms: { uNoise: air.noise, uTime: air.time, uLamps: air.lamps },
+    uniforms: { uNoise: air.noise, uTime: air.time, uLamps: air.lamps, uWave: air.wave },
     vertexShader: /* glsl */ `
-      attribute vec2 home; varying vec2 vAt; varying float vFade; varying vec2 vHome;
+      attribute vec2 home; varying vec2 vAt; varying float vFade; varying vec2 vHome; varying float vWave; uniform vec4 uWave;
       void main() {
-        vAt = position.xy; vHome = home;
+        vAt = position.xy; vHome = home; vWave = uWave[gl_InstanceID];
         vec3 centre = vec3(home.x, ${LANTERN.toFixed(1)}, home.y);
         vec2 away = cameraPosition.xz - centre.xz;
         vec3 side = normalize(vec3(away.y, 0., -away.x));
@@ -130,7 +130,7 @@ function makeLampGlow() {
         gl_Position = projectionMatrix * viewMatrix * vec4(centre + side * position.x + vec3(0., position.y, 0.), 1.);
       }`,
     fragmentShader: /* glsl */ `
-      varying vec2 vAt, vHome; varying float vFade; uniform sampler2D uNoise; uniform float uTime, uLamps;
+      varying vec2 vAt, vHome; varying float vFade, vWave; uniform sampler2D uNoise; uniform float uTime, uLamps;
       void main() {
         float far = length(vAt);
         float halo = .32 / (1. + far * far * 16.) * smoothstep(1.7, .2, far);
@@ -138,7 +138,7 @@ function makeLampGlow() {
         float spread = vAt.x / (.16 + drop * .56);
         float dust = texture2D(uNoise, vAt * .13 + vHome + vec2(uTime * .006, uTime * .011)).r;
         float cone = exp(-spread * spread * 1.6) * smoothstep(.05, .5, drop) * smoothstep(3.55, 1.6, drop) / (1. + drop * .8);
-        gl_FragColor = vec4(vec3(1., .60, .28) * (halo + cone * .125 * (.45 + dust)) * vFade * uLamps, 1.);
+        gl_FragColor = vec4(vec3(1., .60, .28) * (halo + cone * .125 * (.45 + dust)) * vFade * (uLamps + vWave * 2.4), 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -153,11 +153,15 @@ function Lamps({ lit, plain, level }: { lit: boolean; plain: boolean; level: num
     glow.geometry.dispose();
     glow.material.dispose();
   }, [glow]);
+  const lights = useRef<(PointLight | null)[]>([]);
+  useFrame(() => {
+    lights.current.forEach((light, index) => { if (light) light.intensity = 64 * (level + air.wave.value.getComponent(index)); });
+  });
   return (
     <>
       {!plain && <mesh {...glow} frustumCulled={false} renderOrder={2} />}
-      {lit && lamps.map(([x, z]) => (
-        <pointLight key={`${x},${z}`} position={[x, 3.3, z]} color="#ffc695" intensity={64 * level} distance={18} />
+      {lit && lamps.map(([x, z], index) => (
+        <pointLight ref={(light) => { lights.current[index] = light; }} key={`${x},${z}`} position={[x, 3.3, z]} color="#ffc695" intensity={64 * level} distance={18} />
       ))}
     </>
   );

@@ -16,7 +16,7 @@ if (software) {
 }
 
 type Heard = { peak: number; rms: number; left: number; right: number; bright: number; tail: number };
-type Scene = { place: Place | null; seconds: number; rain?: number; wet?: number; steps?: number[]; doors?: ['open' | 'slide' | 'shut', number][]; thunder?: number;
+type Scene = { place: Place | null; seconds: number; rain?: number; wet?: number; steps?: number[]; doors?: ['open' | 'slide' | 'shut', number][]; thunder?: number; bell?: [note: number, x: number]; answer?: number;
   hum?: ['rotor' | 'stepper', number, number, number, number]; from?: number; until?: number };
 
 /** Renders the real mixer faster than time, without speakers, and measures the samples. */
@@ -31,6 +31,8 @@ async function render(page: Page, scene: Scene): Promise<Heard> {
     mixer.enter(wanted.place);
     wanted.steps?.forEach((at) => mixer.step(0.5, at));
     wanted.doors?.forEach(([sound, at]) => mixer.door(sound, null, at));
+    if (wanted.bell) mixer.bell(wanted.bell[0], { x: wanted.bell[1], y: 0, z: -1 }, 1);
+    if (wanted.answer !== undefined) mixer.answer(true, wanted.answer);
     if (wanted.thunder !== undefined) mixer.thunder(wanted.thunder);
     if (wanted.hum) {
       const [kind, x, y, z, effort] = wanted.hum;
@@ -119,10 +121,22 @@ test.describe('the mixer, rendered offline', () => {
     expect(thunder.bright).toBeLessThan(without.bright);
   });
 
+  test('a chime rings from where it was made and dies away, and the plaza answers all around', async ({ page }) => {
+    const chime = (x: number, until?: number) => render(page, { place: 'studio', seconds: 6, bell: [440, x], from: 1, until });
+    const [left, right, far] = [await chime(-6, 3), await chime(6, 3), await chime(25, 3)];
+    expect(left.left).toBeGreaterThan(left.right * 1.2);
+    expect(right.right).toBeGreaterThan(right.left * 1.2);
+    expect(far.rms).toBeLessThan(right.rms * 0.5);
+    expect((await chime(0)).tail).toBeLessThan(0.002);
+    const answer = await render(page, { place: 'studio', seconds: 5, answer: 1, from: 1, until: 4 });
+    expect(answer.rms).toBeGreaterThan(0.01);
+    expect(answer.peak).toBeLessThan(0.6);
+  });
+
   test('everything at once stays below full scale', async ({ page }) => {
     const heard = await render(page, {
       place: 'plaza', seconds: 5, rain: 1, wet: 1, thunder: 1, hum: ['rotor', 0.5, 1, 0, 1],
-      steps: [1, 1.33, 1.66, 2, 2.33, 2.66, 3], doors: [['open', 1.5], ['shut', 2.5]],
+      steps: [1, 1.33, 1.66, 2, 2.33, 2.66, 3], doors: [['open', 1.5], ['shut', 2.5]], bell: [440, 0], answer: 1.2,
     });
     expect(heard.peak).toBeLessThan(0.99);
   });

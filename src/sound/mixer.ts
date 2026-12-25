@@ -1,5 +1,5 @@
 import type { BuildingId } from '../universe/buildings';
-import { footstep, glide, latch, makeEcho, makeNoise, makeRotor, makeStepper, makeWeather, thunder } from './synths';
+import { answer, bell, footstep, glide, latch, makeEcho, makeNoise, makeRotor, makeStepper, makeWeather, thunder } from './synths';
 import type { Ground, Kit } from './synths';
 
 export type Place = 'studio' | 'plaza' | BuildingId;
@@ -84,6 +84,15 @@ export function createMixer(context: BaseAudioContext, random: () => number = Ma
     return panner;
   }
 
+  /** An empty source marks the moment a panner can go. */
+  function letGo(out: AudioNode, at: number) {
+    const last = context.createConstantSource();
+    last.offset.value = 0;
+    last.addEventListener('ended', () => out.disconnect(), { once: true });
+    last.start(now());
+    last.stop(at);
+  }
+
   return {
     /** Null is nowhere: the world falls silent, as it does while it stands still. */
     enter(next: Place | null) {
@@ -117,15 +126,16 @@ export function createMixer(context: BaseAudioContext, random: () => number = Ma
       const out = spot ? placed(spot, 2.5) : near;
       latch(kit, out, at, sound === 'shut');
       if (sound === 'slide') glide(kit, out, at + 0.05, 0.75);
-      if (spot) {
-        // An empty source marks the moment the panner can go.
-        const last = context.createConstantSource();
-        last.offset.value = 0;
-        last.addEventListener('ended', () => out.disconnect(), { once: true });
-        last.start(at);
-        last.stop(at + 2);
-      }
+      if (spot) letGo(out, at + 2);
     },
+    /** A visitor's chime, from where he stands. */
+    bell(note: number, spot: Spot, at = now()) {
+      const out = placed(spot, 4);
+      bell(kit, out, at, note);
+      letGo(out, at + 6);
+    },
+    /** All around, because the whole plaza answers. */
+    answer(hasBirds: boolean, at = now()) { answer(kit, near, at, hasBirds); },
     hum(kind: HumKind, spot: Spot) {
       const panner = placed(spot, kind === 'rotor' ? 2.6 : 0.8);
       const fade = gain(0);

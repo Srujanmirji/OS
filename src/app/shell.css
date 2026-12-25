@@ -1011,6 +1011,11 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
 .city-note a { font-weight: 600; }
 .city-today { display: block; color: var(--lamp); }
 .city-people span { display: block; }
+/* The dot is the colour of his light, as the others see it. */
+.universe-chime::after { content: ''; inline-size: 0.75rem; block-size: 0.75rem; border-radius: 50%; background: var(--aura); box-shadow: 0 0 0.5rem var(--aura); }
+/* Above the buttons, so they stay where they are and the Move pad stays clear. */
+.universe-said { order: -1; max-inline-size: 17rem; margin: 0; padding: 0.375rem 0.75rem; background: var(--scrim); font-size: var(--small); }
+.universe-said:empty { padding: 0; }
 .studio-credit { margin: 0; color: var(--soft); font-size: var(--small); }
 @media (max-width: 48rem) {
   .city-note { inset: 4.75rem var(--space-sm) auto auto; max-inline-size: 11.5rem; padding: 0.375rem 0.625rem; font-size: 0.8125rem; }

@@ -9,6 +9,8 @@ import { dataSaving, useStudioQuality } from '../preferences/useStudioQuality';
 import { readsLiveSky, saveSky } from '../preferences/sky';
 import { parseQuality } from '../preferences/quality';
 import { readsCompany, saveCompany } from '../preferences/company';
+import { readAura, saveAura } from '../preferences/aura';
+import { auras } from '../presence/aura';
 import { relay } from '../presence/crowd';
 import { useStudioClimate } from '../universe/useLiveCity';
 import { useStudioSound } from './useStudioSound';
@@ -44,6 +46,7 @@ export function StudioEntry() {
   const [hidden, setHidden] = useState(() => document.hidden);
   const { mode, quality, chooseQuality, reportSample } = useStudioQuality();
   const [isLive, setLive] = useState(readsLiveSky);
+  const [aura, setAura] = useState(readAura);
   const [meetsVisitors, setMeetsVisitors] = useState(readsCompany);
   const climate = useStudioClimate(isLive);
   const { enabled: sound, toggle: toggleSound, boot } = useStudioSound();
@@ -363,6 +366,14 @@ export function StudioEntry() {
                   </select>
                 </>
               )}
+              <label htmlFor="plaza-aura">Your light</label>
+              <select id="plaza-aura" value={aura} onChange={(event) => {
+                const next = Number(event.target.value);
+                setAura(next);
+                saveAura(next);
+              }}>
+                {auras.map(({ name }, index) => <option key={name} value={index}>{name}</option>)}
+              </select>
               <button type="button" className="studio-button" aria-pressed={sound} onClick={() => { void toggleSound(); }}>
                 Sound
               </button>
@@ -412,6 +423,7 @@ export function StudioEntry() {
       {inUniverse && (
         <SrujanUniverse
           isLive={isLive}
+          aura={aura}
           meetsVisitors={meetsVisitors}
           startsTour={wantsTour}
           holdsTour={isSettingsOpen}

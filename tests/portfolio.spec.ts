@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { portfolio } from '../src/content/portfolio';
 
 test('the project index and case studies are readable with WebGL disabled', async ({ page }) => {
   await page.addInitScript(() => {
@@ -13,7 +14,7 @@ test('the project index and case studies are readable with WebGL disabled', asyn
   page.on('request', (request) => { if (request.url().endsWith('.glb')) glbs.push(request.url()); });
   await page.goto('/projects');
   const main = page.getByRole('main');
-  for (const title of ['SRUJAN OS', 'Vision3D', 'Trust Analyzer', 'Tanvo']) {
+  for (const title of portfolio.projects.map(({ title }) => title)) {
     await expect(main.getByRole('link', { name: title })).toBeVisible();
   }
 

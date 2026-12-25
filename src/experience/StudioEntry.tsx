@@ -57,6 +57,11 @@ export function StudioEntry() {
   const returnToEntry = useRef(false);
   const reducedMotion = useRef(false);
   const [active, setActive] = useState(false);
+  /** The visitor asked for the guided tour, so the plaza opens with it. */
+  const [wantsTour, setWantsTour] = useState(false);
+  /** An open Settings menu holds the tour. The menu goes away during the walk to the desk, and is closed when it returns. */
+  const [isSettingsOpen, setSettingsOpen] = useState(false);
+  const settings = useCallback(() => () => setSettingsOpen(false), []);
   const help = useControlsHint('studio', active && stage === 'explore');
 
   const release = useCallback(() => {
@@ -85,6 +90,7 @@ export function StudioEntry() {
       // Cancelling a one-click entry goes back to the entry buttons, not into walking.
       restoreControls.current = input.current.active;
       setHint('');
+      setWantsTour(false);
       release();
       viewport.current?.focus({ preventScroll: true });
     }
@@ -265,6 +271,15 @@ export function StudioEntry() {
     advance({ type: 'skip' });
   }
 
+  /** Straight to the plaza, without the walk to the chair. */
+  function takeTour() {
+    fillScreen();
+    interaction.request?.(true);
+    if (!isArriving(sequence.current.phase)) return;
+    setWantsTour(true);
+    skip();
+  }
+
   function handleShortcut(event: KeyboardEvent<HTMLElement>) {
     if (isArriving(stage) && event.code === 'KeyE' && !event.repeat && !event.altKey && !event.ctrlKey && !event.metaKey) {
       event.preventDefault();
@@ -301,7 +316,9 @@ export function StudioEntry() {
         <h2 id="studio-title">Srujan Universe</h2>
         {(stage === 'explore' || inUniverse) && (
           <details
+            ref={settings}
             className="studio-settings"
+            onToggle={(event) => setSettingsOpen(event.currentTarget.open)}
             onKeyDown={(event) => {
               if (event.key !== 'Escape' || !event.currentTarget.open) return;
               event.stopPropagation();
@@ -364,6 +381,8 @@ export function StudioEntry() {
       )}
       {inUniverse && (
         <SrujanUniverse
+          startsTour={wantsTour}
+          holdsTour={isSettingsOpen}
           paused={hidden || !inView}
           quality={plazaQuality}
           adaptive={mode === 'auto'}
@@ -398,6 +417,7 @@ export function StudioEntry() {
               <button type="button" className="studio-walk" onClick={activateControls}>Walk there myself</button>
             </div>
           )}
+          {stage === 'explore' && <button type="button" className="studio-walk studio-tour" onClick={takeTour}>Take the 60-second tour</button>}
         </div>
       )}
       {active && stage === 'explore' && (

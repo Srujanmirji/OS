@@ -18,6 +18,7 @@ import { AnimatedAvatar, AvatarArrival, createAvatarSample } from '../world/Anim
 import { PictureLoader } from '../world/PictureLoader';
 import { HoldScene, StudioAsset, usePatience } from '../world/StudioAsset';
 import { isHeld, useHoldFor, WhenShown } from '../world/drawGate';
+import { makeTourCamera } from './tourCamera';
 import { Effects, PLAZA_LOOK, ROOM_LOOK } from '../world/Effects';
 import { Grade } from '../world/grade';
 import { StudioQuality } from '../world/StudioQuality';
@@ -431,6 +432,7 @@ function Player({ input, link, softShadow, reducedMotion }: {
       return toWorld(id, x, y, z, this.grip);
     },
   }), []);
+  const film = useMemo(makeTourCamera, []);
   const { world, rapier } = useRapier();
   const controller = useRef<ReturnType<typeof world.createCharacterController> | null>(null);
   const view = useMemo(() => {
@@ -707,7 +709,17 @@ function Player({ input, link, softShadow, reducedMotion }: {
     }
     avatar.rotation.y = facing.current.yaw;
     avatar.position.y = footing.current - p.y;
-    if (run?.plan.kind !== 'enter') {
+    const { tour } = link;
+    if (tour) {
+      if (!tour.isPaused && !isHeld(gl)) tour.at += Math.min(frameDelta, LONGEST_FRAME);
+      film.step(camera as PerspectiveCamera, tour, reduced);
+      // The view goes straight back over his shoulder when the tour ends.
+      snapCamera.current = true;
+      if (tour.at >= tour.stop.seconds && !tour.isOver) {
+        tour.isOver = true;
+        link.toured();
+      }
+    } else if (run?.plan.kind !== 'enter') {
       follow(camera as PerspectiveCamera, goal, dt, reduced);
       if (!inTransit) snapCamera.current = false;
     }

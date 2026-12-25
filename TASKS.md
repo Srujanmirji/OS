@@ -480,3 +480,13 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - NOT COMPARED — A run with `--fully-parallel`, which draws many 3D scenes at once, failed nine tests. It was not repeated on the old build.
 - OPEN — Freezes of 0.1 to 0.2 s remain, from sending large pictures to the graphics card and from making reflections.
 - OPEN — Safari, Firefox, a physical phone, and the live site. Not deployed.
+
+### Srujan Universe U15 guided tour, link preview and Vercel build
+
+- [x] Fix the Vercel build. `.vercelignore` left out `materials.json`, which the campus textures import. The failure was reproduced on `main`, and a build from only the files Vercel receives now passes.
+- [x] Add a 60-second guided tour and a link preview. See [ADR 0016](docs/decisions/0016-guided-tour-and-link-preview.md).
+- PASS — The tour reached its last stop in about 60 s in hardware Chrome on the Windows development PC, at 1280x720 and at a 390x844 phone size, with no console errors. Every shot was looked at on both; 844x390 and 320x568 were looked at in part.
+- PASS — TypeScript, lint, build, all nine `scripts/check-*.mjs` and `check-kit.py`.
+- PASS — Full Playwright suite in hardware Chrome: 77 passed, five of them new in `tests/tour.spec.ts`.
+- RESOLVED — The new test found that the tour ran on behind an open Settings menu. It now waits.
+- OPEN — The preview card in a real chat app, a real Vercel deployment, GitHub's software renderer, Safari, Firefox and a physical phone. Not deployed.

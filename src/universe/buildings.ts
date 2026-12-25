@@ -1,4 +1,5 @@
 import type { Point } from '../world/room';
+import type { TourShot } from './tour';
 
 export type BuildingId = 'institute' | 'company' | 'workshop' | 'contact';
 
@@ -70,5 +71,9 @@ export type UniverseLink = {
   spot: (spot: string | null) => void;
   near: (id: BuildingId | null) => void;
   arrived: (id: BuildingId) => void;
+  /** The shot of the guided tour being filmed. It has the camera to itself. */
+  tour: TourShot | null;
+  /** That shot has run its time. */
+  toured: () => void;
   pick: ((x: number, y: number) => BuildingId | null) | null;
 };

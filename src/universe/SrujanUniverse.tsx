@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { KeyboardEvent, PointerEvent, Ref } from 'react';
 import { Arrow } from '../app/Arrow';
 import { EmailAddress } from '../apps/ContactDetails';
@@ -13,6 +13,8 @@ import { StudioAsset } from '../world/StudioAsset';
 import type { Quality } from '../preferences/quality';
 import { buildingById } from './buildings';
 import { PlazaMap } from './PlazaMap';
+import { tourStops } from './tour';
+import { TourCard } from './TourCard';
 import type { BuildingId, UniverseLink } from './buildings';
 
 const UniverseCanvas = lazy(async () => {
@@ -82,7 +84,11 @@ function EmailPrompt({ ref, email }: { ref: Ref<HTMLButtonElement>; email: strin
   );
 }
 
-export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reducedMotion }: {
+export function SrujanUniverse({ startsTour, holdsTour, paused, quality, adaptive, reportQuality, reducedMotion }: {
+  /** He was sent here for the guided tour. */
+  startsTour: boolean;
+  /** Something else has his attention, so the tour waits. */
+  holdsTour: boolean;
   paused: boolean;
   quality: Quality;
   adaptive: boolean;
@@ -115,6 +121,11 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
   /** The place he has just cut to is not drawn yet. */
   const [isHidden, setHidden] = useState(false);
   const finish = useRef<(walk: boolean) => void>(() => undefined);
+  /** The tour's shot, by its place in `tourStops`. */
+  const [tour, setTour] = useState<number | null>(startsTour ? 0 : null);
+  const [isTourPaused, setTourPaused] = useState(false);
+  const tourCard = useRef<HTMLElement>(null);
+  const next = useRef<() => void>(() => undefined);
   /** The last place whose title card has finished. */
   const [introduced, setIntroduced] = useState('');
   const [spot, setSpot] = useState<string | null>(null);
@@ -122,11 +133,11 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
   const [status, setStatus] = useState<'loading' | 'ready' | 'fallback'>('loading');
   const [artFailed, setArtFailed] = useState(false);
   const noteArtFailure = useCallback(() => setArtFailed(true), []);
-  const link = useMemo<UniverseLink>(() => ({ destination: null, entrance: null, covering: () => setCovering(true), entered: (walk) => finish.current(walk), spot: setSpot, near: setNear, arrived: setArrival, pick: null }), []);
+  const link = useMemo<UniverseLink>(() => ({ destination: null, entrance: null, covering: () => setCovering(true), entered: (walk) => finish.current(walk), spot: setSpot, near: setNear, arrived: setArrival, tour: null, toured: () => next.current(), pick: null }), []);
 
   const place = inside ? buildingById[inside] : PLAZA;
   // The hint waits for the title card, so a phone never shows both.
-  const hint = useControlsHint('plaza', status === 'ready' && !paused && !open && introduced === place.title);
+  const hint = useControlsHint('plaza', status === 'ready' && !paused && !open && tour === null && introduced === place.title);
   const { moved } = hint;
 
   const release = useCallback(() => {
@@ -151,6 +162,7 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
     setArrival(null);
     setInside(null);
     setEntering(null);
+    setTour(null);
     setStatus('fallback');
   }, [release]);
 
@@ -244,6 +256,40 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
     };
   }, [entering, paused]);
 
+  // Before paint, so the old shot is never seen after the cut.
+  useLayoutEffect(() => {
+    link.tour = tour === null ? null : { stop: tourStops[tour]!, at: 0, isPaused: false, isOver: false };
+    return () => { link.tour = null; };
+  }, [link, tour]);
+  useLayoutEffect(() => { if (link.tour) link.tour.isPaused = isTourPaused || holdsTour; }, [link, tour, isTourPaused, holdsTour]);
+  const isTouring = tour !== null && status === 'ready';
+  useEffect(() => { if (isTouring) tourCard.current?.focus({ preventScroll: true }); }, [isTouring]);
+
+  function film(index: number) {
+    const { room } = tourStops[index]!;
+    release();
+    if (room !== inside) move(room ?? inside!, room !== null);
+    setTour(index);
+  }
+
+  function startTour() {
+    setTourPaused(false);
+    film(0);
+    tourCard.current?.focus({ preventScroll: true });
+  }
+
+  /** Leaves him where the tour was, with the controls. */
+  function endTour() {
+    setTour(null);
+    viewport.current?.focus({ preventScroll: true });
+  }
+
+  /** The last shot stays, with the ways to get in touch. */
+  function nextStop() {
+    if (tour !== null && tour < tourStops.length - 1) film(tour + 1);
+  }
+  useEffect(() => { next.current = nextStop; });
+
   function go(id: BuildingId, into: boolean, walk = false) {
     move(id, into, walk);
     viewport.current?.focus({ preventScroll: true });
@@ -252,6 +298,7 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
   /** A room that cannot draw still gives its information. */
   function roomFailed() {
     if (!inside) return;
+    setTour(null);
     move(inside, false);
     setOpen(inside);
   }
@@ -273,6 +320,8 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (open || paused || status !== 'ready' || event.altKey || event.ctrlKey || event.metaKey) return;
+    // E has nothing to press on the tour, and walking off ends it below.
+    if (tour !== null) return;
     noteShift(input.current.keys, event.shiftKey);
     if (event.code === 'KeyE' && !event.repeat && primary.current) {
       event.preventDefault();
@@ -291,6 +340,10 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
 
   function beginOrbit(event: PointerEvent<HTMLDivElement>) {
     if (open || paused || status !== 'ready' || event.button !== 0 || !event.isPrimary || drag.current) return;
+    if (tour !== null) {
+      endTour();
+      return;
+    }
     if (entering) {
       finishEntering(false);
       return;
@@ -350,7 +403,15 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
   const profile = portfolio.links.find(({ label }) => label === contactSpot);
 
   return (
-    <section className="universe" aria-label="Plaza" data-open={open ?? undefined} data-inside={inside ?? undefined} data-entering={entering ?? undefined} onKeyDown={(event) => {
+    <section className="universe" aria-label="Plaza" data-open={open ?? undefined} data-inside={inside ?? undefined} data-entering={entering ?? undefined} data-touring={tour !== null || undefined} onKeyDown={(event) => {
+      if (tour !== null) {
+        const isWalkingOff = movementKeys.has(event.code) && !event.altKey && !event.ctrlKey && !event.metaKey;
+        if (event.key !== 'Escape' && !isWalkingOff) return;
+        event.stopPropagation();
+        event.preventDefault();
+        endTour();
+        return;
+      }
       if (entering && event.key === 'Escape') {
         event.stopPropagation();
         finishEntering(false);
@@ -395,7 +456,7 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
             </StudioAsset>
           )}
         </div>
-        <div key={inside ?? 'plaza'} className="universe-fade" data-covering={covering || undefined} data-hidden={(isHidden && status === 'ready') || undefined} aria-hidden="true" />
+        <div key={`${inside ?? 'plaza'} ${tour ?? ''}`} className="universe-fade" data-covering={covering || undefined} data-hidden={(isHidden && status === 'ready') || undefined} aria-hidden="true" />
         {status === 'loading' && <p className="universe-status" role="status">Loading the plaza…</p>}
         {status === 'ready' && artFailed && (
           <p className="universe-status" role="status">Campus art could not load. You can still explore the plaza.</p>
@@ -432,7 +493,7 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
         )}
         <div className="universe-prompt">
           <p className="visually-hidden" aria-live="polite" aria-atomic="true">
-            {status === 'ready' && arrival && (inside ? `Inside ${place.title}.`
+            {status === 'ready' && tour === null && arrival && (inside ? `Inside ${place.title}.`
               : arrival === 'plaza' ? `${PLAZA.title}.`
                 : near === arrival && (cameOut ? `${PLAZA.title}. You are at the ${buildingById[arrival].title} door.` : `Arrived at ${buildingById[arrival].title}.`))}
           </p>
@@ -459,12 +520,19 @@ export function SrujanUniverse({ paused, quality, adaptive, reportQuality, reduc
               <kbd aria-hidden="true">E</kbd>Skip
             </button>
           )}
+          {status === 'ready' && !inside && !entering && !near && (
+            <button type="button" className="studio-button" disabled={Boolean(open)} onClick={startTour}>60-second tour</button>
+          )}
           {status === 'ready' && !inside && !entering && near && (
             <button ref={setPrimary} type="button" className="universe-enter" disabled={Boolean(open)} onClick={() => enter(near)}>
               <kbd aria-hidden="true">E</kbd>Enter {buildingById[near].title}
             </button>
           )}
         </div>
+        {isTouring && (
+          <TourCard ref={tourCard} index={tour} isPaused={isTourPaused} isWaiting={isHidden || paused || holdsTour}
+            onPause={() => setTourPaused(!isTourPaused)} onNext={nextStop} onEnd={endTour} onReplay={startTour} />
+        )}
         <PlazaMap ref={map} near={inside ?? near} action={status === 'fallback' ? 'Open' : 'Travel to'} onVisit={visit} />
         {status === 'ready' && (
           <>

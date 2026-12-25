@@ -6,6 +6,7 @@ import type { Advance, Phase, Sequence } from '../interactions/sequence';
 import type { Interaction } from '../world/StudioCanvas';
 import { prepareUniverse, SrujanUniverse } from '../universe/SrujanUniverse';
 import { dataSaving, useStudioQuality } from '../preferences/useStudioQuality';
+import { readsLiveSky, saveSky } from '../preferences/sky';
 import { parseQuality } from '../preferences/quality';
 import { useStudioSound } from './useStudioSound';
 import { portfolio } from '../content/portfolio';
@@ -39,6 +40,7 @@ export function StudioEntry() {
   const [inView, setInView] = useState(false);
   const [hidden, setHidden] = useState(() => document.hidden);
   const { mode, quality, chooseQuality, reportSample } = useStudioQuality();
+  const [isLive, setLive] = useState(readsLiveSky);
   const { enabled: sound, toggle: toggleSound, boot } = useStudioSound();
   const viewport = useRef<HTMLDivElement>(null);
   const activate = useRef<HTMLButtonElement>(null);
@@ -334,9 +336,19 @@ export function StudioEntry() {
                 <option value="low">Low</option>
                 <option value="high">High</option>
               </select>
+              <label htmlFor="plaza-sky">Plaza sky</label>
+              <select id="plaza-sky" value={isLive ? 'live' : 'dusk'} onChange={(event) => {
+                const live = event.target.value === 'live';
+                setLive(live);
+                saveSky(live);
+              }}>
+                <option value="live">Live from Hubballi</option>
+                <option value="dusk">Always dusk</option>
+              </select>
               <button type="button" className="studio-button" aria-pressed={sound} onClick={() => { void toggleSound(); }}>
                 Studio sound
               </button>
+              {isLive && <p className="studio-credit">Live weather by <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo<span className="visually-hidden"> (opens in a new tab)</span></a></p>}
             </div>
           </details>
         )}
@@ -381,6 +393,7 @@ export function StudioEntry() {
       )}
       {inUniverse && (
         <SrujanUniverse
+          isLive={isLive}
           startsTour={wantsTour}
           holdsTour={isSettingsOpen}
           paused={hidden || !inView}

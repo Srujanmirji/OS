@@ -1,15 +1,24 @@
-import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, ShaderChunk, Vector3 } from 'three';
+import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, ShaderChunk, ShaderLib } from 'three';
 import type { Texture } from 'three';
-
-/** Where the last light sits on the horizon, and where the cool key light comes from. */
-export const AFTERGLOW = new Vector3(-0.55, 0.02, -1).normalize();
-export const MOON = new Vector3(20, 25, 15);
+import { DUSK, SKY_SLOTS } from './climate';
+import type { Climate } from './climate';
 
 /** Compiled shaders outlive a plaza visit, so they keep these holders and each visit fills them. */
 export const air = {
   noise: { value: null as Texture | null },
   time: { value: 0 },
+  /** The colours and amounts of the current climate, slot by slot as `build` lists them in climate.ts. */
+  sky: { value: DUSK.sky.slice() },
+  /** Brightness of everything lit by electricity outdoors, 0 to 1. */
+  lamps: { value: DUSK.lamps },
 };
+// Three copies a material's numbers and vectors but shares a typed array, so filling this one reaches every material.
+for (const { uniforms } of Object.values(ShaderLib)) uniforms.uSky = air.sky;
+
+export function fillAir({ sky, lamps }: Climate) {
+  air.sky.value.set(sky);
+  air.lamps.value = lamps;
+}
 
 const SIZE = 256;
 
@@ -57,20 +66,19 @@ export function makeNoise() {
   return texture;
 }
 
-const vec3 = ({ x, y, z }: Vector3) => `vec3(${[x, y, z].map((value) => value.toFixed(4)).join()})`;
-
 /** Colour of the air just above the ground. The sky starts from it and the haze fades to it, so they meet unseen. */
 export const HORIZON = /* glsl */ `
   #ifndef DUSK_HORIZON
   #define DUSK_HORIZON
+  uniform vec3 uSky[${SKY_SLOTS}];
   vec3 duskHorizon(vec3 direction) {
-    float toward = max(dot(normalize(direction.xz + 1e-5), normalize(${vec3(AFTERGLOW)}.xz)), 0.);
-    return mix(vec3(.050, .056, .112), vec3(.085, .062, .100), .5 + .5 * direction.x)
-      + vec3(.50, .155, .045) * pow(toward, 6.) + vec3(.085, .026, .022) * toward;
+    float toward = max(dot(normalize(direction.xz + 1e-5), normalize(uSky[12].xz)), 0.);
+    return mix(uSky[0], uSky[1], .5 + .5 * direction.x)
+      + uSky[2] * pow(toward, 6.) + uSky[3] * toward;
   }
   #endif`;
 
-/** Blue hour overhead, a warm rim, two drifting cloud decks lit from beneath, stars and the city's glow. */
+/** Three bands of sky over a warm rim, two drifting cloud decks lit from beneath, a grey lid when it is overcast, the sun, stars and the city's glow. */
 export const SKY = /* glsl */ `
   uniform sampler2D uNoise; uniform float uTime;
   ${HORIZON}
@@ -78,31 +86,39 @@ export const SKY = /* glsl */ `
   vec3 duskSky(vec3 view) {
     float height = max(view.y, 0.);
     vec3 rim = duskHorizon(view);
-    float toward = max(dot(view, ${vec3(AFTERGLOW)}), 0.);
-    vec3 color = mix(rim, vec3(.040, .056, .142), smoothstep(0., .22, height));
-    color = mix(color, vec3(.013, .029, .092), smoothstep(.14, .48, height));
-    color = mix(color, vec3(.004, .009, .034), smoothstep(.4, 1., height));
-    color += vec3(1., .33, .09) * (pow(toward, 9.) * .34 + pow(toward, 60.) * .4) * (1. - smoothstep(0., .30, height));
+    float toward = max(dot(view, uSky[12]), 0.);
+    vec3 color = mix(rim, uSky[4], smoothstep(0., .22, height));
+    color = mix(color, uSky[5], smoothstep(.14, .48, height));
+    color = mix(color, uSky[6], smoothstep(.4, 1., height));
+    color += uSky[7] * (pow(toward, 9.) * .34 + pow(toward, 60.) * .4) * (1. - smoothstep(0., .30, height));
     vec3 grid = view * 118., cell = floor(grid);
     float star = step(.9955, starHash(cell)) * smoothstep(.17, .03, length(fract(grid) - .5)) * smoothstep(.16, .5, height);
     float hush = 1.;
+    float cover = uSky[13].x, lid = uSky[13].y;
     #ifdef CLOUDS
     if (view.y > .015) {
       vec2 deck = view.xz / (height + .16);
       vec4 high = texture2D(uNoise, deck * vec2(.075, .11) + uTime * .0007);
       vec4 fine = texture2D(uNoise, deck * vec2(.21, .34) - uTime * .0011);
       float low = texture2D(uNoise, deck * vec2(.045, .10) + vec2(uTime * .0013, .37)).b;
-      float wisps = smoothstep(.46, .92, high.r * .66 + fine.g * .42) * smoothstep(.02, .16, height);
-      float bank = smoothstep(.50, .80, low * .74 + fine.r * .30) * smoothstep(.015, .09, height) * (1. - smoothstep(.34, .8, height));
+      float wisps = smoothstep(.46 - cover, .92 - cover, high.r * .66 + fine.g * .42) * smoothstep(.02, .16, height);
+      float bank = smoothstep(.50 - cover, .80 - cover, low * .74 + fine.r * .30) * smoothstep(.015, .09, height) * (1. - smoothstep(.34, .8, height));
       float lit = pow(toward, 2.) * (1. - smoothstep(.05, .62, height));
-      vec3 underside = mix(vec3(.078, .070, .128), vec3(.86, .30, .16), lit) * (.55 + .75 * fine.g);
+      vec3 underside = mix(uSky[9], uSky[10], lit) * (.55 + .75 * fine.g);
       color = mix(color, mix(color * 1.25 + vec3(.012, .012, .026), underside, .35 + .5 * lit), wisps * .62);
-      color = mix(color, mix(vec3(.042, .044, .092), underside, .18 + .72 * lit * smoothstep(.72, .5, low)), bank * .74);
+      color = mix(color, mix(uSky[11], underside, .18 + .72 * lit * smoothstep(.72, .5, low)), bank * .74);
       hush = (1. - wisps) * (1. - bank);
+      color = mix(color, uSky[19] * (.72 + .56 * mix(low, fine.r, .35)), lid * smoothstep(.0, .12, height));
     }
+    #else
+    color = mix(color, uSky[19], lid);
     #endif
-    color += vec3(.17, .092, .052) * exp(-height * 15.);
-    return color + star * hush * (.35 + starHash(cell + 2.)) * vec3(.8, .88, 1.);
+    hush *= 1. - lid;
+    // The sun itself, with a little glare around it.
+    float sunward = max(dot(view, uSky[14]), 0.);
+    color += uSky[15] * hush * (smoothstep(.99925, .9996, sunward) + pow(sunward, 420.) * .10 + pow(sunward, 40.) * .012);
+    color += uSky[8] * exp(-height * 15.);
+    return color + star * hush * uSky[13].z * (.35 + starHash(cell + 2.)) * vec3(.8, .88, 1.);
   }`;
 
 /**

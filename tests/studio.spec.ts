@@ -153,6 +153,8 @@ test.describe('studio settings', () => {
     await expect(settings).toHaveCSS('outline-style', 'solid');
     await page.keyboard.press('Tab');
     await expect(controls.getByLabel('Graphics quality')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(controls.getByLabel('Plaza sky')).toBeFocused();
     const sound = controls.getByRole('button', { name: 'Studio sound' });
     await page.keyboard.press('Tab');
     await expect(sound).toBeFocused();

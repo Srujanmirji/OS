@@ -7,12 +7,15 @@ import {
 } from 'three';
 import type { DirectionalLight, PointLight, Texture, WebGLRenderer } from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
-import { AFTERGLOW, air, makeNoise, MOON, SKY } from './atmosphere';
+import { air, fillAir, makeNoise, SKY } from './atmosphere';
 import { bakeWhenBuilt, isHeld } from '../world/drawGate';
 import { drawsInSoftware } from '../world/gpu';
 import { buildings, lamps } from './buildings';
 import { wetStone } from './campusMaterials';
+import { setCampusLights } from './campusTextures';
+import type { Climate } from './climate';
 import { doorLights, placeDoorLight } from './entranceStage';
+import { still } from './shadowLayers';
 import { StillShadows } from './StillShadows';
 
 const SKY_RADIUS = 130;
@@ -21,7 +24,7 @@ const LANTERN = 3.5;
 function makeSky(plain: boolean) {
   const sky = new Mesh(new SphereGeometry(SKY_RADIUS, 32, 24), new ShaderMaterial({
     side: BackSide, depthWrite: false, fog: false, defines: plain ? {} : { CLOUDS: '' },
-    uniforms: { uNoise: air.noise, uTime: air.time },
+    uniforms: { uNoise: air.noise, uTime: air.time, uSky: air.sky },
     vertexShader: `varying vec3 vDirection;
       void main() { vDirection = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
     fragmentShader: `varying vec3 vDirection; ${SKY}
@@ -37,22 +40,22 @@ function makeSky(plain: boolean) {
 }
 
 /** Wet ground, lit facades and lamps for the reflection probe. Metal and glass need something to catch. */
-function addProbeCampus(scene: Scene) {
+function addProbeCampus(scene: Scene, { probeGround, probeWall, lamps: level }: Climate) {
   const add = (mesh: Mesh<BoxGeometry | CircleGeometry | SphereGeometry, MeshBasicMaterial>, x: number, y: number, z: number, facing = 0) => {
     mesh.position.set(x, y, z);
     mesh.rotation.y = facing;
     scene.add(mesh);
   };
-  add(new Mesh(new CircleGeometry(SKY_RADIUS, 24).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: '#241f26' })), 0, 0, 0);
+  add(new Mesh(new CircleGeometry(SKY_RADIUS, 24).rotateX(-Math.PI / 2), new MeshBasicMaterial({ color: probeGround })), 0, 0, 0);
   for (const { position: [x, , z], size: [width, height, depth], facing } of buildings) {
-    add(new Mesh(new BoxGeometry(width, height, depth), new MeshBasicMaterial({ color: '#2b2a34' })), x, height / 2, z, facing);
-    add(new Mesh(new BoxGeometry(width * 0.7, 1.6, depth + 0.2), new MeshBasicMaterial({ color: new Color(1.5, 0.74, 0.28) })), x, 2.6, z, facing);
+    add(new Mesh(new BoxGeometry(width, height, depth), new MeshBasicMaterial({ color: probeWall })), x, height / 2, z, facing);
+    add(new Mesh(new BoxGeometry(width * 0.7, 1.6, depth + 0.2), new MeshBasicMaterial({ color: new Color(1.5, 0.74, 0.28).multiplyScalar(0.15 + 0.85 * level) })), x, 2.6, z, facing);
   }
-  for (const [x, z] of lamps) add(new Mesh(new SphereGeometry(0.45, 10, 8), new MeshBasicMaterial({ color: new Color(9, 5, 2.2) })), x, LANTERN, z);
+  for (const [x, z] of lamps) add(new Mesh(new SphereGeometry(0.45, 10, 8), new MeshBasicMaterial({ color: new Color(9, 5, 2.2).multiplyScalar(0.02 + 0.98 * level) })), x, LANTERN, z);
 }
 
 /** The dusk dome. `probe` also bakes reflections from it, which costs every lit pixel a lookup. */
-function Sky({ probe: bakes, reducedMotion }: { probe: boolean; reducedMotion: () => boolean }) {
+function Sky({ probe: bakes, climate, reducedMotion }: { probe: boolean; climate: Climate; reducedMotion: () => boolean }) {
   const { camera, gl, scene } = useThree();
   const sky = useMemo(() => makeSky(drawsInSoftware(gl)), [gl]);
   useLayoutEffect(() => {
@@ -67,11 +70,17 @@ function Sky({ probe: bakes, reducedMotion }: { probe: boolean; reducedMotion: (
     sky.geometry.dispose();
     sky.material.dispose();
   }, [sky]);
+  // First, so the reflections below are baked under the new sky.
+  useLayoutEffect(() => {
+    fillAir(climate);
+    setCampusLights();
+    still.version += 1;
+  }, [climate]);
   useLayoutEffect(() => {
     if (!bakes) return;
     const probeScene = new Scene();
     const dome = new Mesh(sky.geometry, sky.material);
-    addProbeCampus(probeScene);
+    addProbeCampus(probeScene, climate);
     const props = [...probeScene.children] as Mesh<BoxGeometry, MeshBasicMaterial>[];
     probeScene.add(dome);
     let probe: WebGLRenderTarget | null = null;
@@ -92,7 +101,7 @@ function Sky({ probe: bakes, reducedMotion }: { probe: boolean; reducedMotion: (
       scene.environment = null;
       probe.dispose();
     };
-  }, [bakes, camera, gl, scene, sky]);
+  }, [bakes, camera, climate, gl, scene, sky]);
   useFrame((_, delta) => {
     if (!reducedMotion()) air.time.value += Math.min(delta, 0.05);
   });
@@ -109,7 +118,7 @@ function makeLampGlow() {
   geometry.instanceCount = lamps.length;
   const material = new ShaderMaterial({
     transparent: true, depthWrite: false, blending: AdditiveBlending,
-    uniforms: { uNoise: air.noise, uTime: air.time },
+    uniforms: { uNoise: air.noise, uTime: air.time, uLamps: air.lamps },
     vertexShader: /* glsl */ `
       attribute vec2 home; varying vec2 vAt; varying float vFade; varying vec2 vHome;
       void main() {
@@ -121,7 +130,7 @@ function makeLampGlow() {
         gl_Position = projectionMatrix * viewMatrix * vec4(centre + side * position.x + vec3(0., position.y, 0.), 1.);
       }`,
     fragmentShader: /* glsl */ `
-      varying vec2 vAt, vHome; varying float vFade; uniform sampler2D uNoise; uniform float uTime;
+      varying vec2 vAt, vHome; varying float vFade; uniform sampler2D uNoise; uniform float uTime, uLamps;
       void main() {
         float far = length(vAt);
         float halo = .32 / (1. + far * far * 16.) * smoothstep(1.7, .2, far);
@@ -129,7 +138,7 @@ function makeLampGlow() {
         float spread = vAt.x / (.16 + drop * .56);
         float dust = texture2D(uNoise, vAt * .13 + vHome + vec2(uTime * .006, uTime * .011)).r;
         float cone = exp(-spread * spread * 1.6) * smoothstep(.05, .5, drop) * smoothstep(3.55, 1.6, drop) / (1. + drop * .8);
-        gl_FragColor = vec4(vec3(1., .60, .28) * (halo + cone * .125 * (.45 + dust)) * vFade, 1.);
+        gl_FragColor = vec4(vec3(1., .60, .28) * (halo + cone * .125 * (.45 + dust)) * vFade * uLamps, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -138,7 +147,7 @@ function makeLampGlow() {
 }
 
 /** Light from the lamps. The campus model holds the posts and lanterns. */
-function Lamps({ lit, plain }: { lit: boolean; plain: boolean }) {
+function Lamps({ lit, plain, level }: { lit: boolean; plain: boolean; level: number }) {
   const glow = useMemo(makeLampGlow, []);
   useEffect(() => () => {
     glow.geometry.dispose();
@@ -148,28 +157,31 @@ function Lamps({ lit, plain }: { lit: boolean; plain: boolean }) {
     <>
       {!plain && <mesh {...glow} frustumCulled={false} renderOrder={2} />}
       {lit && lamps.map(([x, z]) => (
-        <pointLight key={`${x},${z}`} position={[x, 3.3, z]} color="#ffc695" intensity={64} distance={18} />
+        <pointLight key={`${x},${z}`} position={[x, 3.3, z]} color="#ffc695" intensity={64 * level} distance={18} />
       ))}
     </>
   );
 }
 
-export function Dusk({ high, reducedMotion }: { high: boolean; reducedMotion: () => boolean }) {
+/** The sky and every light outdoors, as the climate has them. The number of lights never changes, or each shader would be built again. */
+export function Dusk({ high, climate, reducedMotion }: { high: boolean; climate: Climate; reducedMotion: () => boolean }) {
   const plain = useThree(({ gl }) => drawsInSoftware(gl));
   const moon = useRef<DirectionalLight>(null);
+  const { key, fill, haze, plainFog } = climate;
+  const { above, below, level } = climate.hemisphere[high ? 'high' : 'low'];
   return (
     <>
-      {plain ? <fog attach="fog" args={['#3a3040', 24, 170]} /> : <fogExp2 attach="fog" args={['#cfd3ea', 0.0095]} />}
-      <Sky probe={high} reducedMotion={reducedMotion} />
-      <hemisphereLight args={high ? ['#7d92cc', '#3b3036', 0.6] : ['#8296d0', '#4c3a38', 1.7]} />
+      {plain ? <fog attach="fog" args={[plainFog, 24, 170]} /> : <fogExp2 attach="fog" args={['#cfd3ea', haze]} />}
+      <Sky probe={high} climate={climate} reducedMotion={reducedMotion} />
+      <hemisphereLight color={above} groundColor={below} intensity={level} />
       <directionalLight
-        ref={moon} position={MOON} color="#a9bcff" intensity={high ? 1.15 : 1.25}
+        ref={moon} position={key.position} color={key.color} intensity={high ? key.high : key.low}
         castShadow={high} shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.05} shadow-radius={4}
         shadow-camera-left={-28} shadow-camera-right={28} shadow-camera-top={28} shadow-camera-bottom={-28} shadow-camera-far={80}
       />
       {high && <StillShadows light={moon} />}
-      {!plain && <directionalLight position={[AFTERGLOW.x * 30, 7, AFTERGLOW.z * 30]} color="#ffab8a" intensity={0.55} />}
-      <Lamps lit={high} plain={plain} />
+      {!plain && <directionalLight position={fill.position} color={fill.color} intensity={fill.level} />}
+      <Lamps lit={high} plain={plain} level={climate.lamps} />
       {high && buildings.map(({ id }) => (
         <pointLight key={id} color="#ffd0a3" distance={11} ref={(light: PointLight) => {
           placeDoorLight(id, light);

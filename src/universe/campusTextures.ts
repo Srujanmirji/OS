@@ -3,6 +3,7 @@ import {
 } from 'three';
 import type { Material, Mesh, Object3D, Texture, WebGLProgramParametersWithUniforms } from 'three';
 import table from '../../art/source/blender/campus-v2/materials.json';
+import { air } from './atmosphere';
 import { makeHeightAt } from './ground';
 import { STILL_CASTER, still } from './shadowLayers';
 import { baked, pooledShader, wetShader, wetStone } from './campusMaterials';
@@ -123,6 +124,31 @@ function makeMaterial(name: string, finish: Finish, maps: CampusMaps, high: bool
   return material;
 }
 
+type Lit = { material: Material; level: number; /** Light left by day. Rooms and shops are still open. */ byDay: number; /** Paint for walls whose picture already holds the dusk. */ wall?: string };
+const lit = new Set<Lit>();
+
+/** The skyline was painted for dusk, so by day its walls need this much more. */
+const CITY_BY_DAY = 2.6;
+
+function lightOf(name: string, { color, unlit, intensity = 1, emissiveIntensity = 1, emissive }: Finish): Omit<Lit, 'material'> | null {
+  if (unlit) return { level: intensity, byDay: name === 'Rooms' ? 0.6 : 0 };
+  // Leaves and grass glow a little to stand in for light passing through them, which daylight only adds to.
+  if (!emissive || name === 'Foliage' || name === 'Lawn') return null;
+  return { level: emissiveIntensity, byDay: name === 'Distant city' ? 0.12 : 0.06, ...(name === 'Distant city' && { wall: color }) };
+}
+
+/** Turns the campus and city lights to the brightness in `air.lamps`. */
+export function setCampusLights() {
+  for (const { material, level, byDay, wall } of lit) {
+    const now = level * (byDay + (1 - byDay) * air.lamps.value);
+    if (material instanceof MeshBasicMaterial) material.color.set('#ffffff').multiplyScalar(now);
+    else if (material instanceof MeshStandardMaterial) {
+      material.emissiveIntensity = now;
+      if (wall) material.color.set(wall).multiplyScalar(CITY_BY_DAY + (1 - CITY_BY_DAY) * air.lamps.value);
+    }
+  }
+}
+
 const isWet = (name: string) => /^(Asphalt|Paving|Light paving)$/.test(name);
 /** Light sources, panes and things too far off for the shadow map. */
 const castsNoShadow = (name: string, finish: Finish) => finish.ground || finish.unlit || /glass|light|Distant/i.test(name);
@@ -143,6 +169,12 @@ export function applyFinishes(scene: Object3D, loaded: readonly Texture[], high:
     texture.needsUpdate = true;
   }
   const materials = new Map(finishes.map(([name, finish]) => [name, { finish, material: makeMaterial(name, finish, maps, high) }]));
+  const lights = [...materials].flatMap(([name, { finish, material }]) => {
+    const light = lightOf(name, finish);
+    return light ? [{ material, ...light }] : [];
+  });
+  lights.forEach((light) => lit.add(light));
+  setCampusLights();
   const meshes: Mesh[] = [];
   const ground: Mesh[] = [];
   scene.traverse((object) => {
@@ -166,6 +198,7 @@ export function applyFinishes(scene: Object3D, loaded: readonly Texture[], high:
   wetStone.heightAt = makeHeightAt(ground.filter(({ parent }) => parent?.visible !== false));
   still.version += 1;
   return () => {
+    lights.forEach((light) => lit.delete(light));
     for (const { material } of materials.values()) material.dispose();
     for (const { geometry } of meshes) geometry.dispose();
     for (const texture of Object.values(maps)) texture.dispose();

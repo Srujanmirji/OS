@@ -1,6 +1,7 @@
 import { portfolio } from '../content/portfolio.ts';
 import { buildingById } from './buildings.ts';
 import type { BuildingId } from './buildings.ts';
+import { FEATURED } from './interiors/workshopPlan.ts';
 
 /** One shot of the guided tour, with the words shown beside it. Every word comes from the portfolio. */
 export type TourStop = {
@@ -29,9 +30,10 @@ export const tourStops: TourStop[] = [
   ...experience.slice(0, COMPANY_BOARDS.length).map(({ title, period, detail }, index) => ({
     ...placeOf('company'), title, text: [detail, whole(period)].filter(Boolean).join(' '), seconds: 5, boards: [COMPANY_BOARDS[index]!],
   })),
-  ...projects.map(({ slug, title, summary }) => ({
-    ...placeOf('workshop'), title, text: summary, seconds: 6.5, boards: [`${slug} header`, `${slug} cover`, `${slug} phone`],
-  })),
+  // A minute has room for the large displays. The other projects wait for the visitor.
+  ...FEATURED.flatMap(({ place, slug }) => projects.filter((project) => project.slug === slug).map(({ title, summary }) => ({
+    ...placeOf('workshop'), title, text: summary, seconds: 6.5, boards: [`${place} header`, `${place} cover`, `${place} phone`],
+  }))),
   {
     ...placeOf('contact'), title: 'Get in touch', text: 'That is the tour. Read the resume, write to me, or walk around by yourself.', seconds: 7,
     boards: [...(email ? ['Email'] : []), ...links.slice(0, 2).map((_, index) => `Profile ${index + 1}`)],

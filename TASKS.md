@@ -554,3 +554,14 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - PASS — Sound is on from the first click or key press in the world, as the owner asked, and turning it off is remembered. See [ADR 0018](docs/decisions/0018-soundscape.md). Full Playwright suite in hardware Chrome: 105 passed. Not released yet.
 - OPEN — Nobody has listened to the chimes critically yet.
 - OPEN — Safari, Firefox and a physical phone.
+
+### Srujan Universe U21 more projects
+
+- [x] Seven projects from GitHub join the site, with Buy N Build first. See [ADR 0022](docs/decisions/0022-more-projects.md).
+- PASS — Facts checked against each repository and live site. Screenshots are real, taken on 2026-12-26.
+- PASS — Looked at the Workshop on High and Low at 1280 px and on a 390 px phone, and at the project pages at 1280 and 375 px. No page scrolls sideways.
+- PASS — An independent review checked every claim against the code, not the READMEs. Twelve were corrected, and the two stands moved clear of the phone tour.
+- PASS — Full Playwright run on Chrome with a real GPU: 105 passed.
+- OPEN — Smart Vision Assist has no working model file in its repository, and the page says so. The owner can commit the real one.
+- OPEN — A real screenshot of Smart Vision Assist, from the owner.
+- OPEN — Safari, Firefox and a physical phone.

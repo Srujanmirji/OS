@@ -9,6 +9,7 @@ import { portfolio } from '../src/content/portfolio';
 import { QUALITY_STORAGE_KEY } from '../src/preferences/quality';
 import { ROOM_FLOOR } from '../src/universe/interiors';
 import { readManifest } from '../src/universe/interiors/shellFiles';
+import { FEATURED } from '../src/universe/interiors/workshopPlan';
 import { tourStops } from '../src/universe/tour';
 import { makeTourCamera } from '../src/universe/tourCamera';
 import { limit } from './limits';
@@ -32,12 +33,15 @@ async function takeTour(page: Page) {
   return { studio, card, movement: studio.getByRole('group', { name: 'Plaza movement area' }) };
 }
 
-test('the tour lasts about a minute and shows everything in the portfolio', () => {
+test('the tour lasts about a minute and shows the main work', () => {
   const seconds = tourStops.reduce((sum, stop) => sum + stop.seconds, 0);
   expect(seconds).toBeGreaterThan(50);
   expect(seconds).toBeLessThan(70);
   const titles = tourStops.map(({ title }) => title);
-  for (const { title } of [...portfolio.experience, ...portfolio.projects]) expect(titles).toContain(title);
+  for (const { title } of portfolio.experience) expect(titles).toContain(title);
+  const featured = FEATURED.map(({ slug }) => portfolio.projects.find((project) => project.slug === slug)?.title);
+  expect(titles.filter((title) => portfolio.projects.some((project) => project.title === title))).toEqual(featured);
+  expect(featured[0], 'the main project leads').toBe(portfolio.projects[0]!.title);
   expect(titles).toContain(portfolio.education[0]!.title);
 });
 
@@ -49,17 +53,23 @@ test('every shot frames its boards, on a computer and on a phone', () => {
       if (!stop.room) continue;
       const { prints } = readManifest(rooms[stop.room]);
       const camera = new PerspectiveCamera(50, aspect, 0.1, 100);
-      film.step(camera, { stop, at: stop.seconds, isPaused: false, isOver: false }, false);
-      camera.updateMatrixWorld();
-      const seen = stop.boards.filter((name) => {
-        const board = prints[name];
-        expect(board, `${stop.title} has a board called ${name}`).toBeDefined();
-        const [x, y, z] = board!.position;
-        const at = new Vector3(x, y + ROOM_FLOOR, z).project(camera);
-        return Math.abs(at.x) < 1 && Math.abs(at.y) < 1 && at.z < 1;
-      });
-      if (screen === 'computer') expect(seen, `${stop.title} on a ${screen}`).toEqual(stop.boards);
-      else expect(seen.length, `${stop.title} on a ${screen}`).toBeGreaterThan(0);
+      const seenAt = (seconds: number) => {
+        film.step(camera, { stop, at: seconds, isPaused: false, isOver: false }, false);
+        camera.updateMatrixWorld();
+        return stop.boards.filter((name) => {
+          const board = prints[name];
+          expect(board, `${stop.title} has a board called ${name}`).toBeDefined();
+          const [x, y, z] = board!.position;
+          const at = new Vector3(x, y + ROOM_FLOOR, z).project(camera);
+          return Math.abs(at.x) < 1 && Math.abs(at.y) < 1 && at.z < 1;
+        });
+      };
+      const [start, end] = [seenAt(0), seenAt(stop.seconds)];
+      if (screen === 'computer') expect(end, `${stop.title} on a ${screen}`).toEqual(stop.boards);
+      else expect(end.length, `${stop.title} on a ${screen}`).toBeGreaterThan(0);
+      // On a phone the wide pictures of the other two hang too close to the next display. Nothing may block these.
+      const cover = stop.boards.find((name) => /^(trust-analyzer|srujan-os) cover$/.test(name));
+      if (cover) expect([...start, ...end], `${stop.title} on a ${screen}`).toContain(cover);
     }
   }
 });

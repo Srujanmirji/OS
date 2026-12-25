@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test';
 import { routeLength, seatRoutes } from '../src/interactions/seat';
 import { buildings, doorstep, nearestDoor } from '../src/universe/buildings';
 import { arrivalPoint, EXIT, interiors, ROOM_FLOOR, spotAt } from '../src/universe/interiors';
+import { portfolio } from '../src/content/portfolio';
 import { canReachPC, cinematicDelta, timing, transition } from '../src/interactions/sequence';
 import type { Phase, Sequence } from '../src/interactions/sequence';
 import { QUALITY_STORAGE_KEY } from '../src/preferences/quality';
@@ -144,10 +145,11 @@ test('every room keeps its arrival point, exit and displays clear of furniture',
 });
 
 test('a Workshop panel stays selected from its face out to reading distance', () => {
-  const panels = interiors.workshop.solids.filter(({ turn }) => turn);
+  // The large displays. The two stands beside the aisle are narrower.
+  const panels = interiors.workshop.solids.filter(({ turn, half }) => turn && half[0] > 2);
   expect(panels).toHaveLength(3);
   panels.forEach(({ position: [x, , z], turn = 0 }, index) => {
-    const title = ['Vision3D', 'Trust Analyzer', 'Tanvo'][index];
+    const title = ['Buy N Build', 'VAJRA', 'Vision3D'][index];
     for (const [out, asides] of [[0.4, [-1.9, 0, 1.9]], [1.5, [-1.4, 0, 1.4]], [3, [0, -Math.sign(x)]]] as const) {
       for (const aside of asides) for (const glance of out < 1 ? [-0.6, 0, 0.6] : [0]) {
         const at = [x + Math.sin(turn) * out + Math.cos(turn) * aside, z + Math.cos(turn) * out - Math.sin(turn) * aside] as const;
@@ -157,10 +159,19 @@ test('a Workshop panel stays selected from its face out to reading distance', ()
   });
   // Walking the aisle offers each project once, in order.
   const aisle = Array.from({ length: 200 }, (_, step) => spotAt(interiors.workshop, 0, 5.1 - step * 0.05, 0));
-  expect(aisle.filter((title, step) => title !== aisle[step - 1])).toEqual(['Vision3D', 'Trust Analyzer', 'Tanvo', 'SRUJAN OS']);
+  expect(aisle.filter((title, step) => title !== aisle[step - 1])).toEqual(['Buy N Build', 'VAJRA', 'Vision3D', 'SRUJAN OS']);
   // Between two panels, the one being looked at wins.
-  expect(spotAt(interiors.workshop, 0, 0, 0.5)).toBe('Tanvo');
-  expect(spotAt(interiors.workshop, 0, 0, -0.5)).toBe('Trust Analyzer');
+  expect(spotAt(interiors.workshop, 0, 0, 0.5)).toBe('Vision3D');
+  expect(spotAt(interiors.workshop, 0, 0, -0.5)).toBe('VAJRA');
+  // Two small screens that face each other: between them, the one being looked at wins.
+  const [megha, trust] = ['MEGHA-DRISHTI', 'Trust Analyzer'].map((title) => interiors.workshop.exhibits.find((exhibit) => exhibit.title === title)!);
+  const between = [(megha!.position[0] + trust!.position[0]) / 2, (megha!.position[2] + trust!.position[2]) / 2] as const;
+  for (const { title, display } of [megha!, trust!]) {
+    expect(spotAt(interiors.workshop, ...between, Math.atan2(between[0] - display![0], between[1] - display![2])), title).toBe(title);
+  }
+  // Every project hangs somewhere.
+  const titles = new Set(interiors.workshop.exhibits.map(({ title }) => title));
+  expect([...titles].sort()).toEqual(portfolio.projects.map(({ title }) => title).sort());
 });
 
 test('far use gives guidance and E runs the animated loop after a safe approach', async ({ page }) => {

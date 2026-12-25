@@ -23,46 +23,100 @@
   "skills": ["TypeScript", "React", "Three.js", "Next.js", "Python", "FastAPI", "Blender"],
   "projects": [
     {
-      "slug": "srujan-os",
-      "title": "SRUJAN OS",
-      "summary": "A portfolio you explore as a third-person character, from a studio desk into an outdoor world called Srujan Universe.",
-      "stack": ["TypeScript", "React", "Three.js", "Rapier", "Blender"],
+      "slug": "buy-n-build",
+      "title": "Buy N Build",
+      "summary": "A marketplace for Indian cities that brings property, building materials and local trades together.",
+      "stack": ["React", "React Native", "TypeScript", "Node.js", "PostgreSQL"],
       "links": [
-        { "label": "GitHub repository", "href": "https://github.com/Srujanmirji/OS" }
+        { "label": "Visit Buy N Build", "href": "https://www.buynbuild.in/" }
       ],
       "sections": [
         {
-          "title": "Studio and Srujan Universe",
-          "body": "Walk to the computer, sit down, and power it on. The camera moves into the monitor and hands off to an outdoor plaza with four buildings: the Institute for education, the Company for experience, the Workshop for projects, and Contact. A map lets you travel between them."
+          "title": "Three markets in one",
+          "body": "People can look for a home to buy or rent, compare price ranges for building materials near their pincode, and find local tradespeople. Owners, sellers and businesses list from the same site."
+        },
+        {
+          "title": "Built as one system",
+          "body": "The website, the Android and iOS app and the API live in one codebase and share the types generated from a single API contract. The data lives in PostgreSQL, and the site can find the pincode nearest to you."
+        },
+        {
+          "title": "The team",
+          "body": "A team project. Srujan is the lead contributor by commits, working with Satvik Pandurangi and other contributors."
         }
       ],
       "highlights": [
-        "One character, two worlds: the studio desk hands off to an outdoor plaza without leaving the page.",
-        "Four buildings with walkable rooms, one each for education, experience, projects and contact.",
-        "A Rapier character controller, with a studio room and avatar built in Blender and props modeled in Sculta.",
-        "Portfolio pages that work on their own, without the 3D scene."
+        "Phone numbers stay private. A locked number is left out of the API response, not just hidden on the page.",
+        "Sign-in is a phone number and a one-time code, with no password.",
+        "One materials enquiry can go to up to five sellers, who call the buyer back.",
+        "Money is stored as whole paise, never as a decimal.",
+        "The codebase has more than 600 test files."
       ],
       "image": {
-        "src": "/projects/srujan-os-plaza.webp",
-        "alt": "The avatar stands on the wet plaza of Srujan Universe at dusk, facing the lit Institute.",
-        "caption": "The plaza at dusk, facing the Institute.",
+        "src": "/projects/buy-n-build-home.webp",
+        "alt": "The Buy N Build home page with the heading Build better, Find faster, Live smarter above a search box, beside a modern house and building supplies.",
+        "caption": "The home page, with one search for properties, materials and services.",
         "width": 1920,
         "height": 1200
       },
       "gallery": [
         {
-          "src": "/projects/srujan-os-phone.webp",
-          "alt": "The plaza on a phone, with a movement pad and the four building names along the bottom.",
-          "caption": "The same plaza on a phone, with touch controls.",
+          "src": "/projects/buy-n-build-phone.webp",
+          "alt": "Buy N Build on a phone, with a search box and tabs for home, properties, materials, services and account.",
+          "caption": "The home page on a phone.",
           "width": 560,
           "height": 1212
         },
         {
-          "src": "/projects/srujan-os-workshop.webp",
-          "alt": "The avatar stands in the Workshop between framed screens showing each project.",
-          "caption": "The Workshop, where these projects hang as an exhibition.",
+          "src": "/projects/buy-n-build-materials.webp",
+          "alt": "The materials page, with a banner about comparing quotes and categories for cement, steel, aggregates, walling and plumbing.",
+          "caption": "Building materials by category.",
           "width": 1920,
           "height": 1200
+        }
+      ]
+    },
+    {
+      "slug": "vajra",
+      "title": "VAJRA",
+      "summary": "A forecaster’s console that shows where thunderstorms, hail and cloudbursts may strike in the next six hours.",
+      "stack": ["Next.js", "TypeScript", "Python", "FastAPI", "NumPy"],
+      "links": [
+        { "label": "Open VAJRA", "href": "https://vajra-ivory.vercel.app/console" },
+        { "label": "GitHub repository", "href": "https://github.com/Srujanmirji/VAJRA" }
+      ],
+      "sections": [
+        {
+          "title": "The problem",
+          "body": "Built by team CodeX_2026 for Smart India Hackathon 2026, problem statement 26084, set for the National Centre for Medium Range Weather Forecasting."
+        },
+        {
+          "title": "How it looks ahead",
+          "body": "It combines radar, satellite and lightning data on one grid. Radar motion and an ensemble of possible outcomes lead for the first two hours, and weather models take over for the later hours."
+        },
+        {
+          "title": "What the demo shows",
+          "body": "The public demo replays simulated storms, not live weather. It is guidance for forecasters, never a public warning."
+        }
+      ],
+      "highlights": [
+        "Separate checks for hail, downbursts, cloudbursts and sudden jumps in lightning.",
+        "Each countdown comes with an arrival window and a probability.",
+        "Alerts are drafted in English, Hindi, Bengali and Kannada, and a forecaster has to approve them."
+      ],
+      "image": {
+        "src": "/projects/vajra-console.webp",
+        "alt": "The VAJRA console: a radar map of a storm near Kolkata, a list of active storms, and arrival countdowns for places nearby.",
+        "caption": "The forecaster’s console, replaying a simulated storm near Kolkata.",
+        "width": 1920,
+        "height": 1200
+      },
+      "gallery": [
+        {
+          "src": "/projects/vajra-phone.webp",
+          "alt": "The VAJRA overview on a phone, with the heading See the storm before it arrives.",
+          "caption": "The overview on a phone.",
+          "width": 560,
+          "height": 1212
         }
       ]
     },
@@ -110,6 +164,150 @@
           "src": "/projects/vision3d-model.webp",
           "alt": "The Vision3D model page for the sample armchair, with view presets, file details and an Export GLB button.",
           "caption": "The model page. This armchair is a sample bundled with the site, not generated from a photo. The backend was offline when this was captured.",
+          "width": 1920,
+          "height": 1200
+        }
+      ]
+    },
+    {
+      "slug": "srujan-os",
+      "title": "SRUJAN OS",
+      "summary": "A portfolio you explore as a third-person character, from a studio desk into an outdoor world called Srujan Universe.",
+      "stack": ["TypeScript", "React", "Three.js", "Rapier", "Blender"],
+      "links": [
+        { "label": "GitHub repository", "href": "https://github.com/Srujanmirji/OS" }
+      ],
+      "sections": [
+        {
+          "title": "Studio and Srujan Universe",
+          "body": "Walk to the computer, sit down, and power it on. The camera moves into the monitor and hands off to an outdoor plaza with four buildings: the Institute for education, the Company for experience, the Workshop for projects, and Contact. A map lets you travel between them."
+        }
+      ],
+      "highlights": [
+        "One character, two worlds: the studio desk hands off to an outdoor plaza without leaving the page.",
+        "Four buildings with walkable rooms, one each for education, experience, projects and contact.",
+        "A Rapier character controller, with a studio room and avatar built in Blender and props modeled in Sculta.",
+        "Portfolio pages that work on their own, without the 3D scene."
+      ],
+      "image": {
+        "src": "/projects/srujan-os-plaza.webp",
+        "alt": "The avatar stands on the wet plaza of Srujan Universe at dusk, facing the lit Institute.",
+        "caption": "The plaza at dusk, facing the Institute.",
+        "width": 1920,
+        "height": 1200
+      },
+      "gallery": [
+        {
+          "src": "/projects/srujan-os-phone.webp",
+          "alt": "The plaza on a phone, with a movement pad and the four building names along the bottom.",
+          "caption": "The same plaza on a phone, with touch controls.",
+          "width": 560,
+          "height": 1212
+        },
+        {
+          "src": "/projects/srujan-os-workshop.webp",
+          "alt": "The avatar stands in the Workshop between framed screens showing each project.",
+          "caption": "The Workshop, where these projects hang as an exhibition.",
+          "width": 1920,
+          "height": 1200
+        }
+      ]
+    },
+    {
+      "slug": "auditloop",
+      "title": "AuditLoop",
+      "summary": "An agent that reads company filings, approves the numbers it is sure of, and asks a person about the rest.",
+      "stack": ["Python", "LangGraph", "FastAPI", "React", "TypeScript"],
+      "links": [
+        { "label": "GitHub repository", "href": "https://github.com/Srujanmirji/MINEARENA" }
+      ],
+      "sections": [
+        {
+          "title": "A person stays in charge",
+          "body": "It pulls 13 figures from a US annual report and scores its confidence in each. Anything doubtful stops for a reviewer, who sees the original table and approves, corrects or rejects it."
+        },
+        {
+          "title": "Graded against the source",
+          "body": "After review, each figure is compared with the machine-readable data the company filed with the SEC, wherever that data includes it. The agent never sees that answer key while it works."
+        },
+        {
+          "title": "Srujan’s part",
+          "body": "Built by a team of four for MineArena 1.0 at BIET Davangere. Srujan led the team and owned the scoring, the validation checks, the grading and the audit log."
+        }
+      ],
+      "highlights": [
+        "56 of 58 figures matched the official data across five companies, by the project’s own report.",
+        "None of its automatic approvals in that run were wrong.",
+        "Every decision goes into a log where each entry is chained to the one before, so a change would show.",
+        "A review survives a restart, and nothing is recorded twice."
+      ],
+      "image": {
+        "src": "/projects/auditloop-home.webp",
+        "alt": "The AuditLoop landing page with the heading Every Filing Verified beside floating engraved coins.",
+        "caption": "The landing page.",
+        "width": 1920,
+        "height": 1200
+      },
+      "gallery": [
+        {
+          "src": "/projects/auditloop-phone.webp",
+          "alt": "The AuditLoop landing page on a phone.",
+          "caption": "The landing page on a phone.",
+          "width": 560,
+          "height": 1212
+        },
+        {
+          "src": "/projects/auditloop-review.webp",
+          "alt": "The review screen for Walmart’s total liabilities: why the agent paused, the original table, and its confidence score.",
+          "caption": "A figure waiting for a person, with the reason and the original table. Captured from the saved demo.",
+          "width": 1920,
+          "height": 1200
+        }
+      ]
+    },
+    {
+      "slug": "megha-drishti",
+      "title": "MEGHA-DRISHTI",
+      "summary": "A workstation for following cyclones, heat and extreme rain through India’s ten-day forecast.",
+      "stack": ["React", "TypeScript", "Three.js", "MapLibre"],
+      "links": [
+        { "label": "Open MEGHA-DRISHTI", "href": "https://sih-phi-ashy.vercel.app/" },
+        { "label": "GitHub repository", "href": "https://github.com/Srujanmirji/MEGHA-DRISHTI" }
+      ],
+      "sections": [
+        {
+          "title": "The problem",
+          "body": "Built by team CodeX_2026 for Smart India Hackathon 2026, problem statement 26078. It is a web prototype of a system that finds extreme weather in a forecast and sharpens it to about 5 km."
+        },
+        {
+          "title": "What the demo shows",
+          "body": "The weather is illustrative demo data based on past events, such as Cyclone Amphan in 2020. It is not a live forecast."
+        }
+      ],
+      "highlights": [
+        "A 3D Earth with day, night, city lights and moving cloud.",
+        "23 versions of the forecast can be compared side by side.",
+        "The forecaster’s console switches between English and Hindi."
+      ],
+      "image": {
+        "src": "/projects/megha-drishti-home.webp",
+        "alt": "The MEGHA-DRISHTI opening page with the heading See the storm before it sharpens, in front of a 3D Earth.",
+        "caption": "The opening page, with its 3D Earth.",
+        "width": 1920,
+        "height": 1200
+      },
+      "gallery": [
+        {
+          "src": "/projects/megha-drishti-phone.webp",
+          "alt": "MEGHA-DRISHTI on a phone, with buttons for the forecaster console and how it works.",
+          "caption": "The opening page on a phone.",
+          "width": 560,
+          "height": 1212
+        },
+        {
+          "src": "/projects/megha-drishti-console.webp",
+          "alt": "The forecaster console showing Cyclone Amphan in the Bay of Bengal, with a list of threats and a ten-day chart.",
+          "caption": "The console, replaying Cyclone Amphan with demo data.",
           "width": 1920,
           "height": 1200
         }
@@ -164,6 +362,128 @@
           "height": 1200
         }
       ]
+    },
+    {
+      "slug": "livewall",
+      "title": "LiveWall",
+      "summary": "A native Mac app that turns videos into live desktop wallpapers.",
+      "stack": ["Swift", "SwiftUI", "AVFoundation", "Core Data"],
+      "links": [
+        { "label": "Visit LiveWall", "href": "https://live-wall-mauve.vercel.app/" },
+        { "label": "GitHub repository", "href": "https://github.com/Srujanmirji/LiveWall" }
+      ],
+      "sections": [
+        {
+          "title": "Wallpaper that moves",
+          "body": "It plays MP4, MOV and M4V files behind the desktop icons, with a library to import, favourite and search them. A menu bar icon pauses it or changes the wallpaper."
+        },
+        {
+          "title": "Kind to the battery",
+          "body": "Playback pauses when the Mac is locked or its displays sleep, and can pause on battery power."
+        }
+      ],
+      "highlights": [
+        "Each screen can have its own wallpaper, or all can show the same one.",
+        "Works offline, and sends no usage data.",
+        "Needs macOS 26.5 or later."
+      ],
+      "image": {
+        "src": "/projects/livewall-home.webp",
+        "alt": "The LiveWall website with the heading The Desktop, Reimagined and a download button.",
+        "caption": "The website, with the download.",
+        "width": 1920,
+        "height": 1200
+      },
+      "gallery": [
+        {
+          "src": "/projects/livewall-phone.webp",
+          "alt": "The LiveWall website on a phone.",
+          "caption": "The website on a phone.",
+          "width": 560,
+          "height": 1212
+        },
+        {
+          "src": "/projects/livewall-gallery.webp",
+          "alt": "A swirling dark blue and copper wallpaper shown on a screen in the LiveWall gallery.",
+          "caption": "One of the wallpapers in the website’s gallery.",
+          "width": 1920,
+          "height": 1200
+        }
+      ]
+    },
+    {
+      "slug": "aulens",
+      "title": "AuLens",
+      "summary": "A tool that tests whether price gaps in Indian gold and silver futures survive real trading costs.",
+      "stack": ["Python", "Streamlit", "pandas"],
+      "links": [
+        { "label": "Open AuLens", "href": "https://hackhill-wikhjmugah4iqupyf4nlh4.streamlit.app/" },
+        { "label": "GitHub repository", "href": "https://github.com/Srujanmirji/hackhill" }
+      ],
+      "sections": [
+        {
+          "title": "An honest answer",
+          "body": "The same metal trades in several contract sizes at slightly different prices. AuLens removes everything the contract rules explain, then tests what is left against taxes, fees and slippage. On its data, no pair was worth trading."
+        },
+        {
+          "title": "Srujan’s part",
+          "body": "Built by a team of three for Hack in Hills ’26. Srujan led the team and owned the market data, the backtest, integration and deployment."
+        }
+      ],
+      "highlights": [
+        "Uses exchange settlement data from April 2025 to October 2026, not live prices.",
+        "Each pair ends as edge, no edge or untestable.",
+        "The hosted demo sleeps when nobody uses it, and takes about a minute to wake."
+      ],
+      "image": {
+        "src": "/projects/aulens-home.webp",
+        "alt": "The AuLens page asking Is this spread real, and tradable after costs, above a table where all six pairs show no edge.",
+        "caption": "The verdicts: none of the six pairs shows an edge after costs.",
+        "width": 1920,
+        "height": 1200
+      },
+      "gallery": [
+        {
+          "src": "/projects/aulens-phone.webp",
+          "alt": "The AuLens verdict table on a phone.",
+          "caption": "The verdicts on a phone.",
+          "width": 560,
+          "height": 1212
+        },
+        {
+          "src": "/projects/aulens-pair.webp",
+          "alt": "One pair in detail: a No Edge verdict, its figures, and a chart of the spread over time.",
+          "caption": "One pair in detail.",
+          "width": 1920,
+          "height": 1200
+        }
+      ]
+    },
+    {
+      "slug": "smart-vision-assist",
+      "title": "Smart Vision Assist",
+      "summary": "An Android app designed to tell blind and low-vision people what is in front of them, and how far away.",
+      "stack": ["Kotlin", "Jetpack Compose", "TensorFlow Lite", "CameraX"],
+      "links": [
+        { "label": "GitHub repository", "href": "https://github.com/Srujanmirji/SmartVisionAssist" }
+      ],
+      "sections": [
+        {
+          "title": "How it helps",
+          "body": "It is designed to watch the way ahead through the camera, name what it sees, estimate the distance, speak it aloud, and vibrate when something comes within a metre."
+        },
+        {
+          "title": "Private by design",
+          "body": "Everything runs on the phone, without a connection. Camera pictures are never stored or sent."
+        }
+      ],
+      "highlights": [
+        "Built around a small YOLOv8 model on the phone itself. The published code does not include a working copy of the model yet.",
+        "Large buttons, high contrast and a button that opens the dialler with 112 filled in.",
+        "A prototype. Its distances are estimates, and it does not replace a cane or a guide dog."
+      ],
+      "image": null,
+      "gallery": []
     },
     {
       "slug": "tanvo",

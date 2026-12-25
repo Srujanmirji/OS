@@ -408,7 +408,11 @@ function glance(into: Vector3, near: BuildingId | null, room: BuildingId | null,
   if (room) {
     const exhibit = interiors[room].exhibits.find(({ title }) => title === spot);
     if (!exhibit) return false;
-    // Displays stand between the reading spot and the wall behind it.
+    if (exhibit.display) {
+      into.set(exhibit.display[0], arrivalPoint(interiors[room])[1] + 1.5, exhibit.display[2]);
+      return true;
+    }
+    // Other displays stand between the reading spot and the wall behind it.
     const [x, , z] = exhibit.position;
     const outward = Math.hypot(x, z);
     if (outward < 0.5) return false;

@@ -7,7 +7,9 @@ import {
 } from 'three';
 import type { Group } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { air as outdoors } from './atmosphere';
 import { lamps } from './buildings';
+import type { Climate } from './climate';
 
 type Clock = { value: number };
 
@@ -59,7 +61,7 @@ function triangles(points: number[]) {
 }
 
 /** Drizzle and moths share one draw. Both exist only where a lamp can light them. */
-function makeAir(time: Clock, dropsPerLamp: number) {
+function makeAir(time: Clock, dropsPerLamp: number, hasDrizzle: boolean) {
   const perLamp = dropsPerLamp + MOTHS_PER_LAMP;
   const geometry = instanced(new PlaneGeometry(1, 1), perLamp * lamps.length);
   const home = new Float32Array(perLamp * lamps.length * 3);
@@ -68,9 +70,9 @@ function makeAir(time: Clock, dropsPerLamp: number) {
   });
   geometry.setAttribute('home', new InstancedBufferAttribute(home, 3));
   const material = new ShaderMaterial({
-    uniforms: { time }, transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending,
+    uniforms: { time, lamps: outdoors.lamps, drizzle: { value: Number(hasDrizzle) } }, transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending,
     vertexShader: /* glsl */ `
-      attribute vec3 seed, home; uniform float time;
+      uniform float lamps, drizzle; attribute vec3 seed, home; uniform float time;
       varying vec2 vCorner; varying float vLight;
       ${LAMP_LIGHT}
       void main() {
@@ -98,6 +100,7 @@ function makeAir(time: Clock, dropsPerLamp: number) {
           vLight *= smoothstep(0., .12, fall) * smoothstep(1., .92, fall) * smoothstep(2., 6., -view.z);
           view.xyz += along * position.y * .15 + across * position.x * width;
         }
+        vLight *= lamps * (home.z > .5 ? 1. : drizzle);
         gl_Position = projectionMatrix * view;
       }`,
     fragmentShader: /* glsl */ `
@@ -111,8 +114,40 @@ function makeAir(time: Clock, dropsPerLamp: number) {
   return { geometry, material };
 }
 
+/** Real rain: streaks in a box that follows the camera, each one fixed to the ground it falls on. */
+function makeRain(time: Clock, drops: number, amount: number, [r, g, b]: Climate['leaf']) {
+  const geometry = instanced(new PlaneGeometry(1, 1), Math.round(drops * amount));
+  const material = new ShaderMaterial({
+    uniforms: { time, tint: { value: [r * 0.62, g * 0.68, b * 0.72] } }, transparent: true, depthWrite: false, side: DoubleSide,
+    vertexShader: /* glsl */ `
+      attribute vec3 seed; uniform float time;
+      varying vec2 vCorner; varying float vFade;
+      const vec3 BOX = vec3(26., 13., 26.);
+      void main() {
+        vCorner = position.xy * 2.;
+        vec3 fall = vec3(-time * 1.5, -time * (9. + seed.x * 3.), 0.);
+        // Wrapped around the camera, so a drop stays where it is in the world as the camera moves.
+        vec3 centre = mod(seed * BOX * 7. + fall - cameraPosition, BOX) - BOX * .5 + cameraPosition;
+        vec4 view = viewMatrix * vec4(centre, 1.);
+        vec3 along = normalize((viewMatrix * vec4(.14, -1., 0., 0.)).xyz);
+        vec3 across = normalize(cross(along, view.xyz));
+        float width = max(.007, -view.z * .0013);
+        vFade = smoothstep(.02, .2, centre.y) * smoothstep(1., 3., -view.z) * smoothstep(13., 9., -view.z);
+        view.xyz += along * position.y * .55 + across * position.x * width;
+        gl_Position = projectionMatrix * view;
+      }`,
+    fragmentShader: /* glsl */ `
+      varying vec2 vCorner; varying float vFade; uniform vec3 tint;
+      void main() {
+        gl_FragColor = vec4(tint, .30 * vFade * max(0., 1. - dot(vCorner, vCorner)));
+        ${OUTPUT}
+      }`,
+  });
+  return { geometry, material };
+}
+
 /** Fallen leaves that lie still, then skip along the stone when a gust reaches them. */
-function makeLeaves(time: Clock) {
+function makeLeaves(time: Clock, ambient: Climate['leaf']) {
   const geometry = instanced(triangles([
     0, 0, -0.085, -0.036, 0.014, -0.02, 0, 0, 0.075,
     -0.036, 0.014, -0.02, -0.03, 0.012, 0.035, 0, 0, 0.075,
@@ -120,9 +155,9 @@ function makeLeaves(time: Clock) {
     0.036, 0.014, -0.02, 0, 0, 0.075, 0.03, 0.012, 0.035,
   ]), LEAVES);
   const material = new ShaderMaterial({
-    uniforms: { time }, side: DoubleSide,
+    uniforms: { time, lamps: outdoors.lamps, ambient: { value: [...ambient] } }, side: DoubleSide,
     vertexShader: /* glsl */ `
-      attribute vec3 seed; uniform float time;
+      attribute vec3 seed; uniform float time, lamps; uniform vec3 ambient;
       varying vec3 vColor;
       ${LAMP_LIGHT}
       void main() {
@@ -138,7 +173,7 @@ function makeLeaves(time: Clock) {
         float lift = .055 + .12 * abs(sin(tilt)) + .3 * gust * gust * abs(sin(time * 1.6 + phase));
         vec3 world = leaf + vec3(ground.x, lift, ground.y);
         vec3 albedo = mix(vec3(.24, .085, .035), vec3(.46, .22, .07), seed.x);
-        vColor = albedo * (vec3(.30, .27, .34) + vec3(1., .7, .4) * lampLight(world) * 4.);
+        vColor = albedo * (ambient + vec3(1., .7, .4) * lampLight(world) * 4. * lamps);
         gl_Position = projectionMatrix * viewMatrix * vec4(world, 1.);
       }`,
     fragmentShader: /* glsl */ `
@@ -231,7 +266,7 @@ function makeDroneLight() {
   const geometry = mergeGeometries(parts.map(([part]) => part));
   parts.forEach(([part]) => part.dispose());
   const material = new ShaderMaterial({
-    transparent: true, depthWrite: false, blending: AdditiveBlending,
+    uniforms: { lamps: outdoors.lamps }, transparent: true, depthWrite: false, blending: AdditiveBlending,
     vertexShader: /* glsl */ `
       attribute vec2 light; varying float vGlow; varying float vRim; varying vec3 vNormal, vView;
       void main() {
@@ -240,10 +275,10 @@ function makeDroneLight() {
         gl_Position = projectionMatrix * view;
       }`,
     fragmentShader: /* glsl */ `
-      varying float vGlow; varying float vRim; varying vec3 vNormal, vView;
+      varying float vGlow; varying float vRim; varying vec3 vNormal, vView; uniform float lamps;
       void main() {
         float facing = abs(dot(normalize(vNormal), normalize(vView)));
-        gl_FragColor = vec4(vec3(1., .80, .52) * vGlow * mix(1., facing * facing, vRim), 1.);
+        gl_FragColor = vec4(vec3(1., .80, .52) * vGlow * mix(1., facing * facing, vRim) * lamps, 1.);
         ${OUTPUT}
       }`,
   });
@@ -251,17 +286,18 @@ function makeDroneLight() {
 }
 
 /** Quiet movement for the plaza. Draws everything itself, adds no lights and casts no shadows. */
-export function PlazaLife({ high, reducedMotion }: { high: boolean; reducedMotion: () => boolean }) {
+export function PlazaLife({ high, climate, reducedMotion }: { high: boolean; climate: Climate; reducedMotion: () => boolean }) {
   const drone = useRef<Group>(null);
   const time = useMemo<Clock>(() => ({ value: 0 }), []);
   const parts = useMemo(() => ({
-    air: makeAir(time, high ? 150 : 60),
+    air: makeAir(time, high ? 150 : 60, climate.hasDrizzle),
     birds: makeBirds(time),
     drone: makeDrone(),
     droneLight: makeDroneLight(),
     // Phones have four draws to spend, so the smallest thing on screen goes.
-    ...(high && { leaves: makeLeaves(time) }),
-  }), [high, time]);
+    ...(high && { leaves: makeLeaves(time, climate.leaf) }),
+    ...(climate.rain && { rain: makeRain(time, high ? 1400 : 500, climate.rain, climate.leaf) }),
+  }), [high, time, climate]);
   useEffect(() => () => {
     for (const { geometry, material } of Object.values(parts)) {
       geometry.dispose();
@@ -287,6 +323,7 @@ export function PlazaLife({ high, reducedMotion }: { high: boolean; reducedMotio
     <group name="Plaza_Life">
       <mesh {...parts.air} frustumCulled={false} />
       <mesh {...parts.birds} frustumCulled={false} />
+      {parts.rain && <mesh {...parts.rain} frustumCulled={false} renderOrder={3} />}
       {parts.leaves && <mesh {...parts.leaves} frustumCulled={false} />}
       <group ref={drone}>
         <mesh {...parts.drone} />

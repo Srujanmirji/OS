@@ -36,7 +36,7 @@ const FACADES = buildings.map(({ id, position: [x, , z], size: [width, height, d
 
 const COMMON = /* glsl */ `
   varying vec3 vWorld; varying vec3 vFace;
-  uniform sampler2D uNoise; uniform float uTime, uBaked;
+  uniform sampler2D uNoise; uniform float uTime, uBaked, uLamps;
   float cellHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); }
   /** Metres across and up a wall, or along the floor, whichever way the face looks. */
   vec2 faceUv(vec3 p, vec3 n) {
@@ -56,7 +56,7 @@ const COMMON = /* glsl */ `
       if (q.x > q.z) { q = q.zyx; m = m.zyx; }
       light += vec3(1., .47, .18) * 1.6 * pool(vec3(0., 3.1, ${DOOR}) - q, m);
       // On a phone the top of a facade sits behind the header's labels.
-      light *= mix(1., .5, smoothstep(3.6, 4.2, p.y));
+      light *= mix(1., .5, smoothstep(3.6, 4.2, p.y)) * uLamps;
     }
     return light;
   }`;
@@ -67,6 +67,7 @@ function place(shader: Shader) {
   shader.uniforms.uNoise = air.noise;
   shader.uniforms.uTime = air.time;
   shader.uniforms.uBaked = baked;
+  shader.uniforms.uLamps = air.lamps;
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', `#include <common>\n${VARYINGS}`)
     .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -109,7 +110,7 @@ export function wetShader(shader: Shader) {
       }
       /** Without a mirror: the horizon, and the lit windows and doors where the ray meets a facade. */
       vec3 facadeReflection(vec3 p, vec3 ray) {
-        vec3 color = mix(duskHorizon(ray), vec3(.05, .06, .14), smoothstep(0., .3, ray.y));
+        vec3 color = mix(duskHorizon(ray), uSky[17], smoothstep(0., .3, ray.y));
         vec2 way = vec2(ray.x < 0. ? -1. : 1., ray.z < 0. ? -1. : 1.);
         vec4 sideFacade = facade(vec2(way.x, 0.)), frontFacade = facade(vec2(0., way.y));
         vec2 reach = (way * vec2(sideFacade.z, frontFacade.z) - p.xz) / (abs(ray.xz) + 1e-4) * way;
@@ -118,13 +119,13 @@ export function wetShader(shader: Shader) {
         float travel = max(sideways ? reach.x : reach.y, 0.), up = p.y + ray.y * travel;
         float at = sideways ? p.z + ray.z * travel : p.x + ray.x * travel, along = abs(at);
         float wall = smoothstep(site.x + 1., site.x - .8, along) * smoothstep(site.y + .4, site.y - 1., up);
-        color = mix(color, vec3(.05, .042, .05), wall);
+        color = mix(color, uSky[18], wall);
         float panes = smoothstep(.02, .30, abs(fract((along - 1.4) / 1.9) - .5)) * smoothstep(1.2, 1.9, along) * smoothstep(5.8, 4.8, along);
-        color += vec3(.95, .46, .18) * mix(.45, 1., smoothstep(4., 1.4, up)) * panes * site.w * smoothstep(.6, 2.2, up) * smoothstep(5.2, 2.6, up);
+        color += uLamps * vec3(.95, .46, .18) * mix(.45, 1., smoothstep(4., 1.4, up)) * panes * site.w * smoothstep(.6, 2.2, up) * smoothstep(5.2, 2.6, up);
         // The Company's offices start above its solid base, with a few bays lit on each floor.
         vec2 bay = vec2(at / 1.35, up / 2.45), pane = abs(fract(bay) - .5);
-        color += vec3(.62, .34, .15) * (1. - site.w) * step(.74, cellHash(floor(bay) + 5.)) * wall * smoothstep(4.4, 5., up) * smoothstep(.46, .34, pane.x) * smoothstep(.44, .28, pane.y);
-        return color + vec3(1., .5, .2) * smoothstep(1.5, .9, along) * smoothstep(3.6, 1., up) * .7;
+        color += uLamps * vec3(.62, .34, .15) * (1. - site.w) * step(.74, cellHash(floor(bay) + 5.)) * wall * smoothstep(4.4, 5., up) * smoothstep(.46, .34, pane.x) * smoothstep(.44, .28, pane.y);
+        return color + uLamps * vec3(1., .5, .2) * smoothstep(1.5, .9, along) * smoothstep(3.6, 1., up) * .7;
       }
       void main() {`)
     .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
@@ -135,7 +136,8 @@ export function wetShader(shader: Shader) {
       float dip = low.r * .62 + texture2D(uNoise, at * .11 + .4).g * .38;
       float wet = smoothstep(.40, .56, dip - worn.a * .04);
       float upward = step(.5, face.y);
-      wet *= upward;
+      // Dry stone keeps a sheen but no puddles.
+      wet *= upward * smoothstep(.2, 1., uSky[16].y);
       diffuseColor.rgb *= (.72 + .5 * worn.r) * mix(.74, .34, wet);
       roughnessFactor = mix(roughnessFactor * (.72 + .3 * worn.g), .34, wet);`)
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -145,7 +147,7 @@ export function wetShader(shader: Shader) {
       totalEmissiveRadiance += diffuseColor.rgb * practicals(vWorld, face);
       // Light spilling from the glazing onto the first few metres of paving.
       float outward = max(abs(vWorld.x), abs(vWorld.z)), beside = min(abs(vWorld.x), abs(vWorld.z));
-      totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .5, .2) * 1.1 * smoothstep(12., 17.4, outward) * smoothstep(18., 17., outward) * smoothstep(8., 4., beside);`)
+      totalEmissiveRadiance += diffuseColor.rgb * uLamps * vec3(1., .5, .2) * 1.1 * smoothstep(12., 17.4, outward) * smoothstep(18., 17., outward) * smoothstep(8., 4., beside);`)
     .replace('#include <aomap_fragment>', `#include <aomap_fragment>
       // The reflection below already holds the lamps, so a highlight as well would show each one twice.
       reflectedLight.directSpecular *= mix(.35, .08, wet);`)
@@ -157,8 +159,8 @@ export function wetShader(shader: Shader) {
       float near = smoothstep(15., 3., span);
       // A ring narrower than a couple of pixels would only sparkle.
       near *= smoothstep(.030, .012, length(fwidth(at)));
-      if (near * wet > .01) tilt += (ringTilt(at * 1.6, 0.) + ringTilt(at * 2.3 + .5, 11.)) * near * .9;
-      float film = mix(.42 + .34 * worn.b, 1., wet);
+      if (near * wet > .01) tilt += (ringTilt(at * 1.6, 0.) + ringTilt(at * 2.3 + .5, 11.)) * near * .9 * uSky[16].z;
+      float film = mix(.42 + .34 * worn.b, 1., wet) * uSky[16].y;
       vec3 reflected;
       if (uMirrored == 0.) {
         vec3 ray = reflect(eye / span, normalize(vec3(tilt.x * .035, 1., tilt.y * .05)));

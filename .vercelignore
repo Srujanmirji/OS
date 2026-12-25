@@ -1,6 +1,12 @@
 .agents/
 .github/
-art/source/
+# The site is built with one file from here, the campus materials table.
+art/source/*
+!art/source/blender
+art/source/blender/*
+!art/source/blender/campus-v2
+art/source/blender/campus-v2/*
+!art/source/blender/campus-v2/materials.json
 art/previews/
 art/review/
 art/private/

@@ -1,4 +1,5 @@
 import { defineConfig } from '@playwright/test';
+import { SKY_STORAGE_KEY } from './src/preferences/sky.ts';
 
 const baseURL = 'http://127.0.0.1:4173';
 
@@ -12,6 +13,8 @@ export default defineConfig({
   use: {
     baseURL,
     channel: process.env.PLAYWRIGHT_CHANNEL || undefined,
+    // Tests must not depend on Hubballi's weather or ask GitHub for anything. The live plaza has tests of its own, with made-up answers.
+    storageState: { cookies: [], origins: [{ origin: baseURL, localStorage: [{ name: SKY_STORAGE_KEY, value: 'dusk' }] }] },
     viewport: { width: process.env.CI ? 640 : 1280, height: 720 },
   },
   webServer: {

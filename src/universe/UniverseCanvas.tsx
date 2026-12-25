@@ -18,6 +18,9 @@ import { AnimatedAvatar, AvatarArrival, createAvatarSample } from '../world/Anim
 import { PictureLoader } from '../world/PictureLoader';
 import { HoldScene, StudioAsset, usePatience } from '../world/StudioAsset';
 import { isHeld, useHoldFor, WhenShown } from '../world/drawGate';
+import { ActivityTower } from './ActivityTower';
+import type { City } from './useLiveCity';
+import { makeTourCamera } from './tourCamera';
 import { Effects, PLAZA_LOOK, ROOM_LOOK } from '../world/Effects';
 import { Grade } from '../world/grade';
 import { StudioQuality } from '../world/StudioQuality';
@@ -431,6 +434,7 @@ function Player({ input, link, softShadow, reducedMotion }: {
       return toWorld(id, x, y, z, this.grip);
     },
   }), []);
+  const film = useMemo(makeTourCamera, []);
   const { world, rapier } = useRapier();
   const controller = useRef<ReturnType<typeof world.createCharacterController> | null>(null);
   const view = useMemo(() => {
@@ -707,7 +711,17 @@ function Player({ input, link, softShadow, reducedMotion }: {
     }
     avatar.rotation.y = facing.current.yaw;
     avatar.position.y = footing.current - p.y;
-    if (run?.plan.kind !== 'enter') {
+    const { tour } = link;
+    if (tour) {
+      if (!tour.isPaused && !isHeld(gl)) tour.at += Math.min(frameDelta, LONGEST_FRAME);
+      film.step(camera as PerspectiveCamera, tour, reduced);
+      // The view goes straight back over his shoulder when the tour ends.
+      snapCamera.current = true;
+      if (tour.at >= tour.stop.seconds && !tour.isOver) {
+        tour.isOver = true;
+        link.toured();
+      }
+    } else if (run?.plan.kind !== 'enter') {
       follow(camera as PerspectiveCamera, goal, dt, reduced);
       if (!inTransit) snapCamera.current = false;
     }
@@ -748,9 +762,10 @@ function CanvasStatus({ onFailure }: { onFailure: () => void }) {
   return null;
 }
 
-export default function UniverseCanvas({ input, link, inside, paused, quality, adaptive, reportQuality, reducedMotion, onShown, onFailure, onArtFailure, onRoomFailure }: {
+export default function UniverseCanvas({ input, link, city, inside, paused, quality, adaptive, reportQuality, reducedMotion, onShown, onFailure, onArtFailure, onRoomFailure }: {
   input: Input;
   link: UniverseLink;
+  city: City;
   inside: BuildingId | null;
   paused: boolean;
   quality: Quality;
@@ -770,7 +785,7 @@ export default function UniverseCanvas({ input, link, inside, paused, quality, a
       frameloop={paused ? 'never' : 'always'} dpr={high ? [1, 1.5] : 1} shadows={high ? 'percentage' : false}
       camera={{ near: 0.1, far: 300, fov: FOV, position: [0, 3, 10] }} gl={{ toneMapping: Grade, toneMappingExposure: 1.3 }}
     >
-      {!inside && <Dusk high={high} reducedMotion={reducedMotion} />}
+      {!inside && <Dusk high={high} climate={city.climate} reducedMotion={reducedMotion} />}
       <Effects enabled={high} look={inside ? ROOM_LOOK : PLAZA_LOOK} />
       {/* Only step down here. The studio, with its lighter scene, can step back up. */}
       <StudioQuality active={adaptive && high && !paused} high={high} report={reportQuality} />
@@ -787,9 +802,10 @@ export default function UniverseCanvas({ input, link, inside, paused, quality, a
             {buildings.map((building) => <BuildingSign key={building.id} building={building} />)}
             <StudioAsset fallback={<GreyboxCampus />} onFailure={onArtFailure}>
               <CampusArt high={high} reducedMotion={reducedMotion} />
+              {city.activity && <ActivityTower activity={city.activity} reducedMotion={reducedMotion} />}
             </StudioAsset>
           </group>
-          {!inside && <PlazaLife high={high} reducedMotion={reducedMotion} />}
+          {!inside && <PlazaLife high={high} climate={city.climate} reducedMotion={reducedMotion} />}
           {inside && <Room key={inside} id={inside} high={high} reducedMotion={reducedMotion} onFailure={onRoomFailure} />}
           <Player input={input} link={link} softShadow={!high} reducedMotion={reducedMotion} />
           <WhenShown place={inside ?? 'plaza'} onShown={onShown} />

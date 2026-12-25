@@ -119,10 +119,11 @@ function makeRelay() {
     async open(browser: Browser, baseURL: string) {
       const context = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] }, reducedMotion: 'reduce', viewport: { width: 640, height: 480 } });
       const page = await context.newPage();
-      await page.addInitScript(([quality, sky]) => {
+      await page.addInitScript(([quality, sky, sound]) => {
         localStorage.setItem(quality!, 'low');
+        localStorage.setItem(sound!, 'off');
         if (!localStorage.getItem(sky!)) localStorage.setItem(sky!, 'dusk');
-      }, [QUALITY_STORAGE_KEY, 'srujan.plaza.sky.v1']);
+      }, [QUALITY_STORAGE_KEY, 'srujan.plaza.sky.v1', 'srujan.plaza.sound.v1']);
       await page.route(({ pathname }) => pathname === '/', async (route) => {
         const response = await route.fetch();
         await route.fulfill({ response, body: (await response.text()).replace(/(name="srujan-relay" content=")[^"]*/, '$1wss://relay.test/') });
@@ -173,7 +174,7 @@ test('two visitors meet in the plaza, and one can choose to be alone', async ({ 
   await second.keyboard.up('KeyW');
   expect(relay.heard.at(-1)![2], 'he walked north').toBeLessThan(relay.heard[before]![2]);
 
-  // They chime near the middle, where both arrived. The first has no sound on, and is told so once.
+  // They chime near the middle, where both arrived. They turned sound off, and are told so once.
   await studio.getByRole('button', { name: 'Chime' }).click();
   await expect(studio.getByText('Chimes make sound once Sound is on in Settings.')).toBeVisible();
   await expect(studio.getByRole('group', { name: 'Plaza movement area' }), 'he can walk on').toBeFocused();
@@ -211,10 +212,10 @@ test('a relay that is older than the page hears only what it knows', async ({ pa
   const studio = await enterPlaza(page);
   await expect.poll(() => told.length).toBeGreaterThan(0);
   await page.keyboard.press('c');
-  await expect(studio.getByText('Chimes make sound once Sound is on in Settings.')).toBeVisible();
   await page.keyboard.down('KeyW');
   await expect.poll(() => told.length, { timeout: limit(10000) }).toBeGreaterThan(3);
   await page.keyboard.up('KeyW');
+  await expect(studio.getByText('Chimes make sound once Sound is on in Settings.'), 'sound is already on').toHaveCount(0);
   for (const text of told) if (text !== 'ping') expect(JSON.parse(text)).toHaveLength(4);
 });
 

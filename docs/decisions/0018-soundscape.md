@@ -5,7 +5,7 @@
 ## Decision
 
 1. **Every sound is synthesised** with the Web Audio API from noise and oscillators, in `src/sound/synths.ts`. There are no downloads and no licences to track.
-2. **Sound stays off until the visitor turns it on**, on every new page. Nothing is created before that. The button in Settings is now called "Sound", because it covers more than the studio.
+2. **Sound is on from the visitor's first click or key press in the world.** The owner asked for this on 2026-12-26. Before that, it stayed off until turned on. Browsers allow no sound earlier, and someone who only reads the page hears nothing. Turning it off in Settings is remembered on that device. The button in Settings is now called "Sound", because it covers more than the studio.
 3. **The world reports and the mixer decides.** The scene says that a foot landed, a door moved or where the drone is. `soundscape.ts` ignores it while sound is off. `mixer.ts` knows nothing of React or Three.js, so tests render it offline and measure the samples.
 4. **Footsteps come from the feet.** The animator reports when a shoe meets the ground, so steps keep time at any speed and frame rate.
 

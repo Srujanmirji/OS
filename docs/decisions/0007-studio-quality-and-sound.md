@@ -1,6 +1,6 @@
 # ADR 0007 — Studio quality and optional sound
 
-**Status:** Implemented for Phase 6. [ADR 0018](0018-soundscape.md) replaces its rules on loops and hidden tabs.
+**Status:** Implemented for Phase 6. [ADR 0018](0018-soundscape.md) replaces its rules on loops, hidden tabs and starting muted.
 
 The studio toolbar keeps graphics quality, notes, and audio in the existing DOM control group. Graphics defaults to Auto with explicit Low and High overrides saved in local storage. Low uses 1× pixel density and no real-time shadows. High uses up to 2× pixel density and one 512 px shadow map with a limited set of casters. Both use the same collision geometry, anchors, and animation timings.
 

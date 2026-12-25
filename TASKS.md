@@ -550,5 +550,7 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - PASS — Full Playwright suite in hardware Chrome: 104 passed, 1 failed. The failure was in what the page says when the first to chime also hears the answer. It now says both, and `tests/visitors.spec.ts` passes. The full suite was not run again.
 - PASS — An independent review found six defects, all fixed. The worst left birds hanging in the air when the answer was cut short.
 - PASS — "touch orbit" in `studio-camera.spec.ts` now closes the menu that lay over its drags and allows the screenshot its time. It passed 6 of 6, and the camera goes round. Before, it failed on and off and never turned.
-- OPEN — The relay has to be deployed before visitors hear each other. Nobody has listened to the chimes yet.
+- RELEASED — Owner approved on 2026-12-26. Relay `f9a60596` and revision `18e5310` are live at https://srujan-os-beta.vercel.app. Two Chrome visitors met there, chimed, and the plaza answered once.
+- PASS — Sound is on from the first click or key press in the world, as the owner asked, and turning it off is remembered. See [ADR 0018](docs/decisions/0018-soundscape.md). Full Playwright suite in hardware Chrome: 105 passed. Not released yet.
+- OPEN — Nobody has listened to the chimes critically yet.
 - OPEN — Safari, Firefox and a physical phone.

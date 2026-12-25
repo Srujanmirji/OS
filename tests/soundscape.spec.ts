@@ -152,7 +152,7 @@ test('only a thunderstorm brings thunder', () => {
 
 type Ears = Window & { heard: { contexts: AudioContext[]; clicks: number; panners: PannerNode[]; level: () => number } };
 
-test('the plaza can be heard only after asking, and falls silent when the tab is hidden', async ({ page }) => {
+test('the plaza can be heard from the first click, and falls silent when the tab is hidden', async ({ page }) => {
   test.setTimeout(limit(90_000));
   await page.addInitScript(() => {
     const heard: Ears['heard'] = { contexts: [], clicks: 0, panners: [], level: () => 0 };
@@ -193,15 +193,16 @@ test('the plaza can be heard only after asking, and falls silent when the tab is
 
   await page.goto('/#studio');
   const studio = page.getByRole('region', { name: 'Srujan Universe', exact: true });
+  await expect(studio.getByRole('button', { name: 'Take the 60-second tour' })).toBeVisible({ timeout: limit(15000) });
+  expect((await read()).contexts, 'nothing is made before the first click').toBe(0);
   await studio.getByRole('button', { name: 'Take the 60-second tour' }).click({ timeout: limit(15000) });
   await studio.getByRole('button', { name: 'End tour' }).click({ timeout: limit(25000) });
   const plaza = studio.getByRole('group', { name: 'Plaza movement area' });
   await expect(plaza).toBeFocused({ timeout: limit(20000) });
-  expect((await read()).contexts, 'nothing is made before the visitor asks').toBe(0);
+  expect(await read()).toMatchObject({ contexts: 1, state: 'running' });
 
   await studio.locator('summary').click();
   const toggle = studio.getByRole('button', { name: 'Sound', exact: true });
-  await toggle.click();
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   await studio.locator('summary').click();
   await expect.poll(async () => (await read()).level, { timeout: limit(8000) }).toBeGreaterThan(0.0005);

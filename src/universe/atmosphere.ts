@@ -1,4 +1,4 @@
-import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, ShaderChunk, ShaderLib } from 'three';
+import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, ShaderChunk, ShaderLib, Vector4 } from 'three';
 import type { Texture } from 'three';
 import { DUSK, SKY_SLOTS } from './climate';
 import type { Climate } from './climate';
@@ -11,6 +11,8 @@ export const air = {
   sky: { value: DUSK.sky.slice() },
   /** Brightness of everything lit by electricity outdoors, 0 to 1. */
   lamps: { value: DUSK.lamps },
+  /** Extra light of each of the four lamps while the plaza answers a chime, day or night. */
+  wave: { value: new Vector4() },
 };
 // Three copies a material's numbers and vectors but shares a typed array, so filling this one reaches every material.
 for (const { uniforms } of Object.values(ShaderLib)) uniforms.uSky = air.sky;

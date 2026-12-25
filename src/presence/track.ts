@@ -13,7 +13,7 @@ export const DELAY = 240;
 const LEAP = 4;
 
 /** Adds what the relay said. A visitor who stood still sent nothing, so his walk begins now and not when he stopped. */
-export function follow(track: Track, [index, x, z, yaw]: Stand, now: number) {
+export function follow(track: Track, [index, x, z, yaw]: Readonly<Stand>, now: number) {
   const place = PLACES[index]!;
   const last = track.at(-1);
   if (last && now - last.at > SEND_EVERY * 2) track.push({ ...last, at: now - SEND_EVERY });

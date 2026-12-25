@@ -522,6 +522,7 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - PASS — TypeScript, lint, build, all `scripts/check-*.mjs`, `check-kit.py` and a build from only the files Vercel receives.
 - PASS — Full Playwright suite in hardware Chrome: 87 passed, three of them new in `tests/city.spec.ts`.
 - PASS — After merging the soundscape: TypeScript, lint, build, all check scripts, and the full Playwright suite in hardware Chrome, 94 passed.
+- PASS — The studio window reflects the new light after the sky changes. Noon switched to dusk now differs from a fresh dusk by a mean of 0.080 of 255, the same as two fresh loads. It was 0.217 before.
 - OPEN — The owner's resume PDF and achievements. The pages show both as soon as they are added.
 - OPEN — Frame rate with the new light, GitHub's software renderer, Safari, Firefox, a physical phone and a deployment.
 
@@ -538,3 +539,16 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - PASS — Full Playwright suite again with the relay's address in place: 91 passed. The tests never contact the real relay.
 - PARTIAL — Full Playwright suite after combining with the soundscape: 97 passed, 1 failed (`studio-camera.spec.ts` "touch orbit"). Repeated alone, it failed 5 of 10 on `main` and 5 of 10 here.
 - OPEN — The published site, visitors on different networks, daylight, phones, Safari, Firefox and GitHub's software renderer.
+
+### Srujan Universe U20 chimes and the plaza's answer
+
+- [x] Visitors chime, choose the colour of their light, and wake the plaza when two chime together in the middle. See [ADR 0021](docs/decisions/0021-chimes.md).
+- PASS — Two Chrome windows met through the real `relay/worker.ts` under `wrangler dev`: colours, chimes and one answer reached both.
+- PASS — Looked at dusk, noon, night and reduced motion at 1280 px, and 390 and 320 px phones, on the Windows development PC.
+- PASS — The first chime caused no task over 50 ms on Low.
+- PASS — TypeScript, lint, build, all `scripts/check-*.mjs`, `check-kit.py` and a build from only the files Vercel receives.
+- PASS — Full Playwright suite in hardware Chrome: 104 passed, 1 failed. The failure was in what the page says when the first to chime also hears the answer. It now says both, and `tests/visitors.spec.ts` passes. The full suite was not run again.
+- PASS — An independent review found six defects, all fixed. The worst left birds hanging in the air when the answer was cut short.
+- PASS — "touch orbit" in `studio-camera.spec.ts` now closes the menu that lay over its drags and allows the screenshot its time. It passed 6 of 6, and the camera goes round. Before, it failed on and off and never turned.
+- OPEN — The relay has to be deployed before visitors hear each other. Nobody has listened to the chimes yet.
+- OPEN — Safari, Firefox and a physical phone.

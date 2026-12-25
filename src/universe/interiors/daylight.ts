@@ -47,6 +47,14 @@ export const DaylightContext = createContext<Daylight>(AT_DUSK);
 /** Room for the most windows any room has. */
 const MOST = 4;
 
+/** Puts the corners back where they are in the room, before it is placed in the world. */
+export function resetPanes(id: string, { uPaneFrom, uPaneTo }: Pick<DaylightUniforms, 'uPaneFrom' | 'uPaneTo'>) {
+  (WINDOWS[id] ?? []).slice(0, MOST).forEach(({ from, to }, i) => {
+    uPaneFrom.value[i]!.set(...from);
+    uPaneTo.value[i]!.set(...to);
+  });
+}
+
 /** One room's uniforms, shared by its materials. The corners are placed with the room. */
 export function makeDaylight(id: string) {
   const list = WINDOWS[id] ?? [];

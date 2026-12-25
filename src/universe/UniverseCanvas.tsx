@@ -23,6 +23,7 @@ import { ActivityTower } from './ActivityTower';
 import type { City } from './useLiveCity';
 import type { Crowd } from '../presence/crowd';
 import { Ghosts } from '../presence/Ghosts';
+import { Rings } from '../presence/Rings';
 import { makeTourCamera } from './tourCamera';
 import { Effects, PLAZA_LOOK, ROOM_LOOK } from '../world/Effects';
 import { Grade } from '../world/grade';
@@ -42,6 +43,7 @@ import { doors, handleAt, handOf, momentOf, returningAt, startEntering, startLea
 import type { Passage, Phase, SwingDoor } from './entrance';
 import { hangDoors, hasDoor, makeEntranceCamera, makeSpill, setDoor, setGlow, toLocal, toWorld } from './entranceStage';
 import { preloadRoom } from './interiors/shellFiles';
+import { PlazaAnswer } from './PlazaAnswer';
 import { PlazaLife } from './PlazaLife';
 import { Ears } from '../sound/Ears';
 import { soundscape } from '../sound/soundscape';
@@ -837,6 +839,8 @@ export default function UniverseCanvas({ input, link, city, crowd, others, insid
             </StudioAsset>
           </group>
           {!inside && <PlazaLife high={high} climate={city.climate} reducedMotion={reducedMotion} />}
+          {!inside && <PlazaAnswer crowd={crowd} high={high} paused={paused} reducedMotion={reducedMotion} />}
+          <Rings crowd={crowd} place={inside ?? 'plaza'} groundAt={inside ? roomFloor : plazaGround} paused={paused} reducedMotion={reducedMotion} />
           <DaylightContext value={daylight}>
             {inside && <Room key={inside} id={inside} high={high} reducedMotion={reducedMotion} onFailure={onRoomFailure} />}
           </DaylightContext>

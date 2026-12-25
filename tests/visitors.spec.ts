@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import type { Browser, Page } from '@playwright/test';
 import deployment from '../vercel.json' with { type: 'json' };
-import { hear, isWelcome, join, leave, newNote, readStand } from '../relay/room';
+import { AURAS, hear, isWelcome, join, leave, newNote, PULSE_GAP, readStand, RING_GAP, TOGETHER } from '../relay/room';
 import type { Peer, Stand } from '../relay/room';
 import { DELAY, follow, whereAt } from '../src/presence/track';
 import type { Track } from '../src/presence/track';
@@ -15,7 +15,8 @@ const address = /name="srujan-relay" content="([^"]*)"/.exec(readFileSync('index
 
 test('the relay passes on positions and nothing else', () => {
   expect(readStand('[0,1.234,-2,9]')).toEqual([0, 1.23, -2, 2.72]);
-  for (const text of ['', '{}', '[0,1,2]', '[0,1,2,3,4]', '[5,0,0,0]', '[-1,0,0,0]', '[0.5,0,0,0]', '[0,"1",0,0]', '[0,null,0,0]', '[0,99,0,0]', '[3,20,0,0]', '[0,1e999,0,0]', `[0,0,0,${'0'.repeat(80)}]`, new ArrayBuffer(4)]) {
+  expect(readStand('[0,1,2,3,4]'), 'with a colour').toEqual([0, 1, 2, 3, 4]);
+  for (const text of ['', '{}', '[0,1,2]', '[0,1,2,3,4,5]', `[0,1,2,3,${AURAS}]`, '[0,1,2,3,-1]', '[0,1,2,3,1.5]', '[0,1,2,3,null]', '[5,0,0,0]', '[-1,0,0,0]', '[0.5,0,0,0]', '[0,"1",0,0]', '[0,null,0,0]', '[0,99,0,0]', '[3,20,0,0]', '[0,1e999,0,0]', `[0,0,0,${'0'.repeat(80)}]`, new ArrayBuffer(4)]) {
     expect(readStand(text), String(text)).toBeNull();
   }
 });
@@ -38,13 +39,61 @@ test('visitors hear who is there, who moves and who leaves', () => {
   hear(a, [b], '[0,1,2,0]', 100);
   expect(b.got).toEqual([`["at",${a.note.id},0,1,2,0]`]);
   join(c, [a, b]);
-  expect(c.got, 'one who has not said where he stands is not listed').toEqual([`["all",[[${a.note.id},0,1,2,0]]]`]);
+  expect(c.got, 'one who has not said where he stands is not listed').toEqual([`["all",[[${a.note.id},0,1,2,0]],2]`]);
   for (let i = 0; i < 200; i += 1) hear(a, [b], '[0,1,2,0]', 100);
   expect(b.got.length, 'a flood is cut short').toBeLessThan(30);
   hear(a, [b], 'hello', 200);
   expect(a.closed).toBe(1008);
   leave(a, [c]);
   expect(c.got.at(-1)).toBe(`["bye",${a.note.id}]`);
+});
+
+/** Cloudflare hands the relay a copy of each note, which does not change when a new one is saved. */
+const snapshot = (peer: Peer): Peer => ({ note: structuredClone(peer.note), save: (note) => peer.save(note), send: (text) => peer.send(text), close: (code, reason) => peer.close(code, reason) });
+const say = (me: Peer, others: Peer[], text: string, now: number) => hear(snapshot(me), others.map(snapshot), text, now);
+
+test('a chime reaches those in the same place, and not too often', () => {
+  const [a, b, c] = [makePeer(), makePeer(), makePeer()];
+  say(a, [b, c], 'ring', 0);
+  expect(b.got, 'nobody hears one who has not said where he stands').toEqual([]);
+  say(a, [b, c], '[0,20,20,0,3]', 0);
+  say(b, [a, c], '[0,-20,20,0]', 0);
+  say(c, [a, b], '[2,1,1,0]', 0);
+  expect(b.got, 'his colour comes with where he stands').toContain(`["at",${a.note.id},0,20,20,0,3]`);
+  for (const peer of [a, b, c]) peer.got.length = 0;
+  for (let now = 0; now < RING_GAP; now += 100) say(a, [b, c], 'ring', now);
+  expect(b.got).toEqual([`["ring",${a.note.id}]`]);
+  expect([...a.got, ...c.got], 'not himself, and not someone in a room').toEqual([]);
+  say(a, [b, c], 'ring', RING_GAP);
+  expect(b.got).toHaveLength(2);
+  expect([a.closed, b.closed]).toEqual([0, 0]);
+});
+
+test('two who chime together in the middle wake the plaza, and it then rests', () => {
+  const [a, b, c] = [makePeer(), makePeer(), makePeer()];
+  const all = [a, b, c];
+  const ring = (me: Peer, now: number) => say(me, all.filter((peer) => peer !== me), 'ring', now);
+  const pulses = () => all.map(({ got }) => got.filter((text) => text === '["pulse"]').length);
+  say(a, [b, c], '[0,2,0,0]', 0);
+  say(b, [a, c], '[0,30,0,0]', 0);
+  say(c, [a, b], '[1,0,0,0]', 0);
+  ring(a, 0);
+  ring(b, 100);
+  ring(a, 2000);
+  expect(pulses(), 'one alone, one too far off').toEqual([0, 0, 0]);
+  say(b, [a, c], '[0,-2,0,0]', 3000);
+  ring(a, 3500);
+  expect(pulses(), 'he chimed far off and only then came near').toEqual([0, 0, 0]);
+  ring(b, 3500 + TOGETHER + 1);
+  expect(pulses(), 'too long after').toEqual([0, 0, 0]);
+  const woke = 3500 + TOGETHER + 500;
+  ring(a, woke);
+  expect(pulses(), 'both, and nobody in a room').toEqual([1, 1, 0]);
+  for (let now = woke; now < woke + PULSE_GAP; now += RING_GAP) all.forEach((peer) => ring(peer, now));
+  expect(pulses(), 'it rests').toEqual([1, 1, 0]);
+  ring(b, woke + PULSE_GAP);
+  ring(a, woke + PULSE_GAP);
+  expect(pulses()).toEqual([2, 2, 0]);
 });
 
 test('a figure walks between positions, and never through walls to get to another place', () => {
@@ -124,7 +173,18 @@ test('two visitors meet in the plaza, and one can choose to be alone', async ({ 
   await second.keyboard.up('KeyW');
   expect(relay.heard.at(-1)![2], 'he walked north').toBeLessThan(relay.heard[before]![2]);
 
+  // They chime near the middle, where both arrived. The first has no sound on, and is told so once.
+  await studio.getByRole('button', { name: 'Chime' }).click();
+  await expect(studio.getByText('Chimes make sound once Sound is on in Settings.')).toBeVisible();
+  await expect(studio.getByRole('group', { name: 'Plaza movement area' }), 'he can walk on').toBeFocused();
+  await second.keyboard.press('c');
+  // The answer comes with the second one's first chime, and may not hide what it says about sound.
+  await expect(other.getByText('Visitors chimed together, and the plaza answered. Chimes make sound once Sound is on in Settings.')).toBeVisible({ timeout: limit(8000) });
+  await expect(studio.getByText('Visitors chimed together, and the plaza answered.')).toBeVisible({ timeout: limit(8000) });
+
   await other.getByText('Settings', { exact: true }).click();
+  await other.getByLabel('Your light').selectOption('Violet');
+  await expect.poll(() => relay.heard.at(-1)![4], { timeout: limit(8000) }).toBe(4);
   await other.getByLabel('Other visitors').selectOption('alone');
   await expect(studio.locator('.city-people')).toHaveCount(0);
   await expect.poll(() => relay.inside.size).toBe(1);
@@ -134,6 +194,28 @@ test('two visitors meet in the plaza, and one can choose to be alone', async ({ 
   expect(relay.inside.size, 'the choice is kept').toBe(1);
   expect(errors).toEqual([]);
   await Promise.all([first.context().close(), second.context().close()]);
+});
+
+test('a relay that is older than the page hears only what it knows', async ({ page }) => {
+  test.setTimeout(limit(40_000));
+  const told: string[] = [];
+  await page.route(({ pathname }) => pathname === '/', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: (await response.text()).replace(/(name="srujan-relay" content=")[^"]*/, '$1wss://relay.test/') });
+  });
+  await page.addInitScript(() => localStorage.setItem('srujan.plaza.visitors.v1', 'shared'));
+  await page.routeWebSocket('wss://relay.test/', (socket) => {
+    socket.onMessage((text) => { told.push(String(text)); });
+    socket.send('["all",[]]');
+  });
+  const studio = await enterPlaza(page);
+  await expect.poll(() => told.length).toBeGreaterThan(0);
+  await page.keyboard.press('c');
+  await expect(studio.getByText('Chimes make sound once Sound is on in Settings.')).toBeVisible();
+  await page.keyboard.down('KeyW');
+  await expect.poll(() => told.length, { timeout: limit(10000) }).toBeGreaterThan(3);
+  await page.keyboard.up('KeyW');
+  for (const text of told) if (text !== 'ping') expect(JSON.parse(text)).toHaveLength(4);
 });
 
 test('without a relay nobody is contacted and nothing is offered', async ({ page }) => {

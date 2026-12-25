@@ -123,6 +123,24 @@ export function latch(kit: Kit, out: AudioNode, at: number, isShutting: boolean)
   tone(kit, out, isShutting ? 130 : 210, isShutting ? 62 : 120, { at: at + (isShutting ? 0 : 0.07), level: isShutting ? 0.4 : 0.16, attack: 0.003, decay: isShutting ? 0.16 : 0.07 });
 }
 
+/** A small bell of glass. A fifth and an octave ring softly above the note, and the octave comes back once, further off. */
+export function bell(kit: Kit, out: AudioNode, at: number, note: number) {
+  for (const [ratio, level, wait, decay] of [[1, 0.12, 0, 2.6], [1.5, 0.03, 0.02, 1.9], [2, 0.042, 0.01, 1.5], [3.01, 0.014, 0, 0.7], [2, 0.02, 0.42, 1.8]] as const) {
+    tone(kit, out, note * ratio, note * ratio * 0.999, { at: at + wait, level, attack: 0.012, decay });
+  }
+}
+
+/** The plaza answers: a chord that rises voice by voice, and wings beating as the birds go up. */
+export function answer(kit: Kit, out: AudioNode, at: number, hasBirds: boolean) {
+  for (const [index, note] of [220, 329.63, 440, 554.37, 659.26, 880].entries()) {
+    tone(kit, out, note, note, { at: at + index * 0.22, level: 0.075, attack: 0.9, decay: 3.4 });
+  }
+  if (!hasBirds) return;
+  for (let beat = 0; beat < 26; beat += 1) {
+    hiss(kit, out, 'bandpass', 900 + 700 * kit.random(), 0.9, { at: at + 0.35 + beat * 0.07 + 0.05 * kit.random(), level: 0.13 * (1 - beat / 26), attack: 0.012, decay: 0.05 });
+  }
+}
+
 /** Leaves running aside on their rail. */
 export function glide(kit: Kit, out: AudioNode, at: number, seconds: number) {
   hiss(kit, out, 'bandpass', 780, 0.8, { at, level: 0.16, attack: seconds * 0.4, decay: seconds * 0.7 });

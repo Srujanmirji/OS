@@ -48,7 +48,7 @@ function seedsFor(count: number) {
   return new InstancedBufferAttribute(seeds, 3);
 }
 
-function instanced(shape: BufferGeometry, count: number) {
+export function instanced(shape: BufferGeometry, count: number) {
   const geometry = new InstancedBufferGeometry();
   geometry.setIndex(shape.index);
   geometry.setAttribute('position', shape.getAttribute('position'));
@@ -184,15 +184,18 @@ function makeLeaves(time: Clock, ambient: Climate['leaf']) {
   return { geometry, material };
 }
 
+/** Its beak points along +X and its wings lie along Z. */
+export const makeBird = () => triangles([
+  0.42, 0, 0, -0.38, 0, -0.09, -0.38, 0, 0.09,
+  0.2, 0, 0, -0.12, 0, 0, 0.02, 0, -0.46,
+  0.02, 0, -0.46, -0.12, 0, 0, -0.2, 0, -0.95,
+  0.2, 0, 0, 0.02, 0, 0.46, -0.12, 0, 0,
+  0.02, 0, 0.46, -0.2, 0, 0.95, -0.12, 0, 0,
+]);
+
 /** A loose flock that crosses a different side of the sky each time, well above the skyline signs. */
 function makeBirds(time: Clock) {
-  const geometry = instanced(triangles([
-    0.42, 0, 0, -0.38, 0, -0.09, -0.38, 0, 0.09,
-    0.2, 0, 0, -0.12, 0, 0, 0.02, 0, -0.46,
-    0.02, 0, -0.46, -0.12, 0, 0, -0.2, 0, -0.95,
-    0.2, 0, 0, 0.02, 0, 0.46, -0.12, 0, 0,
-    0.02, 0, 0.46, -0.2, 0, 0.95, -0.12, 0, 0,
-  ]), BIRDS);
+  const geometry = instanced(makeBird(), BIRDS);
   const material = new ShaderMaterial({
     uniforms: { time }, side: DoubleSide,
     vertexShader: /* glsl */ `

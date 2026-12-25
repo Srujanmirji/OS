@@ -4,7 +4,7 @@ import type { City } from './useLiveCity';
 const clock = new Intl.DateTimeFormat('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: HUBBALLI.zone });
 
 /** Says what the sky, the lit tower and the figures of light stand for. */
-export function CityNote({ city, others }: { city: City | null; others: number }) {
+export function CityNote({ city, others, canChime }: { city: City | null; others: number; canChime: boolean }) {
   if (!city && !others) return null;
   const { now, weather, activity, profile } = city ?? {};
   return (
@@ -18,7 +18,7 @@ export function CityNote({ city, others }: { city: City | null; others: number }
           {activity.today > 0 && <span className="city-today">{activity.today} in the past day</span>}
         </p>
       )}
-      {others > 0 && <p className="city-people"><strong>{others + 1} people exploring right now</strong><span>They see you as a figure of light, too.</span></p>}
+      {others > 0 && <p className="city-people"><strong>{others + 1} people exploring right now</strong><span>They see you as a figure of light, too.{canChime && ' Chime together in the middle of the plaza.'}</span></p>}
     </div>
   );
 }

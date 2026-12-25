@@ -8,6 +8,8 @@ import { prepareUniverse, SrujanUniverse } from '../universe/SrujanUniverse';
 import { dataSaving, useStudioQuality } from '../preferences/useStudioQuality';
 import { readsLiveSky, saveSky } from '../preferences/sky';
 import { parseQuality } from '../preferences/quality';
+import { readsCompany, saveCompany } from '../preferences/company';
+import { relay } from '../presence/crowd';
 import { useStudioClimate } from '../universe/useLiveCity';
 import { useStudioSound } from './useStudioSound';
 import { portfolio } from '../content/portfolio';
@@ -42,6 +44,7 @@ export function StudioEntry() {
   const [hidden, setHidden] = useState(() => document.hidden);
   const { mode, quality, chooseQuality, reportSample } = useStudioQuality();
   const [isLive, setLive] = useState(readsLiveSky);
+  const [meetsVisitors, setMeetsVisitors] = useState(readsCompany);
   const climate = useStudioClimate(isLive);
   const { enabled: sound, toggle: toggleSound, boot } = useStudioSound();
   const viewport = useRef<HTMLDivElement>(null);
@@ -347,6 +350,19 @@ export function StudioEntry() {
                 <option value="live">Live from Hubballi</option>
                 <option value="dusk">Always dusk</option>
               </select>
+              {relay && (
+                <>
+                  <label htmlFor="plaza-visitors">Other visitors</label>
+                  <select id="plaza-visitors" value={meetsVisitors ? 'shared' : 'alone'} onChange={(event) => {
+                    const isShared = event.target.value === 'shared';
+                    setMeetsVisitors(isShared);
+                    saveCompany(isShared);
+                  }}>
+                    <option value="shared">See each other</option>
+                    <option value="alone">Explore alone</option>
+                  </select>
+                </>
+              )}
               <button type="button" className="studio-button" aria-pressed={sound} onClick={() => { void toggleSound(); }}>
                 Sound
               </button>
@@ -396,6 +412,7 @@ export function StudioEntry() {
       {inUniverse && (
         <SrujanUniverse
           isLive={isLive}
+          meetsVisitors={meetsVisitors}
           startsTour={wantsTour}
           holdsTour={isSettingsOpen}
           paused={hidden || !inView}

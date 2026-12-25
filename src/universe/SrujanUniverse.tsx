@@ -15,6 +15,7 @@ import { buildingById } from './buildings';
 import { PlazaMap } from './PlazaMap';
 import { CityNote } from './CityNote';
 import { useLiveCity } from './useLiveCity';
+import { useCrowd } from '../presence/useCrowd';
 import { tourStops } from './tour';
 import { TourCard } from './TourCard';
 import type { BuildingId, UniverseLink } from './buildings';
@@ -86,9 +87,11 @@ function EmailPrompt({ ref, email }: { ref: Ref<HTMLButtonElement>; email: strin
   );
 }
 
-export function SrujanUniverse({ isLive, startsTour, holdsTour, paused, quality, adaptive, reportQuality, reducedMotion }: {
+export function SrujanUniverse({ isLive, meetsVisitors, startsTour, holdsTour, paused, quality, adaptive, reportQuality, reducedMotion }: {
   /** The plaza follows the time and weather in Hubballi and the owner's work on GitHub. Otherwise it stays at dusk and asks nobody. */
   isLive: boolean;
+  /** He sees the other visitors, and they see him. */
+  meetsVisitors: boolean;
   /** He was sent here for the guided tour. */
   startsTour: boolean;
   /** Something else has his attention, so the tour waits. */
@@ -140,6 +143,7 @@ export function SrujanUniverse({ isLive, startsTour, holdsTour, paused, quality,
   const link = useMemo<UniverseLink>(() => ({ destination: null, entrance: null, covering: () => setCovering(true), entered: (walk) => finish.current(walk), spot: setSpot, near: setNear, arrived: setArrival, tour: null, toured: () => next.current(), pick: null }), []);
 
   const city = useLiveCity(isLive);
+  const { crowd, others } = useCrowd(meetsVisitors && status === 'ready' && !paused);
   const place = inside ? buildingById[inside] : PLAZA;
   // The hint waits for the title card, so a phone never shows both.
   const hint = useControlsHint('plaza', status === 'ready' && !paused && !open && tour === null && introduced === place.title);
@@ -454,7 +458,7 @@ export function SrujanUniverse({ isLive, startsTour, holdsTour, paused, quality,
           {status !== 'fallback' && (
             <StudioAsset fallback={null} onFailure={fail}>
               <Suspense fallback={null}>
-                <UniverseCanvas input={input.current} link={link} city={city} inside={inside} paused={paused || Boolean(open)}
+                <UniverseCanvas input={input.current} link={link} city={city} crowd={crowd} others={others} inside={inside} paused={paused || Boolean(open)}
                   quality={quality} adaptive={adaptive} reportQuality={reportQuality}
                   reducedMotion={reducedMotion} onShown={reveal} onFailure={fail} onArtFailure={noteArtFailure} onRoomFailure={roomFailed} />
               </Suspense>
@@ -538,7 +542,9 @@ export function SrujanUniverse({ isLive, startsTour, holdsTour, paused, quality,
           <TourCard ref={tourCard} index={tour} isPaused={isTourPaused} isWaiting={isHidden || paused || holdsTour}
             onPause={() => setTourPaused(!isTourPaused)} onNext={nextStop} onEnd={endTour} onReplay={startTour} />
         )}
-        {status === 'ready' && isLive && !inside && !entering && !open && <CityNote city={city} />}
+        {status === 'ready' && !entering && !open && (
+          <CityNote city={isLive && !inside ? city : null} others={others} />
+        )}
         <PlazaMap ref={map} near={inside ?? near} action={status === 'fallback' ? 'Open' : 'Travel to'} onVisit={visit} />
         {status === 'ready' && (
           <>

@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import deployment from '../vercel.json' with { type: 'json' };
+import { COMPANY_STORAGE_KEY } from '../src/preferences/company';
 import { QUALITY_STORAGE_KEY } from '../src/preferences/quality';
 import { countActivity, MOST_EVENTS, readEvents } from '../src/universe/activity';
 import { climateAt, describeWeather, DUSK, readWeather, SKY_SLOTS, sunOver } from '../src/universe/climate';
@@ -9,7 +10,8 @@ import { limit } from './limits';
 
 const software = process.env.PLAYWRIGHT_HARDWARE_WEBGL !== '1';
 test.use({
-  storageState: { cookies: [], origins: [] },
+  // The live sky, but never the real relay.
+  storageState: { cookies: [], origins: [{ origin: 'http://127.0.0.1:4173', localStorage: [{ name: COMPANY_STORAGE_KEY, value: 'alone' }] }] },
   ...(software && { launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } }),
 });
 if (software) test.beforeEach(({ page }) => page.addInitScript((key) => localStorage.setItem(key, 'low'), QUALITY_STORAGE_KEY));
@@ -135,7 +137,7 @@ test('without an answer the plaza still opens, and claims nothing', async ({ pag
   await expect(studio.locator('.city-note')).toHaveText('Hubballi 10:05 am', { timeout: limit(15000) });
 });
 
-test('the site may reach the two live sources and nothing else', () => {
+test('the site may reach the two live sources, the relay and nothing else', () => {
   const policy = deployment.headers.flatMap(({ headers }) => headers).find(({ key }) => key === 'Content-Security-Policy')!.value;
-  expect(policy).toContain("connect-src 'self' https://api.open-meteo.com https://api.github.com;");
+  expect(policy).toContain("connect-src 'self' https://api.open-meteo.com https://api.github.com wss://srujan-universe-relay.srujanmirji10.workers.dev;");
 });

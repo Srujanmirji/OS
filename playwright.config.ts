@@ -1,4 +1,5 @@
 import { defineConfig } from '@playwright/test';
+import { COMPANY_STORAGE_KEY } from './src/preferences/company.ts';
 import { SKY_STORAGE_KEY } from './src/preferences/sky.ts';
 
 const baseURL = 'http://127.0.0.1:4173';
@@ -13,8 +14,8 @@ export default defineConfig({
   use: {
     baseURL,
     channel: process.env.PLAYWRIGHT_CHANNEL || undefined,
-    // Tests must not depend on Hubballi's weather or ask GitHub for anything. The live plaza has tests of its own, with made-up answers.
-    storageState: { cookies: [], origins: [{ origin: baseURL, localStorage: [{ name: SKY_STORAGE_KEY, value: 'dusk' }] }] },
+    // Tests must not depend on Hubballi's weather or ask GitHub for anything. They stay off the real relay too, or visitors would meet them. The live plaza and the visitors have tests of their own, with made-up answers.
+    storageState: { cookies: [], origins: [{ origin: baseURL, localStorage: [{ name: SKY_STORAGE_KEY, value: 'dusk' }, { name: COMPANY_STORAGE_KEY, value: 'alone' }] }] },
     viewport: { width: process.env.CI ? 640 : 1280, height: 720 },
   },
   webServer: {

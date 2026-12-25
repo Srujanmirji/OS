@@ -21,6 +21,8 @@ import { HoldScene, StudioAsset, usePatience } from '../world/StudioAsset';
 import { isHeld, useHoldFor, WhenShown } from '../world/drawGate';
 import { ActivityTower } from './ActivityTower';
 import type { City } from './useLiveCity';
+import type { Crowd } from '../presence/crowd';
+import { Ghosts } from '../presence/Ghosts';
 import { makeTourCamera } from './tourCamera';
 import { Effects, PLAZA_LOOK, ROOM_LOOK } from '../world/Effects';
 import { Grade } from '../world/grade';
@@ -417,8 +419,8 @@ function glance(into: Vector3, near: BuildingId | null, room: BuildingId | null,
   return true;
 }
 
-function Player({ input, link, softShadow, reducedMotion }: {
-  input: Input; link: UniverseLink; softShadow: boolean; reducedMotion: () => boolean;
+function Player({ input, link, crowd, softShadow, reducedMotion }: {
+  input: Input; link: UniverseLink; crowd: Crowd; softShadow: boolean; reducedMotion: () => boolean;
 }) {
   const body = useRef<RapierRigidBody>(null);
   const capsule = useRef<RapierCollider>(null);
@@ -729,6 +731,7 @@ function Player({ input, link, softShadow, reducedMotion }: {
     }
     avatar.rotation.y = facing.current.yaw;
     avatar.position.y = footing.current - p.y;
+    if (!inTransit) crowd.stand(room.current ?? 'plaza', p.x, p.z, facing.current.yaw);
     const { tour } = link;
     if (tour) {
       if (!tour.isPaused && !isHeld(gl)) tour.at += Math.min(frameDelta, LONGEST_FRAME);
@@ -771,6 +774,9 @@ function Player({ input, link, softShadow, reducedMotion }: {
   );
 }
 
+const roomFloor = () => ROOM_FLOOR;
+const plazaGround = (x: number, z: number) => wetStone.heightAt(x, z);
+
 function CanvasStatus({ onFailure }: { onFailure: () => void }) {
   const element = useThree(({ gl }) => gl.domElement);
   useEffect(() => {
@@ -780,10 +786,13 @@ function CanvasStatus({ onFailure }: { onFailure: () => void }) {
   return null;
 }
 
-export default function UniverseCanvas({ input, link, city, inside, paused, quality, adaptive, reportQuality, reducedMotion, onShown, onFailure, onArtFailure, onRoomFailure }: {
+export default function UniverseCanvas({ input, link, city, crowd, others, inside, paused, quality, adaptive, reportQuality, reducedMotion, onShown, onFailure, onArtFailure, onRoomFailure }: {
   input: Input;
   link: UniverseLink;
   city: City;
+  crowd: Crowd;
+  /** How many visitors there are besides him, in any place. */
+  others: number;
   inside: BuildingId | null;
   paused: boolean;
   quality: Quality;
@@ -831,7 +840,12 @@ export default function UniverseCanvas({ input, link, city, inside, paused, qual
           <DaylightContext value={daylight}>
             {inside && <Room key={inside} id={inside} high={high} reducedMotion={reducedMotion} onFailure={onRoomFailure} />}
           </DaylightContext>
-          <Player input={input} link={link} softShadow={!high} reducedMotion={reducedMotion} />
+          <Player input={input} link={link} crowd={crowd} softShadow={!high} reducedMotion={reducedMotion} />
+          <StudioAsset fallback={null} onFailure={() => undefined}>
+            <Suspense fallback={null}>
+              <Ghosts crowd={crowd} others={others} place={inside ?? 'plaza'} groundAt={inside ? roomFloor : plazaGround} reducedMotion={reducedMotion} />
+            </Suspense>
+          </StudioAsset>
           <WhenShown place={inside ?? 'plaza'} onShown={onShown} />
           {high && !inside && <WetStoneMirror />}
         </Physics>

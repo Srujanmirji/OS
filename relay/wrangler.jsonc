@@ -1,0 +1,11 @@
+{
+  "name": "srujan-universe-relay",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-01",
+  // Sites that may connect. A star stands for one part of a name, for Vercel's previews.
+  "vars": { "ORIGINS": "https://srujan-os-beta.vercel.app,https://srujan-os-*-srujan-mirjis-projects.vercel.app" },
+  "durable_objects": { "bindings": [{ "name": "PLAZA", "class_name": "Plaza" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Plaza"] }],
+  // Requests carry visitors' addresses, so none are logged.
+  "observability": { "enabled": false }
+}

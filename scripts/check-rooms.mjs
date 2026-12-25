@@ -8,9 +8,10 @@ import { readdir, readFile, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath, URL } from 'node:url';
-import { Vector3 } from 'three';
+import { Box3, Vector3 } from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { WINDOWS } from '../src/universe/interiors/windows.ts';
 
 const exportsFolder = fileURLToPath(new URL('../art/exports/rooms/', import.meta.url));
 const LIMITS = { high: { triangles: 90_000, draws: 40 }, low: { triangles: 35_000, draws: 40 } };
@@ -110,6 +111,15 @@ async function checkTier(folder, room, tier) {
         `${tier}: ${mesh.name} leaves the room at ${p.toArray().map((v) => v.toFixed(2))}.`);
       // Leaves may brush past a visitor.
       if (mesh.material.name !== 'Leaf') points.push(p);
+    }
+  }
+  // Daylight comes in through the windows in windows.ts, so there must be glass where they are.
+  const glass = new Box3();
+  for (const mesh of meshes) if (/glass/i.test(mesh.material.name)) glass.expandByObject(mesh, true);
+  assert.ok(WINDOWS[room.id]?.length, `${room.id} has no windows in windows.ts.`);
+  for (const { from, to } of WINDOWS[room.id]) {
+    for (const corner of [from, to]) {
+      assert.ok(glass.distanceToPoint(new Vector3(...corner)) < 0.12, `${tier}: there is no glass at ${corner}, where windows.ts has a window.`);
     }
   }
   const light = await readFile(join(folder, `light-${tier}.webp`));

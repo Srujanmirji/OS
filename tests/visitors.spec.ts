@@ -147,7 +147,7 @@ test('without a relay nobody is contacted and nothing is offered', async ({ page
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const studio = await enterPlaza(page);
   await studio.getByText('Settings', { exact: true }).click();
-  await expect(studio.getByLabel('Plaza sky')).toBeVisible();
+  await expect(studio.getByLabel('Sky outside')).toBeVisible();
   await expect(studio.getByLabel('Other visitors')).toHaveCount(0);
   expect(sockets).toEqual([]);
 });

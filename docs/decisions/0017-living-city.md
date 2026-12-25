@@ -18,7 +18,7 @@ Entering the live plaza shows the visitor's IP address to Open-Meteo and GitHub,
 ## Consequences
 
 - The sun's direction is staged. It rises and sets to the north, on either side of the Institute, because that is where a visitor looks. Its height is real.
-- The rooms, the studio and the first page keep their dusk light. Their light is baked into pictures.
+- The first page keeps its dusk picture. The rooms and the studio kept their dusk light too, until [0019](0019-cohesive-light.md).
 - GitHub answers one address 60 times an hour. A visit uses up to 12 in that time.
 - Open-Meteo is free for non-commercial use and asks for credit, which is in Settings. A commercial site needs a paid plan.
 - `ActivityTower.tsx` knows where `city.py` puts the tower. Change one and the other must follow.

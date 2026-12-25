@@ -1,9 +1,13 @@
 import console from 'node:console';
 import process from 'node:process';
-import { URL } from 'node:url';
+import { fileURLToPath, URL } from 'node:url';
 import assert from 'node:assert/strict';
-import { readdir, readFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { AnimationMixer, Box3, DoubleSide, LoadingManager, Texture, Vector3 } from 'three';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { avatarSeatOffset, RUN_STRIDE, STRIDE_LENGTH, TURN_ANGLE } from '../src/world/avatar-fit.ts';
 import { anchors } from '../src/world/room.ts';
@@ -13,6 +17,15 @@ const root = new URL('../', import.meta.url);
 const manifest = JSON.parse(await readFile(new URL('art/studio-manifest.json', root), 'utf8')).activeAvatar;
 const url = process.argv[2] ?? new URL(manifest.glbPath, root);
 const bytes = await readFile(url);
+// The game loads the packed copy, so it must come from this very export.
+if (!process.argv[2]) {
+  const folder = await mkdtemp(join(tmpdir(), 'avatar-'));
+  const fresh = join(folder, 'fresh.glb');
+  execFileSync(process.execPath, [fileURLToPath(new URL('scripts/pack-avatar.mjs', root)), fileURLToPath(url), fresh]);
+  const isSame = (await readFile(fresh)).equals(await readFile(new URL(manifest.packedGlbPath, root)));
+  await rm(folder, { recursive: true });
+  assert.ok(isSame, 'The packed avatar is out of date. Run scripts/pack-avatar.mjs.');
+}
 const mapFolder = new URL(manifest.texturePath, root);
 const maps = new Map(await Promise.all((await readdir(mapFolder)).map(async (name) => [name, await readFile(new URL(name, mapFolder))])));
 const motion = JSON.parse(await readFile(new URL(manifest.motionPath, root), 'utf8'));
@@ -31,7 +44,7 @@ function webpSize(data) {
 const document = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)));
 for (const { uri } of document.images) assert.match(uri ?? 'embedded', /^avatar-v2\/[a-z-]+\.webp$/, 'A map is embedded in the GLB.');
 assert.deepEqual(document.images.map(({ uri }) => uri.split('/').pop()).sort(), [...maps.keys()].sort(), 'Maps and GLB disagree.');
-assert.ok(!(document.extensionsRequired ?? []).some((name) => /draco|meshopt|basisu/i.test(name)), 'The CSP blocks this decoder.');
+assert.ok(!(document.extensionsRequired ?? []).some((name) => /draco|basisu/i.test(name)), 'The CSP blocks this decoder.');
 
 globalThis.self = globalThis; // GLTFLoader looks for the browser's global even when no image is embedded
 const files = new LoadingManager();
@@ -39,7 +52,7 @@ files.addHandler(/\.webp$/, { load(path, done) {
   const [width, height] = webpSize(maps.get(path.split('/').pop()));
   done(new Texture({ width, height }));
 } });
-const { scene, animations } = await new GLTFLoader(files).parseAsync(Uint8Array.from(bytes).buffer, '');
+const { scene, animations } = await new GLTFLoader(files).setMeshoptDecoder(MeshoptDecoder).parseAsync(Uint8Array.from(bytes).buffer, '');
 assert.deepEqual(animations.map((clip) => clip.name).sort(), Object.keys(motion).sort());
 for (const name of ['Idle', 'Mouse', 'PowerOn', 'Run', 'SeatedIdle', 'SitDown', 'SitDownLeft', 'StandUp', 'StandUpLeft', 'TurnLeft', 'TurnRight', 'Typing', 'Walk']) {
   assert.ok(motion[name], 'Missing clip ' + name);

@@ -19,5 +19,5 @@ Measured in Chrome on an Apple M5, frames were quick and the waits were not: 8.4
 
 ## Consequences
 
-- Art was not recompressed. The host already sends models and code compressed, so a full visit is 17 MB on High and 12 MB on a phone, not the 26 MB an uncompressed preview shows. The next cut would be visible, or would need a separate campus file for Low.
+- Art was not recompressed. The host already sends models and code compressed, so a full visit is 17 MB on High and 12 MB on a phone, not the 26 MB an uncompressed preview shows. The next cut would be visible, or would need a separate campus file for Low. [0019](0019-cohesive-light.md) has since made that file.
 - Unpacked pictures stay in memory while the page is open.

@@ -7,6 +7,7 @@ import type { Group, PerspectiveCamera } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import campusUrl from '../../art/exports/universe/campus-v2.glb?url';
+import lowCampusUrl from '../../art/exports/universe/campus-v2-low.glb?url';
 import colliderBoxes from '../../art/exports/universe/campus-colliders.json';
 import { boomLift, ROOMY, runningFov, stepBoom, stepRecentre, swingAside } from '../character/followCamera';
 import {
@@ -35,6 +36,7 @@ import type { Building, BuildingId, UniverseLink } from './buildings';
 import { breeze, campusMapUrls, applyFinishes } from './campusTextures';
 import { wetStone } from './campusMaterials';
 import { Dusk, WetStoneMirror } from './Dusk';
+import { DaylightContext, daylightOf } from './interiors/daylight';
 import { arrivalPoint, interiors, Room, ROOM_FLOOR, RoomFloor, spotAt } from './interiors';
 import { doors, handleAt, handOf, momentOf, returningAt, startEntering, startLeaving, treadAt, WALK_IN_TIME, walkInLeft } from './entrance';
 import type { Passage, Phase, SwingDoor } from './entrance';
@@ -193,16 +195,23 @@ function GreyboxBuilding({ building }: { building: Building }) {
 
 const readMeshopt = (loader: GLTFLoader) => { loader.setMeshoptDecoder(MeshoptDecoder); };
 
+/** The whole campus holds the Low parts too, so once it is here nothing else is fetched. */
+let hasWhole = false;
+function campusFile(high: boolean) {
+  hasWhole ||= high;
+  return hasWhole ? campusUrl : lowCampusUrl;
+}
+
 /** Starts the campus download, or does nothing if it has begun already. */
 export function preloadCampus(high: boolean) {
-  useLoader.preload(GLTFLoader, campusUrl, readMeshopt);
+  useLoader.preload(GLTFLoader, campusFile(high), readMeshopt);
   useLoader.preload(PictureLoader, campusMapUrls(high));
 }
 
 function useCampus(high: boolean) {
   const urls = useMemo(() => campusMapUrls(high), [high]);
   preloadCampus(high);
-  return { scene: useLoader(GLTFLoader, campusUrl, readMeshopt).scene, maps: useLoader(PictureLoader, urls) };
+  return { scene: useLoader(GLTFLoader, campusFile(high), readMeshopt).scene, maps: useLoader(PictureLoader, urls) };
 }
 
 /** Goes in a `HoldScene`. A later change of quality loads behind the campus on screen instead. */
@@ -798,6 +807,7 @@ export default function UniverseCanvas({ input, link, city, crowd, others, insid
 }) {
   const high = quality === 'high';
   const isLate = usePatience();
+  const daylight = useMemo(() => daylightOf(city.climate), [city.climate]);
   const { rain, wet, hasThunder } = city.climate;
   useEffect(() => soundscape.setWeather({ rain, wet, hasThunder }), [rain, wet, hasThunder]);
   return (
@@ -827,7 +837,9 @@ export default function UniverseCanvas({ input, link, city, crowd, others, insid
             </StudioAsset>
           </group>
           {!inside && <PlazaLife high={high} climate={city.climate} reducedMotion={reducedMotion} />}
-          {inside && <Room key={inside} id={inside} high={high} reducedMotion={reducedMotion} onFailure={onRoomFailure} />}
+          <DaylightContext value={daylight}>
+            {inside && <Room key={inside} id={inside} high={high} reducedMotion={reducedMotion} onFailure={onRoomFailure} />}
+          </DaylightContext>
           <Player input={input} link={link} crowd={crowd} softShadow={!high} reducedMotion={reducedMotion} />
           <StudioAsset fallback={null} onFailure={() => undefined}>
             <Suspense fallback={null}>

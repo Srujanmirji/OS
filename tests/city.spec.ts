@@ -5,6 +5,7 @@ import { COMPANY_STORAGE_KEY } from '../src/preferences/company';
 import { QUALITY_STORAGE_KEY } from '../src/preferences/quality';
 import { countActivity, MOST_EVENTS, readEvents } from '../src/universe/activity';
 import { climateAt, describeWeather, DUSK, readWeather, SKY_SLOTS, sunOver } from '../src/universe/climate';
+import { AT_DUSK, daylightOf } from '../src/universe/interiors/daylight';
 import { limit } from './limits';
 
 const software = process.env.PLAYWRIGHT_HARDWARE_WEBGL !== '1';
@@ -59,6 +60,38 @@ test('a window stands for one piece of work in the past week', () => {
   expect(countActivity(Array.from({ length: 400 }, (_, id) => event(id, 'PushEvent', 1)), now, true).week).toBe(MOST_EVENTS);
 });
 
+test('at dusk the rooms keep their baked light, by day the windows light them, and at night the view darkens', () => {
+  expect(AT_DUSK).toMatchObject({ day: 0, night: 0 });
+  const noon = daylightOf(climateAt(at('12:30'), null));
+  expect(noon).toMatchObject({ day: 1, night: 0 });
+  expect(Math.min(...noon.low, ...noon.high)).toBeGreaterThan(0.2);
+  const midnight = daylightOf(climateAt(at('23:30'), null));
+  expect(midnight.day).toBe(0);
+  expect(midnight.night).toBeGreaterThan(0.5);
+});
+
+test('the studio follows the clock and asks nobody for the weather', async ({ page }) => {
+  test.setTimeout(limit(60_000));
+  const asked: string[] = [];
+  page.on('request', (request) => { if (!request.url().startsWith('http://127.0.0.1')) asked.push(request.url()); });
+  await page.clock.setFixedTime(at('12:30'));
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/#studio');
+  await expect(page.getByRole('button', { name: 'Enter Srujan Universe' })).toBeVisible({ timeout: limit(15000) });
+  await page.waitForTimeout(1500);
+  expect(asked.filter((url) => !/^(blob|data):/.test(url))).toEqual([]);
+});
+
+test('Low downloads only its own part of the campus', async ({ page }) => {
+  test.setTimeout(limit(60_000));
+  await page.addInitScript((key) => localStorage.setItem(key, 'low'), QUALITY_STORAGE_KEY);
+  await page.route(/api\.(open-meteo|github)\.com/, (route) => route.fulfill({ status: 403, json: {} }));
+  const campuses = new Set<string>();
+  page.on('request', (request) => { const name = /campus-v2[^/]*\.glb/.exec(request.url()); if (name) campuses.add(name[0]); });
+  await enterPlaza(page);
+  expect([...campuses]).toEqual([expect.stringMatching(/^campus-v2-low-/)]);
+});
+
 async function enterPlaza(page: Page) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/#studio');
@@ -88,7 +121,7 @@ test('the plaza says what its sky and windows stand for, and the visitor can cho
 
   await studio.getByText('Settings', { exact: true }).click();
   await expect(studio.getByRole('link', { name: /Open-Meteo/ })).toBeVisible();
-  await studio.getByLabel('Plaza sky').selectOption('dusk');
+  await studio.getByLabel('Sky outside').selectOption('dusk');
   await expect(studio.getByText('Hubballi 3:00 pm')).toHaveCount(0);
   await page.reload();
   await enterPlaza(page);

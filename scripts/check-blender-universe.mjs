@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
 import console from 'node:console';
 import { readFile, readdir } from 'node:fs/promises';
 import process from 'node:process';
@@ -59,6 +60,22 @@ for (const tier of Object.keys(TIERS)) {
   tiers[tier] = { triangles, draws };
   assert.ok(triangles <= LIMITS[tier] && draws <= LIMITS.draws, `${tier} exceeds its budget: ${triangles} triangles in ${draws} draws.`);
 }
+
+// Low loads its own file, which must hold the same parts. If this fails, run scripts/split-campus.mjs.
+const lowBytes = await readFile(new URL('art/exports/universe/campus-v2-low.glb', root));
+const { scene: lowScene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(Uint8Array.from(lowBytes).buffer, '');
+lowScene.updateMatrixWorld(true);
+const outline = (mesh) => {
+  const { attributes, index } = mesh.geometry;
+  const streams = [...Object.keys(attributes).sort().map((name) => attributes[name].array), index.array];
+  return [mesh.name, mesh.material.name, mesh.matrixWorld.elements.join(), ...streams.map((array) => Buffer.from(array.buffer, array.byteOffset, array.byteLength).toString('base64'))].join('|');
+};
+const whole = [];
+const split = [];
+inTier('low', (node) => whole.push(outline(node)));
+lowScene.traverse((node) => { if (node.isMesh) split.push(outline(node)); });
+assert.ok(split.length && split.length === whole.length && whole.every((mesh, index) => mesh === split[index]), 'campus-v2-low.glb is not the Low part of the campus.');
+
 const dimensions = new Box3();
 inTier('high', (node) => dimensions.expandByObject(node, true));
 const size = dimensions.getSize(new Vector3());

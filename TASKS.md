@@ -513,9 +513,21 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - PASS — The owner listened to a 40-second demo made by the real mixer and approved it. The levels were set by measurement.
 - OPEN — Safari, Firefox, a physical phone and the cost of sound on one.
 
-### Srujan Universe U18 other visitors
+### Srujan Universe U18 cohesive light and smaller downloads
 
-- [ ] Whoever else is on the site walks in the plaza and the rooms as a figure of light. The relay in `relay/` is deployed and this branch uses it. It is on for visitors once the site is published. See [ADR 0019](docs/decisions/0019-other-visitors.md).
+- [x] The studio window and all four rooms follow the plaza's sky, and a visit downloads less. See [ADR 0019](docs/decisions/0019-cohesive-light.md).
+- PASS — Full visit, with code and models compressed as the host sends them: High 17.95 to 16.18 MB, phone 12.18 to 10.12 MB. Before the plaza on a phone: 8.39 to 6.71 MB.
+- PASS — "Always dusk" against the build before this change, studio, plaza and four rooms: mean difference under 1 of 255 on High. The same at phone size, except the Institute, where on-screen text had faded at a different moment.
+- PASS — Looked at noon, golden hour, rain and night in the studio and all four rooms on High, and noon at phone size, in hardware Chrome on the Windows development PC, with a set clock and made-up weather. No console errors.
+- PASS — TypeScript, lint, build, all `scripts/check-*.mjs`, `check-kit.py` and a build from only the files Vercel receives.
+- PASS — Full Playwright suite in hardware Chrome: 87 passed, three of them new in `tests/city.spec.ts`.
+- PASS — After merging the soundscape: TypeScript, lint, build, all check scripts, and the full Playwright suite in hardware Chrome, 94 passed.
+- OPEN — The owner's resume PDF and achievements. The pages show both as soon as they are added.
+- OPEN — Frame rate with the new light, GitHub's software renderer, Safari, Firefox, a physical phone and a deployment.
+
+### Srujan Universe U19 other visitors
+
+- [ ] Whoever else is on the site walks in the plaza and the rooms as a figure of light. The relay in `relay/` is deployed and this branch uses it. It is on for visitors once the site is published. See [ADR 0020](docs/decisions/0020-other-visitors.md).
 - PASS — Three Chrome windows met through the real relay on Cloudflare's local runtime, two of them went into the Workshop, and the count fell as each left. No console errors.
 - PASS — The relay refused another site's origin, cut 200 messages at once to 28, closed a connection that sent text, held one address to 6 places, and told the others when a connection broke.
 - PASS — 31 made-up figures on High in hardware Chrome on the Windows development PC: frame p50/p95 11.1/16.8 ms, against 11.1/16.7 ms alone. Making the figure took two tasks of about 0.1 s, once.

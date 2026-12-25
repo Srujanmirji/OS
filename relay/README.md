@@ -1,6 +1,6 @@
 # Relay
 
-Passes on where visitors stand, so they can see each other in the plaza. It runs on Cloudflare's free plan as one Durable Object, and stores nothing. See [ADR 0019](../docs/decisions/0019-other-visitors.md).
+Passes on where visitors stand, so they can see each other in the plaza. It runs on Cloudflare's free plan as one Durable Object, and stores nothing. See [ADR 0020](../docs/decisions/0020-other-visitors.md).
 
 ## Setting it up
 

@@ -1,10 +1,11 @@
 import { useFrame, useThree } from '@react-three/fiber';
-import { use, useEffect, useMemo, useRef } from 'react';
+import { use, useContext, useEffect, useMemo, useRef } from 'react';
 import type { RefObject } from 'react';
 import {
   AdditiveBlending, CubeCamera, HalfFloatType, LinearMipmapLinearFilter, Mesh, ShaderMaterial, Vector3, WebGLCubeRenderTarget,
 } from 'three';
 import type { Group, Scene } from 'three';
+import { DaylightContext } from '../universe/interiors/daylight';
 import { loadRoom } from '../universe/interiors/shellFiles';
 import type { RoomManifest } from '../universe/interiors/shellFiles';
 import { isHeld, whenBuilt } from './drawGate';
@@ -42,7 +43,7 @@ const fragmentShader = /* glsl */ `
     #include <colorspace_fragment>
   }`;
 
-/** The lit room in its own windows at night. It is drawn once, without the visitor, and only at High. */
+/** The lit room in its own windows at night. It is drawn once for each light, without the visitor, and only at High. */
 export function StudioGlass({ room, shell }: { room: RoomManifest; shell: RefObject<Group | null> }) {
   const { scene } = use(loadRoom(room, true));
   const gl = useThree((state) => state.gl);
@@ -62,6 +63,10 @@ export function StudioGlass({ room, shell }: { room: RoomManifest; shell: RefObj
   const callOff = useRef<() => void>(undefined);
   useEffect(() => () => { callOff.current?.(); mirror.target.dispose(); mirror.material.dispose(); }, [mirror]);
 
+  // The hour changes what there is to reflect. The last picture stays until the new one is drawn.
+  const daylight = useContext(DaylightContext);
+  useEffect(() => { frames.current = 0; }, [daylight]);
+
   useFrame(({ camera }) => {
     if (!shell.current || frames.current > SETTLED || isHeld(gl)) return;
     frames.current += 1;
@@ -74,6 +79,7 @@ export function StudioGlass({ room, shell }: { room: RoomManifest; shell: RefObj
     shell.current.localToWorld(uMax.value.set(width / 2, height, depth / 2));
     mirror.camera.position.copy(uProbe.value);
     const view = shell.current as unknown as Scene;
+    callOff.current?.();
     callOff.current = whenBuilt(gl, view, camera, () => {
       mirror.camera.update(gl, view);
       uReady.value = 1;

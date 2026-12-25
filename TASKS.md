@@ -522,6 +522,7 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - PASS — TypeScript, lint, build, all `scripts/check-*.mjs`, `check-kit.py` and a build from only the files Vercel receives.
 - PASS — Full Playwright suite in hardware Chrome: 87 passed, three of them new in `tests/city.spec.ts`.
 - PASS — After merging the soundscape: TypeScript, lint, build, all check scripts, and the full Playwright suite in hardware Chrome, 94 passed.
+- PASS — The studio window reflects the new light after the sky changes. Noon switched to dusk now differs from a fresh dusk by a mean of 0.080 of 255, the same as two fresh loads. It was 0.217 before.
 - OPEN — The owner's resume PDF and achievements. The pages show both as soon as they are added.
 - OPEN — Frame rate with the new light, GitHub's software renderer, Safari, Firefox, a physical phone and a deployment.
 

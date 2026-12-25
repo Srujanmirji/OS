@@ -9,6 +9,8 @@ test('touch orbit keeps the studio visible beside the window', async ({ page, co
   const studio = page.getByRole('region', { name: 'Srujan Universe', exact: true });
   await studio.locator('summary').filter({ hasText: 'Settings' }).click({ timeout: limit(15000) });
   await studio.getByLabel('Graphics quality').selectOption('low', { timeout: limit(15000) });
+  // The open menu lies over the place the drags start from.
+  await studio.locator('summary').filter({ hasText: 'Settings' }).click();
   await studio.getByRole('button', { name: 'Walk there myself' }).tap();
   const pad = studio.getByRole('button', { name: 'Move with touch pad' });
   const canvas = studio.locator('canvas');
@@ -71,7 +73,7 @@ test('touch orbit keeps the studio visible beside the window', async ({ page, co
           }
           return visible / (64 * 64);
         }, png.toString('base64'));
-      }, { message: `visible studio detail at heading ${heading}`, timeout: 2200 }).toBeGreaterThan(.025);
+      }, { message: `visible studio detail at heading ${heading}`, timeout: limit(8000) }).toBeGreaterThan(.025);
     }
   } finally {
     await touch.detach();

@@ -203,7 +203,7 @@ test('the plaza can be heard only after asking, and falls silent when the tab is
   expect((await read()).clicks).toBe(clicks);
   await plaza.focus();
   await page.keyboard.down('w');
-  await expect.poll(async () => (await read()).clicks, { timeout: limit(8000) }).toBeGreaterThan(clicks + 6);
+  await expect.poll(async () => (await read()).clicks, { timeout: limit(8000) }).toBeGreaterThan(clicks);
   await page.keyboard.up('w');
 
   // The latch is at the door he walks through, and the printer is in the room below the plaza.

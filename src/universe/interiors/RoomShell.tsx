@@ -5,7 +5,7 @@ import type { Material, Scene, ShaderMaterial, Texture, WebGLRenderTarget } from
 import { bakeWhenBuilt, useHoldFor } from '../../world/drawGate';
 import { drawsInSoftware } from '../../world/gpu';
 import { StudioAsset } from '../../world/StudioAsset';
-import { DaylightContext, setDaylight } from './daylight';
+import { DaylightContext, resetPanes, setDaylight } from './daylight';
 import { forgetRoom, loadRoom } from './shellFiles';
 import type { RoomFiles, RoomManifest } from './shellFiles';
 import { makeMaterial, makePlace, prepareLight } from './shellMaterials';
@@ -105,6 +105,7 @@ function Shell({ room, high, prints, onReady }: { room: RoomManifest; high: bool
     uRoomMax.value.set(width / 2, height, depth / 2);
     group.current?.updateWorldMatrix(true, false);
     const { uPaneFrom, uPaneTo } = look.place;
+    resetPanes(room.id, look.place);
     for (const value of [uLamp.value, uProbe.value, uRoomMin.value, uRoomMax.value, ...uPaneFrom.value, ...uPaneTo.value]) group.current?.localToWorld(value);
   }, [look, room]);
   const daylight = useContext(DaylightContext);

@@ -6,6 +6,7 @@ import { readFile } from 'node:fs/promises';
 import process from 'node:process';
 import { URL } from 'node:url';
 import { Group, Vector3 } from 'three';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createAnimator } from '../src/character/animator.ts';
 import { findBones } from '../src/character/bones.ts';
@@ -17,11 +18,11 @@ import {
 
 const DT = 1 / 60;
 const root = new URL('../', import.meta.url);
-const bytes = await readFile(process.argv[2] ?? new URL('art/exports/studio/avatar-v2.glb', root));
+const bytes = await readFile(process.argv[2] ?? new URL('art/exports/studio/avatar-v2-packed.glb', root));
 const motions = JSON.parse(await readFile(process.argv[3] ?? new URL('art/exports/studio/avatar-motion.json', root), 'utf8'));
 // GLTFLoader looks for a browser global as soon as a GLB carries textures. They still fail to load, harmlessly.
 globalThis.self ??= globalThis;
-const load = () => new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '');
+const load = () => new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(Uint8Array.from(bytes).buffer, '');
 
 // Seconds, input x, input z, top speed.
 const courses = {

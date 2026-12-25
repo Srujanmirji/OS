@@ -56,6 +56,7 @@
   ],
   "activeAvatar": {
     "glbPath": "art/exports/studio/avatar-v2.glb",
+    "packedGlbPath": "art/exports/studio/avatar-v2-packed.glb",
     "texturePath": "art/exports/studio/avatar-v2/",
     "motionPath": "art/exports/studio/avatar-motion.json",
     "sourcePath": "art/source/blender/character-v2/character-v2.blend",
@@ -71,7 +72,7 @@
       { "use": "Upper-body motion the clips are solved from", "name": "Mesh2Motion animation library", "source": "https://mesh2motion.org", "license": "CC0-1.0" }
     ],
     "bytes": 2085536,
-    "textureBytes": 1043230,
+    "textureBytes": 927620,
     "triangles": 44958,
     "meshDraws": 5,
     "textureMaxPx": 2048,

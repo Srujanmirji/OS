@@ -1,10 +1,11 @@
 import { useFrame, useThree } from '@react-three/fiber';
-import { Suspense, use, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { Suspense, use, useCallback, useContext, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { BackSide, Color, Group, Mesh, PMREMGenerator, PointLight, SpotLight, Vector3 } from 'three';
 import type { Material, Scene, ShaderMaterial, Texture, WebGLRenderTarget } from 'three';
 import { bakeWhenBuilt, useHoldFor } from '../../world/drawGate';
 import { drawsInSoftware } from '../../world/gpu';
 import { StudioAsset } from '../../world/StudioAsset';
+import { DaylightContext, setDaylight } from './daylight';
 import { forgetRoom, loadRoom } from './shellFiles';
 import type { RoomFiles, RoomManifest } from './shellFiles';
 import { makeMaterial, makePlace, prepareLight } from './shellMaterials';
@@ -41,7 +42,7 @@ function makeLights({ lights }: RoomManifest, high: boolean) {
 
 /** Puts this visit's materials on the cached meshes. They cast no shadow: the lightmap already holds theirs. */
 function dress(room: RoomManifest, files: RoomFiles, tier: Tier, anisotropy: number, prints: Prints) {
-  const place = makePlace();
+  const place = makePlace(room.id);
   const materials = new Map<string, Material>();
   const meshes: Mesh[] = [];
   prepareLight(files.light);
@@ -103,9 +104,13 @@ function Shell({ room, high, prints, onReady }: { room: RoomManifest; high: bool
     uRoomMin.value.set(-width / 2, 0, -depth / 2);
     uRoomMax.value.set(width / 2, height, depth / 2);
     group.current?.updateWorldMatrix(true, false);
-    for (const { value } of Object.values(look.place)) group.current?.localToWorld(value);
+    const { uPaneFrom, uPaneTo } = look.place;
+    for (const value of [uLamp.value, uProbe.value, uRoomMin.value, uRoomMax.value, ...uPaneFrom.value, ...uPaneTo.value]) group.current?.localToWorld(value);
   }, [look, room]);
-  useReflections(group, !software, look);
+  const daylight = useContext(DaylightContext);
+  useLayoutEffect(() => setDaylight(look.place, daylight), [look, daylight]);
+  // The hour changes what there is to reflect.
+  useReflections(group, !software, useMemo(() => ({ look, daylight }), [look, daylight]));
   useHoldFor(look);
   useLayoutEffect(onReady, [onReady]);
   // The files stay cached, so the next visit uploads them again without a download.

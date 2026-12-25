@@ -502,3 +502,14 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - PASS — Full Playwright suite in hardware Chrome: 83 passed, 1 failed. The failure was the keyboard order in Settings, which has a new control. The test now expects it, and that file and the seven new tests in `tests/city.spec.ts` pass. The whole suite was not run again.
 - OPEN — The rooms, studio and first page stay at dusk, so a visitor can walk from daylight into a room with an evening view.
 - OPEN — Frame rate in heavy rain, GitHub's software renderer, Safari, Firefox, a physical phone and a deployment.
+
+### Srujan Universe U18 cohesive light and smaller downloads
+
+- [x] The studio window and all four rooms follow the plaza's sky, and a visit downloads less. See [ADR 0019](docs/decisions/0019-cohesive-light.md).
+- PASS — Full visit, with code and models compressed as the host sends them: High 17.95 to 16.18 MB, phone 12.18 to 10.12 MB. Before the plaza on a phone: 8.39 to 6.71 MB.
+- PASS — "Always dusk" against the build before this change, studio, plaza and four rooms: mean difference under 1 of 255 on High. The same at phone size, except the Institute, where on-screen text had faded at a different moment.
+- PASS — Looked at noon, golden hour, rain and night in the studio and all four rooms on High, and noon at phone size, in hardware Chrome on the Windows development PC, with a set clock and made-up weather. No console errors.
+- PASS — TypeScript, lint, build, all `scripts/check-*.mjs`, `check-kit.py` and a build from only the files Vercel receives.
+- PASS — Full Playwright suite in hardware Chrome: 87 passed, three of them new in `tests/city.spec.ts`.
+- OPEN — The owner's resume PDF and achievements. The pages show both as soon as they are added.
+- OPEN — Frame rate with the new light, GitHub's software renderer, Safari, Firefox, a physical phone and a deployment.

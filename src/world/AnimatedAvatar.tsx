@@ -2,9 +2,10 @@ import { dressSurfaces } from './studioMaterials';
 import { useFrame, useLoader } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import { LoadingManager, Mesh, Vector3 } from 'three';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
-import avatarUrl from '../../art/exports/studio/avatar-v2.glb?url';
+import avatarUrl from '../../art/exports/studio/avatar-v2-packed.glb?url';
 import motions from '../../art/exports/studio/avatar-motion.json';
 import { createAnimator } from '../character/animator';
 import type { Animator, AvatarPose } from '../character/animator';
@@ -19,7 +20,10 @@ const maps = import.meta.glob<string>('../../art/exports/studio/avatar-v2/*.webp
 const mapUrls = new Map(Object.entries(maps).map(([path, url]) => [path.slice(path.lastIndexOf('/')), url]));
 const avatarFiles = new LoadingManager();
 avatarFiles.setURLModifier((url) => mapUrls.get(url.slice(url.lastIndexOf('/'))) ?? url);
-const useAvatarFiles = (loader: GLTFLoader) => { loader.manager = avatarFiles; };
+const useAvatarFiles = (loader: GLTFLoader) => {
+  loader.manager = avatarFiles;
+  loader.setMeshoptDecoder(MeshoptDecoder);
+};
 const headPosition = new Vector3();
 /** Seconds the typing takes. The camera reaches the monitor before it ends. */
 const TYPING = 0.9;

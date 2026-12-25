@@ -6,3 +6,4 @@ blender="${BLENDER_BIN:-/Applications/Blender.app/Contents/MacOS/Blender}"
 test -x "$blender"
 cd "$root"
 "$blender" --background --factory-startup --python-exit-code 1 --python art/source/blender/campus-v2/build_campus.py
+node scripts/split-campus.mjs

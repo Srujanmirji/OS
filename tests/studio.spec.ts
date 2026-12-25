@@ -154,7 +154,7 @@ test.describe('studio settings', () => {
     await page.keyboard.press('Tab');
     await expect(controls.getByLabel('Graphics quality')).toBeFocused();
     await page.keyboard.press('Tab');
-    await expect(controls.getByLabel('Plaza sky')).toBeFocused();
+    await expect(controls.getByLabel('Sky outside')).toBeFocused();
     const sound = controls.getByRole('button', { name: 'Studio sound' });
     await page.keyboard.press('Tab');
     await expect(sound).toBeFocused();

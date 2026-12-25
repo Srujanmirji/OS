@@ -2,6 +2,7 @@ import {
   Color, DoubleSide, LinearFilter, MeshBasicMaterial, MeshLambertMaterial, MeshStandardMaterial, RepeatWrapping, ShaderChunk, Vector2, Vector3,
 } from 'three';
 import type { Material, Texture, WebGLProgramParametersWithUniforms } from 'three';
+import { DAYLIGHT, DAYLIGHT_UNIFORMS, makeDaylight, wearSky } from './daylight';
 import type { Finish, RoomFiles } from './shellFiles';
 
 /** How a finish is drawn: with reflections and relief, with reflections only, or as cheaply as possible. */
@@ -41,6 +42,7 @@ const INDIRECT = swap(swap(
 		vec3 lightMapIrradiance = PI * roomCode / max( 1. - roomCode, .02 );
 		// The visitor also stands in the way of lamps that cast no real-time shadow, hence the factor.
 		lightMapIrradiance -= min( roomBlocked * 1.7, lightMapIrradiance * .82 );
+		${DAYLIGHT}
 		#ifdef USE_NORMALMAP
 			// Most lamps hang overhead, so relief is shaded as if from the middle of the ceiling.
 			vec3 roomLamp = normalize( ( viewMatrix * vec4( uLamp, 1. ) ).xyz + vViewPosition );
@@ -66,7 +68,8 @@ const REFLECT = swap(
 );
 
 /** Where the room is in the world, shared by all its materials. Rooms may be moved but not turned. */
-export const makePlace = () => ({
+export const makePlace = (id: string) => ({
+  ...makeDaylight(id),
   uLamp: { value: new Vector3() }, uProbe: { value: new Vector3() }, uRoomMin: { value: new Vector3() }, uRoomMax: { value: new Vector3() },
 });
 export type Place = ReturnType<typeof makePlace>;
@@ -75,7 +78,7 @@ export function wearLight(material: Material, place: Place) {
   material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
     Object.assign(shader.uniforms, place);
     shader.fragmentShader = [
-      ['#include <common>', '#include <common>\nuniform vec3 uLamp; uniform vec3 uProbe; uniform vec3 uRoomMin; uniform vec3 uRoomMax;'],
+      ['#include <common>', `#include <common>\nuniform vec3 uLamp; uniform vec3 uProbe; uniform vec3 uRoomMin; uniform vec3 uRoomMax;\n${DAYLIGHT_UNIFORMS}`],
       ['#include <lights_fragment_begin>', DIRECT], ['#include <lights_fragment_maps>', INDIRECT],
       ...(material instanceof MeshStandardMaterial ? [['#include <envmap_physical_pars_fragment>', REFLECT]] : []),
     ].reduce((source, [from, to]) => swap(source, from!, to!), shader.fragmentShader);
@@ -99,6 +102,9 @@ export function prepareLight(light: Texture) {
   light.needsUpdate = true;
 }
 
+/** Finishes that show what is outside the windows. */
+const VIEWS = new Set(['City', 'Street', 'Outlook']);
+
 /** One finish as a Three.js material. `picture` replaces its map on a board the game paints. */
 export function makeMaterial(name: string, finish: Finish, files: RoomFiles, tier: Tier, anisotropy: number, place: Place, picture?: Texture) {
   const pick = (map?: string) => repeat((map && files.maps[map]) || null, anisotropy);
@@ -108,6 +114,7 @@ export function makeMaterial(name: string, finish: Finish, files: RoomFiles, tie
   if (finish.glow !== undefined) {
     const material = new MeshBasicMaterial({ ...base, toneMapped: !finish.exact });
     material.color = new Color(finish.color).multiplyScalar(finish.glow);
+    if (VIEWS.has(name)) wearSky(material, place, Boolean(finish.exact));
     return material;
   }
   if (finish.opacity !== undefined) {

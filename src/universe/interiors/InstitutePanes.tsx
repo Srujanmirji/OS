@@ -51,7 +51,7 @@ function pour(ior: number, place: ReturnType<typeof makePlace>) {
 export function InstitutePanes({ room, high }: { room: RoomManifest; high: boolean }) {
   const root = useRef<Group>(null);
   const { panes, place } = useMemo(() => {
-    const uniforms = makePlace();
+    const uniforms = makePlace(room.id);
     const boards = Object.entries(room.prints).flatMap(([name, board]) => (name.startsWith('Panel') ? [{ ...board, forward: BOARD_GAP }] : []));
     const windows = Object.entries(room.anchors).flatMap(([name, anchor]) => (name.startsWith('Pane') ? [{ ...anchor, ...WINDOW }] : []));
     const sheets = [{ glass: windows, index: WINDOW_INDEX }, ...(high ? [{ glass: boards, index: BOARD_INDEX }] : [])];

@@ -16,6 +16,10 @@ const TELEPORT = 1.5;
 const TURN_RADIUS = 0.22;
 const FIDGET_EVERY = 9;
 const SETTLE_TIME = 0.3;
+/** Metres per second at which a step sounds its loudest. */
+const HARDEST_STEP = 6;
+/** Seconds between two steps. When he stops, both feet settle at once and make one sound. */
+const QUICKEST_STEP = 0.2;
 /** How far a planted foot may trail its clip before it lets go. */
 const LOCK_REACH = 0.2;
 /** Lowest path of a travelling foot, for steps too short to lift it by themselves. */
@@ -178,6 +182,8 @@ export function createAnimator(avatar: Object3D, animations: AnimationClip[], ta
   let turnRate = 0;
   let push = 0;
   let phase = 0.2;
+  let landed = false;
+  let sinceStep = Infinity;
   let turned = 0;
   let sunk = 0;
   let clock = 0;
@@ -381,6 +387,10 @@ export function createAnimator(avatar: Object3D, animations: AnimationClip[], ta
     const step = (phase + foot.lead) % 1;
     const swinging = state === 'gait' && !standing && step > mix(0.6, 0.42, runningShare()) && step < 0.98;
     const near = !swinging && height < (foot.planted ? 0.02 : 0.012);
+    if (near && active && !foot.planted && !standing && sinceStep > QUICKEST_STEP) {
+      landed = true;
+      sinceStep = 0;
+    }
     if (!active || !near) foot.locked = false;
     else if (!foot.planted || (!foot.locked && foot.settle >= 1 && foot.slip.lengthSq() < 1e-4)) {
       foot.locked = true;
@@ -556,6 +566,8 @@ export function createAnimator(avatar: Object3D, animations: AnimationClip[], ta
 
   return {
     update(pose: AvatarPose, dt: number) {
+      landed = false;
+      sinceStep += dt;
       for (const { bone, position, quaternion } of layered) {
         bone.position.copy(position);
         bone.quaternion.copy(quaternion);
@@ -570,6 +582,8 @@ export function createAnimator(avatar: Object3D, animations: AnimationClip[], ta
       layer(pose, dt);
       if (pose.grip && pose.grip.amount > 0 && !pose.reduced) holdHandle(pose.grip);
     },
+    /** How hard a foot came down in the last update, from 0 to 1, or null if none did. */
+    footfall: () => landed ? clamp(Math.hypot(forward, right) / HARDEST_STEP, 0, 1) : null,
     /** Read by the numeric check. */
     probe: () => ({ phase, weights: shown, forward, right, feet: feet.map(({ planted, locked, slip, settle }) => ({ planted, locked, slip: slip.length(), settle })) }),
     dispose() {

@@ -9,6 +9,7 @@ import type { Group } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { air as outdoors } from './atmosphere';
 import { lamps } from './buildings';
+import { soundscape } from '../sound/soundscape';
 import type { Climate } from './climate';
 
 type Clock = { value: number };
@@ -288,6 +289,14 @@ function makeDroneLight() {
 /** Quiet movement for the plaza. Draws everything itself, adds no lights and casts no shadows. */
 export function PlazaLife({ high, climate, reducedMotion }: { high: boolean; climate: Climate; reducedMotion: () => boolean }) {
   const drone = useRef<Group>(null);
+  const rotor = useRef<ReturnType<typeof soundscape.hum> | null>(null);
+  useEffect(() => {
+    const hum = rotor.current = soundscape.hum('rotor', { x: PATROL_CENTRE[0], y: PATROL_HEIGHT, z: PATROL_CENTRE[1] });
+    return () => {
+      rotor.current = null;
+      hum.stop();
+    };
+  }, []);
   const time = useMemo<Clock>(() => ({ value: 0 }), []);
   const parts = useMemo(() => ({
     air: makeAir(time, high ? 150 : 60, climate.hasDrizzle),
@@ -316,6 +325,7 @@ export function PlazaLife({ high, climate, reducedMotion }: { high: boolean; cli
       PATROL_CENTRE[1] + Math.sin(angle) * PATROL_RADIUS,
     );
     group.rotation.y = -angle;
+    rotor.current?.move(group.position);
   });
 
   // Vertex shaders move the instances, so bounds taken at rest would cull them wrongly.

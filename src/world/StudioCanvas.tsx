@@ -26,6 +26,7 @@ import { StudioQuality } from './StudioQuality';
 import type { Quality } from '../preferences/quality';
 import { StudioArrival, StudioRoom } from './StudioRoom';
 import { preloadRoom } from '../universe/interiors/shellFiles';
+import { Ears } from '../sound/Ears';
 import { AnimatedAvatar, AvatarArrival, createAvatarSample, seatProgress } from './AnimatedAvatar';
 import { AVATAR_FRAME, avatarSeatOffset, STRIDE_LENGTH } from './avatar-fit';
 
@@ -565,6 +566,7 @@ export default function StudioCanvas({
     >
       <color attach="background" args={['#1b1d26']} />
       <Effects enabled={high} look={STUDIO_LOOK} />
+      <Ears place="studio" paused={paused} />
       <StudioQuality active={adaptive && !paused} high={high} report={reportQuality} />
       <Suspense fallback={null}>
         <Physics timeStep={STEP} colliders={false} updatePriority={AVATAR_FRAME.physics}>

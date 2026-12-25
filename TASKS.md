@@ -565,3 +565,15 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - OPEN — Smart Vision Assist has no working model file in its repository, and the page says so. The owner can commit the real one.
 - OPEN — A real screenshot of Smart Vision Assist, from the owner.
 - OPEN — Safari, Firefox and a physical phone.
+
+### Srujan Universe U22 Hubballi–Dharwad (planned)
+
+- [x] Record the Hubballi–Dharwad architecture decision and phased implementation blueprint in [ADR 0023](docs/decisions/0023-hubballi-dharwad.md).
+- [ ] Phase 1: Twin-city naming (`Hubballi–Dharwad`) and real-date IST festival calendar (`Diwali` and `Holi`) in `src/universe/festivals.ts`.
+- [ ] Phase 2: Plaza Chai Stall (`ಚಹಾ · CHAI`) with vertex-painted counter, kettle steam, collider and spatial kettle hum.
+- [ ] Phase 3: Instanced black-and-yellow auto-rickshaws cruising the outer perimeter avenue.
+- [ ] Phase 4: Unkal Lake water sheen, Nrupatunga Betta western ridge and twin-city BRTS light ribbon.
+- [ ] Phase 5: Real-date Diwali terracotta diyas (mirrored in wet stone) and Holi gulaal paving drifts + chime puffs.
+- [ ] Phase 6: Drawn indoor cartographic Plan of Hubballi–Dharwad (`HubballiDharwadPlan.ts`) and bilingual Kannada + English street shopfronts (`shops.py`).
+- [ ] Verification: `check-kit.py`, `check-*.mjs`, `typecheck`, `lint`, `build`, Playwright E2E (`tests/city.spec.ts` festival & route checks) and visual review.
+- PASS — Plan baseline checks on `feat/hubballi-dharwad` (2026-12-26): `python scripts/check-kit.py` (16 skills, 19 docs), `node scripts/check-content.mjs`, `npm run typecheck`, and `npm run lint`.

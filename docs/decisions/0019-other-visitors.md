@@ -1,6 +1,6 @@
 # ADR 0019 — Other visitors in the plaza
 
-**Status:** Proposed. The owner asked for it on 2026-12-25: whoever else is on the site walks in the plaza as a figure of light, with no chat and no accounts. Built locally; the relay is not deployed.
+**Status:** Proposed. The owner asked for it on 2026-12-25: whoever else is on the site walks in the plaza as a figure of light, with no chat and no accounts. The relay was deployed on 2026-12-25 to `srujan-universe-relay.srujanmirji10.workers.dev`. The site that uses it is not published yet.
 
 ## Conflict with the PRD
 

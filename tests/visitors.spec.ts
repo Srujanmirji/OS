@@ -68,7 +68,7 @@ function makeRelay() {
   return {
     inside, heard,
     async open(browser: Browser, baseURL: string) {
-      const context = await browser.newContext({ baseURL, reducedMotion: 'reduce', viewport: { width: 640, height: 480 } });
+      const context = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] }, reducedMotion: 'reduce', viewport: { width: 640, height: 480 } });
       const page = await context.newPage();
       await page.addInitScript(([quality, sky]) => {
         localStorage.setItem(quality!, 'low');
@@ -137,8 +137,11 @@ test('two visitors meet in the plaza, and one can choose to be alone', async ({ 
 });
 
 test('without a relay nobody is contacted and nothing is offered', async ({ page }) => {
-  test.skip(Boolean(address), 'This build has a relay.');
   test.setTimeout(limit(40_000));
+  await page.route(({ pathname }) => pathname === '/', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, body: (await response.text()).replace(/(name="srujan-relay" content=")[^"]*/, '$1') });
+  });
   const sockets: string[] = [];
   page.on('websocket', (socket) => sockets.push(socket.url()));
   await page.emulateMedia({ reducedMotion: 'reduce' });

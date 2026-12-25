@@ -505,10 +505,13 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 
 ### Srujan Universe U18 other visitors
 
-- [ ] Whoever else is on the site walks in the plaza and the rooms as a figure of light. Built, but off until the relay in `relay/` is deployed. See [ADR 0019](docs/decisions/0019-other-visitors.md).
+- [ ] Whoever else is on the site walks in the plaza and the rooms as a figure of light. The relay in `relay/` is deployed and this branch uses it. It is on for visitors once the site is published. See [ADR 0019](docs/decisions/0019-other-visitors.md).
 - PASS — Three Chrome windows met through the real relay on Cloudflare's local runtime, two of them went into the Workshop, and the count fell as each left. No console errors.
 - PASS — The relay refused another site's origin, cut 200 messages at once to 28, closed a connection that sent text, held one address to 6 places, and told the others when a connection broke.
 - PASS — 31 made-up figures on High in hardware Chrome on the Windows development PC: frame p50/p95 11.1/16.8 ms, against 11.1/16.7 ms alone. Making the figure took two tasks of about 0.1 s, once.
 - PASS — TypeScript, lint, build, all `scripts/check-*.mjs` and `check-kit.py`.
 - PASS — Full Playwright suite in hardware Chrome: 91 passed, including the seven new tests in `tests/visitors.spec.ts`.
-- OPEN — The relay on Cloudflare itself, visitors on different networks, daylight, phones, Safari, Firefox and GitHub's software renderer.
+- PASS — Two Chrome windows met through the deployed relay on 2026-12-25, with this build served under the site's real address and its security headers. No console errors.
+- PASS — The deployed relay accepted the site and refused another origin. In three runs all 180 positions arrived, in about 0.17 s, the slowest in 0.96 s.
+- PASS — Full Playwright suite again with the relay's address in place: 91 passed. The tests never contact the real relay.
+- OPEN — The published site, visitors on different networks, daylight, phones, Safari, Firefox and GitHub's software renderer.

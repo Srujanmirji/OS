@@ -506,17 +506,19 @@ test('clicking the 3D computer initiates the handoff', async ({ page }) => {
 
 test('opting in to sound plays the startup cue and stays muted after reload', async ({ page }) => {
   await page.addInitScript(() => {
-    const original = AudioContext.prototype.createOscillator;
-    AudioContext.prototype.createOscillator = function () {
-      document.documentElement.dataset.oscillators = String(Number(document.documentElement.dataset.oscillators ?? '0') + 1);
-      return original.call(this);
+    const original = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (when) {
+      const { dataset } = document.documentElement;
+      // The plaza has oscillators of its own. These are the two notes of the cue.
+      if (this.type === 'sine' && [392, 523.25].includes(this.frequency.value)) dataset.oscillators = String(Number(dataset.oscillators ?? '0') + 1);
+      original.call(this, when);
     };
   });
 
   const { studio, viewport } = await approachComputer(page);
   const settings = studio.locator('summary').filter({ hasText: 'Settings' });
   await settings.press('Enter', { timeout: limit(15000) });
-  const toggle = studio.getByRole('button', { name: 'Studio sound' });
+  const toggle = studio.getByRole('button', { name: 'Sound', exact: true });
   await expect(toggle).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('html')).not.toHaveAttribute('data-oscillators', /./);
   await toggle.click();

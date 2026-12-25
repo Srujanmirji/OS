@@ -502,3 +502,13 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - PASS — Full Playwright suite in hardware Chrome: 83 passed, 1 failed. The failure was the keyboard order in Settings, which has a new control. The test now expects it, and that file and the seven new tests in `tests/city.spec.ts` pass. The whole suite was not run again.
 - OPEN — The rooms, studio and first page stay at dusk, so a visitor can walk from daylight into a room with an evening view.
 - OPEN — Frame rate in heavy rain, GitHub's software renderer, Safari, Firefox, a physical phone and a deployment.
+
+### Srujan Universe U17 soundscape
+
+- [x] Synthesised footsteps, weather, thunder, drone, printer and doors, with no audio files. Off until the visitor turns it on. See [ADR 0018](docs/decisions/0018-soundscape.md).
+- PASS — Footsteps in `check-locomotion.mjs`: the same count at 30, 60 and 120 fps at a steady walk and sprint, and never closer than 0.2 s.
+- PASS — `tests/soundscape.spec.ts`, 7 tests. Six check the mix from offline renderings and the weather codes. One walks the real plaza and through the Workshop door in Chrome.
+- PASS — TypeScript, lint, build, all `scripts/check-*.mjs`, `check-kit.py` and a build from only the files Vercel receives.
+- PARTIAL — Full Playwright suite in hardware Chrome, twice: 90 passed and 1 failed each time, a different timing test each time (`studio.spec.ts` "art is lazy", `studio-camera.spec.ts` "touch orbit"). Two other checkouts were running tests on the same PC. Run in turns with `main`, "touch orbit" failed 1 of 3 on both, and "art is lazy" passed all 3 on both.
+- PASS — The owner listened to a 40-second demo made by the real mixer and approved it. The levels were set by measurement.
+- OPEN — Safari, Firefox, a physical phone and the cost of sound on one.

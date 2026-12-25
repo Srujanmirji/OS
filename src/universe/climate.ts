@@ -126,6 +126,10 @@ export type Climate = {
   hemisphere: Record<'high' | 'low', { above: string; below: string; level: number }>;
   haze: number; plainFog: string; leaf: Triple; probeGround: string; probeWall: string;
   lamps: number; rain: number; hasDrizzle: boolean;
+  /** Water on the plaza, 0 to 1. */
+  wet: number;
+  /** Heard and never seen, because the site must not flash. */
+  hasThunder: boolean;
 };
 
 /** The last light sits left of the Institute, where a visitor looks first. A sunrise takes the other side. */
@@ -135,8 +139,8 @@ const MOON: Triple = [20, 25, 15];
 const LOWEST_KEY = 24;
 
 /** `weather` is null while it is not known, which leaves a fair sky with a few clouds. */
-function build(palette: Palette, altitude: number, isRising: boolean, weather: { cloud: number; rain: number; isFoggy: boolean; wet: number; hasDrizzle: boolean }): Climate {
-  const { cloud, rain, isFoggy, wet, hasDrizzle } = weather;
+function build(palette: Palette, altitude: number, isRising: boolean, weather: { cloud: number; rain: number; isFoggy: boolean; wet: number; hasDrizzle: boolean; hasThunder: boolean }): Climate {
+  const { cloud, rain, isFoggy, wet, hasDrizzle, hasThunder } = weather;
   const cover = Math.max(cloud, rain ? 0.95 : 0);
   const overcast = Math.max(smooth(cover, 0.7, 1), isFoggy ? 0.9 : 0) * (rain > 0.6 ? 1 : 0.92);
   const open = 1 - overcast;
@@ -175,12 +179,12 @@ function build(palette: Palette, altitude: number, isRising: boolean, weather: {
     },
     haze: palette.haze * (isFoggy ? 3.4 : 1 + rain * 0.7), plainFog: palette.plainFog, leaf: palette.leaf,
     probeGround: palette.probeGround, probeWall: palette.probeWall,
-    lamps: palette.lamps, rain, hasDrizzle,
+    lamps: palette.lamps, rain, hasDrizzle, wet, hasThunder,
   };
 }
 
 /** The look the plaza was designed in, whatever the hour: blue hour, drizzle under the lamps and puddles. */
-export const DUSK: Climate = build(BLUE_HOUR, -4, false, { cloud: 0.5, rain: 0, isFoggy: false, wet: 1, hasDrizzle: true });
+export const DUSK: Climate = build(BLUE_HOUR, -4, false, { cloud: 0.5, rain: 0, isFoggy: false, wet: 1, hasDrizzle: true, hasThunder: false });
 
 /** The plaza as Hubballi is at `time`. Without `weather` the sky is fair, with a few clouds. */
 export function climateAt(time: number, weather: Weather | null): Climate {
@@ -188,7 +192,7 @@ export function climateAt(time: number, weather: Weather | null): Climate {
   const words = weather ? describeWeather(weather) : '';
   const rain = RAIN[words] ?? 0;
   return build(paletteAt(altitude), altitude, isRising, {
-    cloud: weather?.cloud ?? 0.4, rain, isFoggy: words === 'fog', wet: rain ? 1 : words === 'fog' ? 0.6 : 0.3, hasDrizzle: rain > 0,
+    cloud: weather?.cloud ?? 0.4, rain, isFoggy: words === 'fog', wet: rain ? 1 : words === 'fog' ? 0.6 : 0.3, hasDrizzle: rain > 0, hasThunder: (weather?.code ?? 0) >= 95,
   });
 }
 

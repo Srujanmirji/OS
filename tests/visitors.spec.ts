@@ -23,9 +23,9 @@ test('the relay passes on positions and nothing else', () => {
 });
 
 test('the relay answers the site and its previews only', () => {
-  const sites = 'https://srujan-os-beta.vercel.app, https://srujan-os-*-srujan-mirjis-projects.vercel.app';
-  for (const origin of ['https://srujan-os-beta.vercel.app', 'https://srujan-os-git-feat-x-srujan-mirjis-projects.vercel.app']) expect(isWelcome(origin, sites)).toBe(true);
-  for (const origin of [null, 'http://srujan-os-beta.vercel.app', 'https://srujan-os-betaxvercel.app', 'https://srujan-os-beta.vercel.app.evil.com', 'https://srujan-os-a.evil.com/-srujan-mirjis-projects.vercel.app']) expect(isWelcome(origin, sites)).toBe(false);
+  const sites = /"ORIGINS": "([^"]*)"/.exec(readFileSync('relay/wrangler.jsonc', 'utf8'))![1]!;
+  for (const origin of ['https://www.srujanmirji.in', 'https://srujan-os-git-feat-x-srujan-mirjis-projects.vercel.app']) expect(isWelcome(origin, sites)).toBe(true);
+  for (const origin of [null, 'http://www.srujanmirji.in', 'https://wwwxsrujanmirji.in', 'https://www.srujanmirji.in.evil.com', 'https://srujan-os-a.evil.com/-srujan-mirjis-projects.vercel.app']) expect(isWelcome(origin, sites)).toBe(false);
 });
 
 function makePeer() {

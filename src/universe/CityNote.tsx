@@ -9,7 +9,7 @@ export function CityNote({ city, others, canChime }: { city: City | null; others
   const { now, weather, activity, profile } = city ?? {};
   return (
     <div className="city-note">
-      {now !== undefined && <p><strong>{HUBBALLI.name}</strong> {clock.format(now)}{weather && `, ${Math.round(weather.celsius)}°C, ${describeWeather(weather)}`}</p>}
+      {now !== undefined && <p><strong>Srujan’s time</strong> {clock.format(now)}{weather && `, ${Math.round(weather.celsius)}°C, ${describeWeather(weather)}`}</p>}
       {activity && profile && (
         <p>
           <a href={profile} target="_blank" rel="noopener noreferrer">

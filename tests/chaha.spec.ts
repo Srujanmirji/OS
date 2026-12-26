@@ -24,6 +24,8 @@ const sitButton = (page: Page) => plazaOf(page).getByRole('button', { name: SIT 
 const getUpButton = (page: Page) => plazaOf(page).getByRole('button', { name: 'Get up' });
 
 async function walkToBench(visitor: Visitor) {
+  // Off the path first, clear of its posts.
+  await walkTo(visitor, [-3.6, -8], 0.5);
   await walkTo(visitor, EAST.beside);
   await expect(sitButton(visitor.page)).toBeVisible();
 }

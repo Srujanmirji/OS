@@ -23,7 +23,7 @@ const BOARD = `
 // A glass of tea at the end of the board: an outline, and the tea in it.
 const GLASS = "context.lineWidth=9;context.lineCap=context.lineJoin='round';context.beginPath();context.moveTo(150,88);context.lineTo(167,246);context.lineTo(233,246);context.lineTo(250,88);context.stroke();context.beginPath();context.moveTo(166,134);context.lineTo(234,130);context.lineTo(224,234);context.lineTo(176,234);context.fill()";
 const CALENDAR = `${CENTRE}context.font='700 44px Arial';context.fillText('2026',w/2,36);context.font='600 24px Arial';for(let d=0;d<31;d++)context.fillText(d+1,40+(d%7)*53,92+Math.floor(d/7)*38)`;
-const font = (name) => readFile(new URL(`../../../src/app/fonts/${name}.woff2`, import.meta.url));
+const font = (name) => readFile(new URL(name === 'archivo' ? '../../../src/app/fonts/archivo.woff2' : `fonts/${name}.woff2`, import.meta.url));
 
 const things = {
   auto: {

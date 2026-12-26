@@ -350,7 +350,7 @@ export function StudioEntry() {
                 setLive(live);
                 saveSky(live);
               }}>
-                <option value="live">Live from Hubballi–Dharwad</option>
+                <option value="live">Live time and weather</option>
                 <option value="dusk">Always dusk</option>
               </select>
               {relay && (

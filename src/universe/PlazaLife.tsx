@@ -9,12 +9,14 @@ import type { Group } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { air as outdoors } from './atmosphere';
 import { lamps } from './buildings';
+import { BULB, KETTLE } from './street';
 import { soundscape } from '../sound/soundscape';
 import type { Climate } from './climate';
 
 type Clock = { value: number };
 
 const MOTHS_PER_LAMP = 5;
+const PUFFS = 7;
 const LEAVES = 30;
 const BIRDS = 9;
 
@@ -61,33 +63,48 @@ function triangles(points: number[]) {
   return new BufferGeometry().setAttribute('position', new Float32BufferAttribute(points, 3));
 }
 
-/** Drizzle and moths share one draw. Both exist only where a lamp can light them. */
+/** Drizzle and moths, which exist only where a lamp can light them, share one draw with the kettle's steam and the glow of the stall's bulb. */
 function makeAir(time: Clock, dropsPerLamp: number, hasDrizzle: boolean) {
   const perLamp = dropsPerLamp + MOTHS_PER_LAMP;
-  const geometry = instanced(new PlaneGeometry(1, 1), perLamp * lamps.length);
-  const home = new Float32Array(perLamp * lamps.length * 3);
+  const geometry = instanced(new PlaneGeometry(1, 1), perLamp * lamps.length + PUFFS + 1);
+  const home = new Float32Array(geometry.instanceCount * 3);
   lamps.forEach(([x, z], lamp) => {
     for (let i = 0; i < perLamp; i += 1) home.set([x, z, i < MOTHS_PER_LAMP ? 1 : 0], (lamp * perLamp + i) * 3);
   });
+  for (let i = 0; i < PUFFS; i += 1) home.set([KETTLE[0], KETTLE[2], 2], (perLamp * lamps.length + i) * 3);
+  home.set([BULB[0], BULB[2], 3], home.length - 3);
   geometry.setAttribute('home', new InstancedBufferAttribute(home, 3));
   const material = new ShaderMaterial({
     uniforms: { time, lamps: outdoors.lamps, drizzle: { value: Number(hasDrizzle) } }, transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending,
     vertexShader: /* glsl */ `
       uniform float lamps, drizzle; attribute vec3 seed, home; uniform float time;
-      varying vec2 vCorner; varying float vLight;
+      varying vec2 vCorner; varying float vLight, vHaze; varying vec3 vTint;
       ${LAMP_LIGHT}
       void main() {
         vCorner = position.xy * 2.;
+        vTint = vec3(1., .69, .38);
+        vHaze = home.z > 1.5 ? 3. : 1.;
         vec3 centre;
         vec4 view;
-        if (home.z > .5) {
+        if (home.z > 2.5) {
+          view = viewMatrix * vec4(home.x, ${BULB[1].toFixed(2)}, home.y, 1.);
+          view.xy += position.xy * .9;
+          vLight = .5 * lamps;
+        } else if (home.z > 1.5) {
+          float rise = fract(seed.y + time * .22);
+          centre = vec3(home.x + .3 * rise + .05 * sin(time * 1.1 + seed.x * 20. + rise * 5.), ${KETTLE[1].toFixed(2)} + rise * .62, home.y + .04 * sin(time * .9 + seed.z * 20.));
+          view = viewMatrix * vec4(centre, 1.);
+          view.xy += position.xy * (.1 + rise * .3);
+          vTint = vec3(1., .93, .84);
+          vLight = .12 * (.35 + .65 * lamps) * smoothstep(0., .15, rise) * (1. - rise);
+        } else if (home.z > .5) {
           float turn = time * (.7 + seed.x) * (seed.y > .5 ? 1. : -1.) + seed.z * 40.;
           float reach = .42 + seed.y * .5 + .16 * sin(time * 1.7 + seed.x * 30.);
           centre = vec3(home.x + cos(turn) * reach, 3.5 + .38 * sin(time * 1.3 + seed.z * 20.), home.y + sin(turn * 1.13) * reach);
           view = viewMatrix * vec4(centre, 1.);
           float beat = .35 + .65 * abs(sin(time * 13. + seed.x * 9.));
           view.xy += position.xy * vec2(.06 * beat, .042);
-          vLight = .75;
+          vLight = .75 * lamps;
         } else {
           float fall = fract(seed.y + time * (.28 + seed.x * .1));
           centre = vec3(home.x + (seed.x - .5) * 8., 5.8 * (1. - fall) + .1, home.y + (seed.z - .5) * 8.);
@@ -98,17 +115,16 @@ function makeAir(time: Clock, dropsPerLamp: number, hasDrizzle: boolean) {
           // Never thinner than about a pixel, or distant streaks would shimmer.
           float width = max(.011, -view.z * .0016);
           vLight = lampLight(centre) * .4 * (.011 / width * .6 + .4);
-          vLight *= smoothstep(0., .12, fall) * smoothstep(1., .92, fall) * smoothstep(2., 6., -view.z);
+          vLight *= lamps * drizzle * smoothstep(0., .12, fall) * smoothstep(1., .92, fall) * smoothstep(2., 6., -view.z);
           view.xyz += along * position.y * .15 + across * position.x * width;
         }
-        vLight *= lamps * (home.z > .5 ? 1. : drizzle);
         gl_Position = projectionMatrix * view;
       }`,
     fragmentShader: /* glsl */ `
-      varying vec2 vCorner; varying float vLight;
+      varying vec2 vCorner; varying float vLight, vHaze; varying vec3 vTint;
       void main() {
-        float soft = max(0., 1. - dot(vCorner, vCorner));
-        gl_FragColor = vec4(vec3(1., .69, .38) * vLight * soft, 1.);
+        float soft = pow(max(0., 1. - dot(vCorner, vCorner)), vHaze);
+        gl_FragColor = vec4(vTint * vLight * soft, 1.);
         ${OUTPUT}
       }`,
   });
@@ -224,7 +240,7 @@ function makeBirds(time: Clock) {
 }
 
 /** Merges parts into one mesh, painting each with a flat colour. Frees the parts. */
-function mergePainted(parts: [BufferGeometry, string][]) {
+export function mergePainted(parts: [BufferGeometry, string][]) {
   const color = new Color();
   for (const [part, paint] of parts) {
     color.set(paint);
@@ -299,6 +315,10 @@ export function PlazaLife({ high, climate, reducedMotion }: { high: boolean; cli
       rotor.current = null;
       hum.stop();
     };
+  }, []);
+  useEffect(() => {
+    const [x, y, z] = KETTLE;
+    return soundscape.hum('kettle', { x, y, z }).stop;
   }, []);
   const time = useMemo<Clock>(() => ({ value: 0 }), []);
   const parts = useMemo(() => ({

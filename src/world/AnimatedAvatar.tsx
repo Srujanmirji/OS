@@ -41,6 +41,11 @@ export type AvatarSample = {
   /** A handle in his right hand, and uneven ground, while he walks through a door. */
   grip?: AvatarPose['grip'];
   groundAt?: AvatarPose['groundAt'];
+  /** A glass he drinks from. */
+  glass?: AvatarPose['glass'];
+  drive?: AvatarPose['drive'];
+  /** A clip held at a point of its own, which wins over the stage's. */
+  held?: Pick<AvatarPose, 'clip' | 'progress'> | null;
   /** Sits down from, and stands up to, the left of the chair. */
   left?: boolean;
 };
@@ -101,7 +106,7 @@ export function AnimatedAvatar({ pose }: { pose: AvatarSample }) {
 
   // Runs once the canvas has placed the body for this frame, so planted feet can be held still.
   useFrame(({ camera }, dt) => {
-    animator.current?.update({ ...stageClip(pose), turn: pose.turn, look: pose.look, reduced: pose.reduced, grip: pose.grip, groundAt: pose.groundAt }, Math.min(dt, 0.25));
+    animator.current?.update({ ...(pose.held ?? stageClip(pose)), turn: pose.turn, look: pose.look, reduced: pose.reduced, grip: pose.grip, glass: pose.glass, drive: pose.drive, groundAt: pose.groundAt }, Math.min(dt, 0.25));
     const footfall = animator.current?.footfall() ?? null;
     if (footfall !== null) soundscape.step(footfall);
     // The camera flies through his head on its way to and from the monitor. Never show the hollow inside.

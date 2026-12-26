@@ -1,7 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import {
-  AdditiveBlending, BackSide, BoxGeometry, CircleGeometry, Color, HalfFloatType,
+  AdditiveBlending, BackSide, BoxGeometry, CircleGeometry, Color, HalfFloatType, IcosahedronGeometry,
   InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, NoBlending, PerspectiveCamera,
   PlaneGeometry, PMREMGenerator, Scene, ShaderMaterial, SphereGeometry, Vector3, WebGLRenderTarget,
 } from 'three';
@@ -22,7 +22,8 @@ const SKY_RADIUS = 130;
 const LANTERN = 3.5;
 
 function makeSky(plain: boolean) {
-  const sky = new Mesh(new SphereGeometry(SKY_RADIUS, 32, 24), new ShaderMaterial({
+  // Each pixel works out its own colour, so twenty flat faces do for a dome. The middle of each is still as far off as the city needs.
+  const sky = new Mesh(new IcosahedronGeometry(SKY_RADIUS * 1.27), new ShaderMaterial({
     side: BackSide, depthWrite: false, fog: false, defines: plain ? {} : { CLOUDS: '' },
     uniforms: { uNoise: air.noise, uTime: air.time, uSky: air.sky },
     vertexShader: `varying vec3 vDirection;
@@ -255,7 +256,7 @@ export function WetStoneMirror() {
   }, [streaks, target]);
 
   useFrame(({ gl, scene, camera }) => {
-    const { ground, tiers: { high: fine, low: coarse } } = wetStone;
+    const { ground, dry, tiers: { high: fine, low: coarse } } = wetStone;
     if (!ground.length || isHeld(gl)) return;
     const { camera: below, direction } = mirror;
     camera.updateMatrixWorld();
@@ -272,7 +273,7 @@ export function WetStoneMirror() {
     const updateShadows = gl.shadowMap.autoUpdate;
     // Streaks and ripples hide the finer leaves and mouldings, which are most of the campus.
     if (fine && coarse) [fine.visible, coarse.visible] = [false, true];
-    for (const mesh of ground) mesh.visible = false;
+    for (const thing of [...ground, ...dry]) thing.visible = false;
     gl.shadowMap.autoUpdate = false;
     gl.setRenderTarget(target);
     gl.clear();
@@ -280,7 +281,7 @@ export function WetStoneMirror() {
     streaks.draw(gl);
     gl.setRenderTarget(previous);
     gl.shadowMap.autoUpdate = updateShadows;
-    for (const mesh of ground) mesh.visible = true;
+    for (const thing of [...ground, ...dry]) thing.visible = true;
     if (fine && coarse) [fine.visible, coarse.visible] = [true, false];
   });
   return null;

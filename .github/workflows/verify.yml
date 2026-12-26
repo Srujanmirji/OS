@@ -23,6 +23,9 @@ jobs:
       - run: node scripts/check-review-props.mjs
       - run: node scripts/check-blender-studio.mjs
       - run: node scripts/check-blender-universe.mjs
+      - run: node scripts/check-street.mjs
+      - run: node scripts/check-chaha.mjs
+      - run: node scripts/check-ride.mjs
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run build

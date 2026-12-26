@@ -1,8 +1,10 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import { DoubleSide, MathUtils, ShaderMaterial } from 'three';
+import type { Mesh } from 'three';
 import type { Crowd } from '../presence/crowd';
 import { soundscape } from '../sound/soundscape';
+import { isHeld } from '../world/drawGate';
 import { air } from './atmosphere';
 import { instanced, makeBird } from './PlazaLife';
 
@@ -58,6 +60,7 @@ export function PlazaAnswer({ crowd, high, paused, reducedMotion }: { crowd: Cro
     flight.material.dispose();
   }, [flight]);
   const age = useRef(Infinity);
+  const birds = useRef<Mesh>(null);
   useEffect(() => {
     if (paused) return;
     const forget = crowd.watch(({ kind }) => {
@@ -72,7 +75,9 @@ export function PlazaAnswer({ crowd, high, paused, reducedMotion }: { crowd: Cro
     };
   }, [crowd, paused, reducedMotion]);
 
-  useFrame((_, delta) => {
+  useFrame(({ gl }, delta) => {
+    // Hidden until a chime, but shown while the picture is held, so that its shader is built with the rest.
+    if (birds.current) birds.current.visible = isHeld(gl) || age.current !== Infinity;
     if (age.current === Infinity) {
       // A panel may have cut the answer short, and no bird may be left hanging in the air.
       flight.since.value = -1;
@@ -90,5 +95,5 @@ export function PlazaAnswer({ crowd, high, paused, reducedMotion }: { crowd: Cro
     flight.since.value = isOver || isStill ? -1 : age.current;
   });
 
-  return <mesh name="Plaza_Flight" geometry={flight.geometry} material={flight.material} frustumCulled={false} />;
+  return <mesh ref={birds} name="Plaza_Flight" geometry={flight.geometry} material={flight.material} frustumCulled={false} />;
 }

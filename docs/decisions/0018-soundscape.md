@@ -18,7 +18,7 @@
 | Company | Concrete | None |
 
 5. **Weather follows Hubballi.** Rain and wind grow with `climate.rain`, and a calm day keeps a faint breeze. Indoors they are quieter and duller. Weather codes from 95 bring distant thunder every 16 to 45 seconds. It is never seen, because the site must not flash. "Always dusk" has the breeze only.
-6. **The drone, the printer and the doors have a place** through `PannerNode`, heard from the camera. The printer's pitch follows the speed of its head. With reduced motion the head stands still and only its fan is heard.
+6. **The drone, the printer, the doors and the chaha stall's kettle have a place** through `PannerNode`, heard from the camera. The printer's pitch follows the speed of its head. With reduced motion the head stands still and only its fan is heard.
 7. **A world that stands still is silent**: while a text panel is open, off screen, or in a hidden tab. Sound carries on when the visitor returns.
 
 ## Consequences

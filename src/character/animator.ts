@@ -45,6 +45,8 @@ const TIP_AHEAD = 0.056;
 const ON_HEEL = 0.008;
 const ON_BALL = 0.004;
 
+type Spot = { x: number; y: number; z: number };
+
 export type AvatarPose = {
   /** Playback state. `clip` null means the velocity blend tree. */
   clip: string | null;
@@ -57,6 +59,13 @@ export type AvatarPose = {
   reduced: boolean;
   /** Something a hand holds, such as a door handle that stands upright. `amount` runs from 0, hanging, to 1, holding. */
   grip?: { hand: 'L' | 'R'; x: number; y: number; z: number; amount: number } | null;
+  /**
+   * A glass a hand holds, by the middle of the glass. `tilt` is how far it leans towards the mouth, in radians, and
+   * `amount` runs from 0, the clip's own arm, to 1, holding. It holds with reduced motion too: that is a still pose.
+   */
+  glass?: { hand: 'L' | 'R'; x: number; y: number; z: number; tilt: number; amount: number } | null;
+  /** World points for his wrists on a handlebar and his ankles on the floor under it, left before right. Goes with a seated clip. */
+  drive?: { wrists: readonly Spot[]; ankles: readonly Spot[] } | null;
   /** Height of the ground at a world point, for a floor that is not level under both feet. */
   groundAt?: ((x: number, z: number) => number) | null;
 };
@@ -87,11 +96,32 @@ type Foot = {
   ankle: Vector3; turnTo: Quaternion; toeTo: Quaternion;
 };
 
-/** Extra curl of each finger joint round a handle, in radians, from the knuckle out. */
-const FINGER_CURL = [0.62, 0.72, 0.45];
+/** Extra curl of each finger's joints round a handle, in radians, from the knuckle out. */
+const HANDLE_CURL = Array.from({ length: 4 }, () => [0.62, 0.72, 0.45]);
+const BAR_CURL = Array.from({ length: 4 }, () => [1.08, 1.08, 1.08]);
+/** A driver leans forward this far, in radians, and lifts his head to look at the road. The handlebar is turned a little to the left. */
+const [DRIVER_LEAN, DRIVER_NOD, BAR_TURN] = [0.24, 0.21, 0.23];
 /** The middle of the palm ahead of the wrist, and beside it, towards the thumb's side of the arm. */
 const PALM_AHEAD = 0.085;
 const PALM_ASIDE = 0.032;
+
+/** The wrist behind the middle of a glass, and beside it, on the palm's side. */
+const GLASS_AHEAD = 0.118;
+const GLASS_ASIDE = 0.052;
+/** Curls that rest each finger, first to little, on a glass 60 mm wide at the top. Fitted to the skin, to about a millimetre. */
+const GLASS_CURL = [[0, 0.57, 0.6], [0.14, 0.59, 0.46], [0.12, 0.34, 0.25], [1.13, 0.41, 0.3]];
+/** The thumb rolls across the palm at its root, then closes joint by joint. */
+const THUMB_ROLL = -0.54;
+const THUMB_CURL = [0.1, 0.18, 0.48];
+/** Radians the hand points inwards with the glass straight ahead of the shoulder, and how much less per metre outwards. */
+const GLASS_INWARD = 0.38;
+const GLASS_OUTWARD = 2.6;
+/** How far above the glass a hand on its way aims, in metres, so that it clears the table the glass stands on. */
+const COMING_OVER = 0.1;
+/** Share of a turn of the hand that the forearm takes, so the wrist does not wring. */
+const FOREARM_TWIST = 0.6;
+/** Usual turn of the hand about the forearm. Half a turn either side of it is out of reach, so the forearm never flips over. */
+const USUAL_ROLL = 1.8;
 
 const X = new Vector3(1, 0, 0);
 const Y = new Vector3(0, 1, 0);
@@ -164,17 +194,28 @@ export function createAnimator(avatar: Object3D, animations: AnimationClip[], ta
     [1, 2, 3].flatMap((joint) => avatar.getObjectByName(`${finger}_0${joint}_${side}`) ?? []));
   const fingersOn = { L: fingersOf('l'), R: fingersOf('r') };
 
+  const thumbOf = (side: 'l' | 'r') => [1, 2, 3].flatMap((joint) => avatar.getObjectByName(`thumb_0${joint}_${side}`) ?? []);
+  const thumbOn = { L: thumbOf('l'), R: thumbOf('r') };
+
   // The mixer skips joints whose sampled value did not change, so layered joints go back to
   // their sampled pose before every update. Otherwise the layers would pile up.
-  const layered = [...Object.values(bones), ...fingersOn.L.flat(), ...fingersOn.R.flat()].map((bone) => ({
+  const layered = [...Object.values(bones), ...fingersOn.L.flat(), ...fingersOn.R.flat(), ...thumbOn.L, ...thumbOn.R].map((bone) => ({
     bone, position: bone.position.clone(), quaternion: bone.quaternion.clone(),
   }));
+  const armJoints = (side: 'L' | 'R') => {
+    const joints = new Set([bones[`arm${side}`], bones[`forearm${side}`], bones[`hand${side}`], ...fingersOn[side].flat(), ...thumbOn[side]]);
+    return layered.filter(({ bone }) => joints.has(bone));
+  };
+  const armOn = { L: armJoints('L'), R: armJoints('R') };
 
   const root = new Vector3();
   const lastRoot = new Vector3();
   const [a, b, c, d, e, f] = Array.from({ length: 6 }, () => new Vector3()) as [Vector3, Vector3, Vector3, Vector3, Vector3, Vector3];
   const [q, r, s] = Array.from({ length: 3 }, () => new Quaternion()) as [Quaternion, Quaternion, Quaternion];
   const heading = new Quaternion();
+  const [ahead, upward, aside] = [new Vector3(), new Vector3(), new Vector3()];
+  const [handTurn, wring] = [new Quaternion(), new Quaternion()];
+  const basis = new Matrix4();
   let started = false;
   let yaw = 0;
   let forward = 0;
@@ -330,6 +371,36 @@ export function createAnimator(avatar: Object3D, animations: AnimationClip[], ta
     toe.quaternion.copy(r.copy(turnTo).invert().multiply(toeTo));
   }
 
+  /** Bends an arm to bring the wrist to `wrist`, or as near as it reaches, with the elbow towards `pole`. Uses up both vectors. */
+  function bendArm(arm: Object3D, forearm: Object3D, hand: Object3D, wrist: Vector3, pole: Vector3) {
+    arm.getWorldPosition(a);
+    const upper = a.distanceTo(forearm.getWorldPosition(b));
+    const lower = b.distanceTo(hand.getWorldPosition(c));
+    e.subVectors(wrist, a);
+    const reach = Math.min(e.length(), (upper + lower) * 0.985);
+    e.normalize();
+    pole.addScaledVector(e, -pole.dot(e)).normalize();
+    const along = clamp((upper * upper + reach * reach - lower * lower) / (2 * reach), -upper, upper);
+    const goal = b.copy(a).addScaledVector(e, along).addScaledVector(pole, Math.sqrt(upper * upper - along * along));
+    const end = c.copy(a).addScaledVector(e, reach);
+    rotate(arm, q.setFromUnitVectors(forearm.getWorldPosition(f).sub(a).normalize(), d.subVectors(goal, a).normalize()));
+    arm.updateWorldMatrix(false, true);
+    rotate(forearm, q.setFromUnitVectors(hand.getWorldPosition(f).sub(goal).normalize(), d.subVectors(end, goal).normalize()));
+    forearm.updateWorldMatrix(false, true);
+  }
+
+  /** Closes the fingers towards the palm, about the line from the little finger's knuckle to the first finger's. */
+  function curlFingers(side: 'L' | 'R', curls: readonly (readonly number[])[], share: number) {
+    const fingers = fingersOn[side];
+    const [first, , , last] = fingers;
+    if (!first?.[0] || !last?.[0]) return;
+    fingers.forEach((finger, nth) => finger.forEach((joint, index) => {
+      e.subVectors(first[0]!.getWorldPosition(a), last[0]!.getWorldPosition(b)).normalize();
+      rotate(joint, q.setFromAxisAngle(e, curls[nth]![index]! * share));
+      joint.updateWorldMatrix(false, true);
+    }));
+  }
+
   /** Bends an arm so that the palm closes on the handle. */
   function holdHandle({ hand: side, x, y, z, amount }: NonNullable<AvatarPose['grip']>) {
     const { chest, [`arm${side}` as const]: arm, [`forearm${side}` as const]: forearm, [`hand${side}` as const]: hand } = bones;
@@ -344,33 +415,87 @@ export function createAnimator(avatar: Object3D, animations: AnimationClip[], ta
     arm.getWorldPosition(a);
     forearm.getWorldPosition(b);
     hand.getWorldPosition(c);
-    const upper = a.distanceTo(b);
-    const lower = b.distanceTo(c);
     // The palm meets the handle, so the wrist stops short of it on the line of the arm.
     e.set(x - a.x, 0, z - a.z).normalize();
     f.set(x, y, z).addScaledVector(e, -PALM_AHEAD).add(d.set(-e.z, 0, e.x).multiplyScalar(mirror * PALM_ASIDE));
     const wrist = f.lerp(c, 1 - amount);
-    e.subVectors(wrist, a);
-    const reach = Math.min(e.length(), (upper + lower) * 0.985);
-    e.normalize();
     // The elbow hangs down and a little out from the body.
-    const elbow = d.set(0.45 * mirror, -1, 0.25).applyQuaternion(heading).lerp(b.sub(a), 1 - amount);
-    elbow.addScaledVector(e, -elbow.dot(e)).normalize();
-    const along = clamp((upper * upper + reach * reach - lower * lower) / (2 * reach), -upper, upper);
-    const goal = b.copy(a).addScaledVector(e, along).addScaledVector(elbow, Math.sqrt(upper * upper - along * along));
-    const end = c.copy(a).addScaledVector(e, reach);
-    rotate(arm, q.setFromUnitVectors(forearm.getWorldPosition(f).sub(a).normalize(), d.subVectors(goal, a).normalize()));
-    arm.updateWorldMatrix(false, true);
-    rotate(forearm, q.setFromUnitVectors(hand.getWorldPosition(f).sub(goal).normalize(), d.subVectors(end, goal).normalize()));
+    bendArm(arm, forearm, hand, wrist, d.set(0.45 * mirror, -1, 0.25).applyQuaternion(heading).lerp(b.sub(a), 1 - amount));
+    curlFingers(side, HANDLE_CURL, mirror * amount);
+  }
+
+  /** The turn from the way a hand points now to `ahead`, with the first finger's side of it `upward`. */
+  function turnOfHand(hand: Object3D, side: 'L' | 'R') {
+    const [index, middle, , little] = fingersOn[side];
+    if (!index?.[0] || !middle?.[0] || !little?.[0]) return handTurn.identity();
+    a.subVectors(middle[0].getWorldPosition(a), hand.getWorldPosition(c)).normalize();
+    b.subVectors(index[0].getWorldPosition(b), little[0].getWorldPosition(c));
+    b.addScaledVector(a, -b.dot(a)).normalize();
+    r.setFromRotationMatrix(basis.makeBasis(a, b, c.crossVectors(a, b))).invert();
+    return handTurn.setFromRotationMatrix(basis.makeBasis(ahead, upward, aside.crossVectors(ahead, upward))).multiply(r);
+  }
+
+  /** Bends an arm so that the hand closes round a glass, from the outer side, and turns the wrist with it. */
+  function holdGlass({ hand: side, x, y, z, tilt, amount }: NonNullable<AvatarPose['glass']>) {
+    const { [`arm${side}` as const]: arm, [`forearm${side}` as const]: forearm, [`hand${side}` as const]: hand } = bones;
+    if (!arm || !forearm || !hand) return;
+    const mirror = side === 'R' ? 1 : -1;
+    // Further out to the side, the hand points straighter ahead.
+    d.set(x, y, z).sub(arm.getWorldPosition(a)).applyQuaternion(r.copy(heading).invert());
+    const inward = GLASS_INWARD - GLASS_OUTWARD * d.x * mirror;
+    ahead.set(-Math.sin(inward) * mirror, 0, -Math.cos(inward)).applyAxisAngle(X, tilt).applyQuaternion(heading);
+    upward.set(0, Math.cos(tilt), Math.sin(tilt)).applyQuaternion(heading);
+    aside.crossVectors(ahead, upward);
+    f.set(x, y, z).addScaledVector(ahead, -GLASS_AHEAD).addScaledVector(aside, mirror * GLASS_ASIDE).addScaledVector(Y, COMING_OVER * (1 - amount));
+    bendArm(arm, forearm, hand, f, d.set(0.45 * mirror, -1, 0.25).applyQuaternion(heading));
+
+    // The forearm rolls with the hand, and the wrist turns the rest of the way.
+    turnOfHand(hand, side);
+    d.subVectors(hand.getWorldPosition(d), forearm.getWorldPosition(e)).normalize();
+    const roll = 2 * Math.atan2(d.x * handTurn.x + d.y * handTurn.y + d.z * handTurn.z, handTurn.w);
+    rotate(forearm, wring.setFromAxisAngle(d, (USUAL_ROLL * mirror + wrapAngle(roll - USUAL_ROLL * mirror)) * FOREARM_TWIST));
     forearm.updateWorldMatrix(false, true);
-    // Fingers close towards the palm, about the line from the little finger's knuckle to the first finger's.
-    const fingers = fingersOn[side];
-    const [first, , , last] = fingers;
-    if (!first?.[0] || !last?.[0]) return;
-    for (const finger of fingers) finger.forEach((joint, index) => {
-      e.subVectors(first[0]!.getWorldPosition(a), last[0]!.getWorldPosition(b)).normalize();
-      rotate(joint, q.setFromAxisAngle(e, FINGER_CURL[index]! * mirror * amount));
+    rotate(hand, turnOfHand(hand, side));
+    hand.updateWorldMatrix(false, true);
+
+    curlFingers(side, GLASS_CURL, mirror);
+    thumbOn[side].forEach((joint, index) => {
+      if (!index) rotate(joint, q.setFromAxisAngle(ahead, THUMB_ROLL * mirror));
+      rotate(joint, q.setFromAxisAngle(upward, THUMB_CURL[index]! * mirror));
       joint.updateWorldMatrix(false, true);
+    });
+    // Eased joint by joint, so the hand comes off the lap in an arc.
+    if (amount >= 1) return;
+    for (const { bone, quaternion } of armOn[side]) bone.quaternion.slerp(quaternion, 1 - amount);
+    arm.updateWorldMatrix(false, true);
+  }
+
+  /** Leans him over a handlebar, with both hands closed on it and his feet flat. */
+  function holdBar({ wrists, ankles }: NonNullable<AvatarPose['drive']>) {
+    const { pelvis, chest, neck, head } = bones;
+    for (const [bone, turn] of [[pelvis, -0.6 * DRIVER_LEAN], [chest, -0.4 * DRIVER_LEAN], [neck, DRIVER_NOD / 2], [head, DRIVER_NOD / 2]] as const) {
+      if (!bone) continue;
+      rotate(bone, about(X, turn));
+      bone.updateWorldMatrix(false, true);
+    }
+    (['L', 'R'] as const).forEach((side, index) => {
+      const mirror = side === 'R' ? 1 : -1;
+      const { [`thigh${side}` as const]: thigh, [`shin${side}` as const]: shin, [`foot${side}` as const]: foot, [`toe${side}` as const]: toe } = bones;
+      if (thigh && shin && foot && toe) {
+        bendArm(thigh, shin, foot, f.copy(ankles[index]!), d.set(0.45 * mirror, 0.7, -1).applyQuaternion(heading));
+        toe.getWorldPosition(a).sub(foot.getWorldPosition(b)).normalize();
+        rotate(foot, q.setFromUnitVectors(a, d.set(0.12 * mirror, -0.45, -1).applyQuaternion(heading).normalize()));
+        foot.updateWorldMatrix(false, true);
+      }
+      const { [`arm${side}` as const]: arm, [`forearm${side}` as const]: forearm, [`hand${side}` as const]: hand } = bones;
+      if (!arm || !forearm || !hand) return;
+      bendArm(arm, forearm, hand, f.copy(wrists[index]!), d.set(0.75 * mirror, -1, 0.1).applyQuaternion(heading));
+      ahead.set(-0.12 * mirror, -0.25, -1).applyQuaternion(heading).normalize();
+      upward.set(-mirror, 0, 0).applyAxisAngle(Y, BAR_TURN).applyQuaternion(heading);
+      upward.addScaledVector(ahead, -upward.dot(ahead)).normalize();
+      rotate(hand, turnOfHand(hand, side));
+      hand.updateWorldMatrix(false, true);
+      curlFingers(side, BAR_CURL, mirror);
     });
   }
 
@@ -581,6 +706,8 @@ export function createAnimator(avatar: Object3D, animations: AnimationClip[], ta
       avatar.updateWorldMatrix(false, true);
       layer(pose, dt);
       if (pose.grip && pose.grip.amount > 0 && !pose.reduced) holdHandle(pose.grip);
+      if (pose.glass && pose.glass.amount > 0) holdGlass(pose.glass);
+      if (pose.drive) holdBar(pose.drive);
     },
     /** How hard a foot came down in the last update, from 0 to 1, or null if none did. */
     footfall: () => landed ? clamp(Math.hypot(forward, right) / HARDEST_STEP, 0, 1) : null,

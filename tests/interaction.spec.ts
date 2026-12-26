@@ -342,6 +342,34 @@ test('a compact plaza keeps its map, Contact, and return path available when its
 test.describe('plaza touch travel', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
 
+  test('an upright phone is asked to turn sideways once, and may say no', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const { studio } = await approachComputer(page);
+    const enter = () => studio.getByRole('button', { name: 'Use computer' }).tap();
+    const movement = studio.getByRole('group', { name: 'Plaza movement area' });
+    const ask = studio.getByText('Turn your phone sideways', { exact: false });
+    await enter();
+    await expect(ask).toBeVisible({ timeout: limit(15000) });
+    await studio.getByRole('button', { name: 'Continue like this' }).tap();
+    await expect(ask).toHaveCount(0);
+    await expect(movement).toBeFocused();
+    await studio.getByRole('button', { name: 'Leave' }).tap();
+    await enter();
+    await expect(movement).toBeVisible({ timeout: limit(15000) });
+    await expect(ask).toHaveCount(0);
+
+    // Turning the phone answers it too.
+    await studio.getByRole('button', { name: 'Leave' }).tap();
+    await page.evaluate(() => sessionStorage.removeItem('srujan.hint.turn.v1'));
+    await enter();
+    await expect(ask).toBeVisible({ timeout: limit(15000) });
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect(ask).toHaveCount(0);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(movement).toBeVisible();
+    await expect(ask).toHaveCount(0);
+  });
+
   test('tapping a facade travels, swiping does not, and building focus returns', async ({ page, context }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const { studio, viewport } = await approachComputer(page);
@@ -387,6 +415,10 @@ test.describe('plaza touch travel', () => {
     await canvas.scrollIntoViewIfNeeded();
     const initialView = await canvas.boundingBox();
     if (!initialView) throw new Error('The reopened plaza does not have a canvas.');
+    // The stall stands before the Institute's wall, at the left edge of a phone. A tap on it goes nowhere.
+    await page.touchscreen.tap(initialView.x + 14, Math.round(initialView.y + initialView.height * 0.415));
+    await page.waitForTimeout(limit(400));
+    await expect(plaza.getByRole('button', { name: 'Travel to Institute' })).not.toHaveAttribute('aria-current');
     await page.touchscreen.tap(
       Math.round(initialView.x + initialView.width / 2),
       Math.round(initialView.y + initialView.height * 0.4),

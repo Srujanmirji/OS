@@ -7,11 +7,11 @@ const AFTER_MOVING_MS = 1800;
 /** `intro` shows itself and fades. `open` was asked for, so it stays until it is closed. */
 type Mode = 'intro' | 'open' | 'closed';
 
-function wasSeen(key: string) {
+export function wasSeen(key: string) {
   try { return sessionStorage.getItem(key) !== null; } catch { return false; }
 }
 
-function markSeen(key: string) {
+export function markSeen(key: string) {
   try { sessionStorage.setItem(key, 'seen'); } catch { /* Blocked storage only means the hint shows again. */ }
 }
 

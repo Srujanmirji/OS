@@ -1,5 +1,6 @@
 import { PLACES } from '../../relay/room';
 import type { Stand } from '../../relay/room';
+import { seatOf } from '../universe/chaha';
 
 export type PlaceName = typeof PLACES[number];
 type Sample = { at: number; place: PlaceName; x: number; z: number; yaw: number };
@@ -11,6 +12,14 @@ export const SEND_EVERY = 125;
 export const DELAY = 240;
 /** Nobody walks this far between two messages. He travelled by the map. */
 const LEAP = 4;
+
+/** Metres a second. Anyone faster is on his way past. */
+const SETTLED = 0.3;
+
+/** Nobody says that he sits. It shows in where he is, so the relay need not know of seats. */
+export function isSeated({ place, x, z, yaw }: Sample, speed: number) {
+  return place === 'plaza' && speed < SETTLED && seatOf(x, z, yaw) !== null;
+}
 
 /** Adds what the relay said. A visitor who stood still sent nothing, so his walk begins now and not when he stopped. */
 export function follow(track: Track, [index, x, z, yaw]: Readonly<Stand>, now: number) {

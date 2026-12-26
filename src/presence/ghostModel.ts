@@ -17,7 +17,7 @@ export function makeGhosts({ motion, triangles, points }: GhostShape) {
   geometry.setIndex(triangles);
   /** x, y, z and heading. */
   const at = new InstancedBufferAttribute(new Float32Array(MOST_GHOSTS * 4), 4).setUsage(DynamicDrawUsage);
-  /** Where in his step he is, how he goes (0 stands, 1 walks, 2 runs), how clear he is, and his colour. */
+  /** Where in his step he is, how he goes (-1 sits, 0 stands, 1 walks, 2 runs), how clear he is, and his colour. */
   const look = new InstancedBufferAttribute(new Float32Array(MOST_GHOSTS * 4), 4).setUsage(DynamicDrawUsage);
   geometry.setAttribute('at', at);
   geometry.setAttribute('look', look);
@@ -35,8 +35,9 @@ export function makeGhosts({ motion, triangles, points }: GhostShape) {
       n += weight * mix(read((first + now) * 2 + 1), read((first + next) * 2 + 1), fract(place));
     }
     void main() {
-      float walks = min(look.y, 1.) - max(look.y - 1., 0.), stands = max(0., 1. - look.y);
+      float walks = min(look.y, 1.) - max(look.y - 1., 0.), stands = max(0., 1. - abs(look.y));
       vec3 p = read(0) * stands, n = read(1) * stands;
+      gait(${1 + WALK_FRAMES + RUN_FRAMES}, 1, p, n, -look.y);
       gait(1, ${WALK_FRAMES}, p, n, walks);
       gait(${1 + WALK_FRAMES}, ${RUN_FRAMES}, p, n, look.y - 1.);
       vHeight = p.y;

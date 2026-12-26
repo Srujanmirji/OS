@@ -9,6 +9,7 @@ import { noteShift } from '../character/movement';
 import type { Input } from '../character/movement';
 import { portfolio } from '../content/portfolio';
 import { ControlsHint, useControlsHint } from '../experience/ControlsHint';
+import { TurnHint } from '../experience/TurnHint';
 import { StudioAsset } from '../world/StudioAsset';
 import type { Quality } from '../preferences/quality';
 import { buildingById } from './buildings';
@@ -24,11 +25,12 @@ import type { BuildingId, UniverseLink } from './buildings';
 
 const UniverseCanvas = lazy(async () => {
   // Signs are painted once, so their font has to be ready first. A failed font falls back to the system face.
-  const fonts = Promise.all(['500', '800'].map((weight) => document.fonts.load(`${weight} 30px Archivo`))).catch(() => []);
+  const fonts = Promise.allSettled(['500 30px Archivo', '800 30px Archivo', '800 30px "Noto Sans Kannada"'].map((font) => document.fonts.load(font)));
   const [canvas] = await Promise.all([import('./UniverseCanvas'), fonts]);
   return canvas;
 });
-const PLAZA = { title: 'The Plaza', label: 'Srujan Universe' };
+/** The label says in English what the Institute says in Kannada. */
+const PLAZA = { title: 'The Plaza', label: 'Hubballi–Dharwad' };
 
 /** Fetches the plaza early. Any failure is reported when the plaza itself opens. */
 export function prepareUniverse(quality: Quality) {
@@ -129,6 +131,14 @@ export function SrujanUniverse({ isLive, meetsVisitors, aura, startsTour, holdsT
   const [cameOut, setCameOut] = useState(false);
   /** The building whose door he is going through, before the room takes over. */
   const [entering, setEntering] = useState<BuildingId | null>(null);
+  /** Whether he can sit down for a chaha here, and how far he is with it. Only the first three keep him busy. */
+  const [isOffered, setOffered] = useState(false);
+  const [chaha, setChaha] = useState<'going' | 'seated' | 'rising' | 'stood' | null>(null);
+  const isAtBench = chaha !== null && chaha !== 'stood';
+  /** Whether he stands at the parked auto, and what he does in it. */
+  const [isAutoNear, setAutoNear] = useState(false);
+  const [ride, setRide] = useState<'waiting' | 'going' | 'out' | null>(null);
+  const isDriving = ride === 'waiting' || ride === 'going';
   const [covering, setCovering] = useState(false);
   /** The place he has just cut to is not drawn yet. */
   const [isHidden, setHidden] = useState(false);
@@ -145,7 +155,21 @@ export function SrujanUniverse({ isLive, meetsVisitors, aura, startsTour, holdsT
   const [status, setStatus] = useState<'loading' | 'ready' | 'fallback'>('loading');
   const [artFailed, setArtFailed] = useState(false);
   const noteArtFailure = useCallback(() => setArtFailed(true), []);
-  const link = useMemo<UniverseLink>(() => ({ destination: null, entrance: null, covering: () => setCovering(true), entered: (walk) => finish.current(walk), spot: setSpot, near: setNear, arrived: setArrival, tour: null, toured: () => next.current(), pick: null }), []);
+  const link = useMemo<UniverseLink>(() => ({ destination: null, entrance: null, covering: () => setCovering(true), entered: (walk) => finish.current(walk), spot: setSpot, near: setNear, arrived: setArrival, tour: null, toured: () => next.current(), pick: null,
+    bench: null,
+    offered: (value) => {
+      setOffered(value);
+      if (!value) setChaha((now) => now === 'stood' ? null : now);
+    },
+    auto: null,
+    autoOffered: (value) => {
+      setAutoNear(value);
+      if (!value) setRide((now) => now === 'out' ? null : now);
+    },
+    leftAuto: () => setRide((now) => now && 'out'),
+    // The canvas may say so a moment after the visitor got up again.
+    sat: (state) => setChaha((now) => now === null || (state === 'seated' && now !== 'going') ? now : state),
+  }), []);
 
   const city = useLiveCity(isLive);
   const { crowd, others } = useCrowd(meetsVisitors && status === 'ready' && !paused);
@@ -186,9 +210,14 @@ export function SrujanUniverse({ isLive, meetsVisitors, aura, startsTour, holdsT
     setArrival(null);
     setInside(null);
     setEntering(null);
+    link.bench = link.auto = null;
+    setOffered(false);
+    setChaha(null);
+    setAutoNear(false);
+    setRide(null);
     setTour(null);
     setStatus('fallback');
-  }, [release]);
+  }, [link, release]);
 
   useEffect(() => {
     viewport.current?.focus({ preventScroll: true });
@@ -240,7 +269,11 @@ export function SrujanUniverse({ isLive, meetsVisitors, aura, startsTour, holdsT
     }
     setEntering(null);
     setCovering(false);
-    link.entrance = null;
+    setOffered(false);
+    setChaha(null);
+    setAutoNear(false);
+    setRide(null);
+    link.entrance = link.bench = link.auto = null;
     link.destination = { id, inside: into, walk: walk && !reducedMotion() };
   }
 
@@ -253,6 +286,41 @@ export function SrujanUniverse({ isLive, meetsVisitors, aura, startsTour, holdsT
     release();
     link.entrance = id;
     setEntering(id);
+    viewport.current?.focus({ preventScroll: true });
+  }
+
+  function sitDown() {
+    release();
+    // What was said on arrival would be read out again when he gets up.
+    setArrival(null);
+    setChaha('going');
+    link.bench = 'sit';
+    viewport.current?.focus({ preventScroll: true });
+  }
+
+  function getUp() {
+    if (!isAtBench || chaha === 'rising') return;
+    setChaha('rising');
+    link.bench = 'rise';
+    viewport.current?.focus({ preventScroll: true });
+  }
+
+  function getIn() {
+    release();
+    setArrival(null);
+    setRide('waiting');
+    link.auto = 'drive';
+    viewport.current?.focus({ preventScroll: true });
+  }
+
+  function steerAuto(goes: boolean) {
+    setRide(goes ? 'going' : 'waiting');
+    link.auto = goes ? 'go' : 'stop';
+  }
+
+  function getOut() {
+    setRide('out');
+    link.auto = 'out';
     viewport.current?.focus({ preventScroll: true });
   }
 
@@ -292,6 +360,11 @@ export function SrujanUniverse({ isLive, meetsVisitors, aura, startsTour, holdsT
   function film(index: number) {
     const { room } = tourStops[index]!;
     release();
+    // The shots cut from place to place, so he is simply beside the bench again.
+    if (isAtBench) link.bench = 'cut';
+    setChaha(null);
+    if (isDriving) link.auto = 'out';
+    setRide(null);
     if (room !== inside) move(room ?? inside!, room !== null);
     setTour(index);
   }
@@ -343,7 +416,7 @@ export function SrujanUniverse({ isLive, meetsVisitors, aura, startsTour, holdsT
   }
 
   function chime() {
-    if (open || paused || entering || isHidden || !crowd.ring() || soundscape.isOn() || hasHinted.current) return;
+    if (open || paused || entering || isDriving || isHidden || !crowd.ring() || soundscape.isOn() || hasHinted.current) return;
     hasHinted.current = true;
     setSaid('silent');
   }
@@ -365,6 +438,16 @@ export function SrujanUniverse({ isLive, meetsVisitors, aura, startsTour, holdsT
       chime();
     } else if (movementKeys.has(event.code)) {
       event.preventDefault();
+      if (isDriving) {
+        // The road is fixed, so left and right have nothing to do.
+        if (event.repeat) return;
+        if (event.code === 'KeyW' || event.code === 'ArrowUp') steerAuto(true);
+        if (event.code === 'KeyS' || event.code === 'ArrowDown') steerAuto(false);
+        return;
+      }
+      // A key still held from the walk there is not a wish to get up.
+      if (isAtBench && chaha !== 'rising' && event.repeat) return;
+      getUp();
       moved();
       input.current.active = true;
       input.current.keys.add(event.code);
@@ -413,7 +496,7 @@ export function SrujanUniverse({ isLive, meetsVisitors, aura, startsTour, holdsT
     drag.current = null;
     if (event.type !== 'pointerup' || event.pointerType !== 'touch' || gesture.moved || paused) return;
     if (Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY) >= TAP_SLOP) return;
-    const building = inside ? null : link.pick?.(event.clientX, event.clientY);
+    const building = inside || isAtBench || isDriving ? null : link.pick?.(event.clientX, event.clientY);
     if (building) travel(building);
   }
 
@@ -448,6 +531,16 @@ export function SrujanUniverse({ isLive, meetsVisitors, aura, startsTour, holdsT
       if (entering && event.key === 'Escape') {
         event.stopPropagation();
         finishEntering(false);
+        return;
+      }
+      if (isAtBench && event.key === 'Escape') {
+        event.stopPropagation();
+        getUp();
+        return;
+      }
+      if (isDriving && event.key === 'Escape') {
+        event.stopPropagation();
+        getOut();
         return;
       }
       if (!open && status === 'ready' && hint.onKey(event)) return;
@@ -497,12 +590,13 @@ export function SrujanUniverse({ isLive, meetsVisitors, aura, startsTour, holdsT
         {status === 'fallback' && (
           <p className="universe-status" role="status">The plaza could not load. Open a building from the map.</p>
         )}
-        {status === 'ready' && !open && (
+        {status === 'ready' && !open && !isDriving && (
           <button type="button" tabIndex={-1} className="studio-stick" aria-label="Move through the plaza"
             onPointerDown={(event) => {
               if (paused || stick.current || entering) return;
               event.preventDefault();
               viewport.current?.focus({ preventScroll: true });
+              getUp();
               moved();
               input.current.active = true;
               event.currentTarget.setPointerCapture(event.pointerId);
@@ -526,10 +620,15 @@ export function SrujanUniverse({ isLive, meetsVisitors, aura, startsTour, holdsT
         )}
         <div className="universe-prompt">
           <p className="visually-hidden" aria-live="polite" aria-atomic="true">
-            {status === 'ready' && tour === null && arrival && (inside ? `Inside ${place.title}.`
-              : arrival === 'plaza' ? `${PLAZA.title}.`
+            {status === 'ready' && tour === null && chaha === 'seated' && 'Seated at the chaha stall with a glass of chaha. Press E to get up.'}
+            {status === 'ready' && tour === null && chaha === 'stood' && 'You are standing by the chaha stall.'}
+            {status === 'ready' && tour === null && isDriving && 'You are in the driver’s seat of the auto. Press W to go, S to stop and E to get out.'}
+            {status === 'ready' && tour === null && ride === 'out' && 'You are standing beside the parked auto.'}
+            {status === 'ready' && tour === null && !chaha && !ride && arrival && (inside ? `Inside ${place.title}.`
+              : arrival === 'plaza' ? `${PLAZA.title}, ${PLAZA.label}.`
                 : near === arrival && (cameOut ? `${PLAZA.title}. You are at the ${buildingById[arrival].title} door.` : `Arrived at ${buildingById[arrival].title}.`))}
           </p>
+          {status === 'ready' && !inside && <p className="visually-hidden">A chaha stall selling tea and a parked auto-rickshaw stand on either side of the path to the Institute.</p>}
           {status === 'ready' && email && <EmailPrompt ref={setPrimary} email={email} />}
           {status === 'ready' && profile && (
             <a ref={setPrimary} className="universe-enter" href={profile.href} target="_blank" rel="noopener noreferrer" onPointerDown={keepWalking}>
@@ -553,7 +652,34 @@ export function SrujanUniverse({ isLive, meetsVisitors, aura, startsTour, holdsT
               <kbd aria-hidden="true">E</kbd>Skip
             </button>
           )}
-          {status === 'ready' && !inside && !entering && !near && (
+          {status === 'ready' && !inside && !entering && !near && isOffered && !isAtBench && (
+            <button ref={setPrimary} type="button" className="universe-enter" disabled={Boolean(open)} onPointerDown={keepWalking} onClick={sitDown}>
+              <kbd aria-hidden="true">E</kbd>Sit for a chaha
+            </button>
+          )}
+          {status === 'ready' && (chaha === 'going' || chaha === 'seated') && (
+            <button ref={setPrimary} type="button" className="universe-enter" onPointerDown={keepWalking} onClick={getUp}>
+              <kbd aria-hidden="true">E</kbd>Get up
+            </button>
+          )}
+          {status === 'ready' && !inside && !entering && !near && isAutoNear && !isOffered && !isAtBench && !isDriving && (reducedMotion()
+            ? <p className="universe-said">The auto stays parked while reduced motion is on.</p>
+            : (
+              <button ref={setPrimary} type="button" className="universe-enter" disabled={Boolean(open)} onPointerDown={keepWalking} onClick={getIn}>
+                <kbd aria-hidden="true">E</kbd>Drive the auto
+              </button>
+            ))}
+          {status === 'ready' && isDriving && (
+            <>
+              <button type="button" className="universe-enter" onPointerDown={keepWalking} onClick={() => steerAuto(ride !== 'going')}>
+                <kbd aria-hidden="true">{ride === 'going' ? 'S' : 'W'}</kbd>{ride === 'going' ? 'Stop' : 'Go'}
+              </button>
+              <button ref={setPrimary} type="button" className="studio-button" onPointerDown={keepWalking} onClick={getOut}>
+                <kbd aria-hidden="true">E</kbd>Get out
+              </button>
+            </>
+          )}
+          {status === 'ready' && !inside && !entering && !near && !isDriving && (
             <button type="button" className="studio-button" disabled={Boolean(open)} onClick={startTour}>60-second tour</button>
           )}
           {status === 'ready' && !inside && !entering && near && (
@@ -561,7 +687,7 @@ export function SrujanUniverse({ isLive, meetsVisitors, aura, startsTour, holdsT
               <kbd aria-hidden="true">E</kbd>Enter {buildingById[near].title}
             </button>
           )}
-          {status === 'ready' && !entering && (
+          {status === 'ready' && !entering && !isDriving && (
             <button type="button" className="studio-button universe-chime" style={{ '--aura': auras[aura]!.css } as CSSProperties}
               disabled={Boolean(open)} onPointerDown={keepWalking} onClick={chime}>
               <kbd aria-hidden="true">C</kbd>Chime
@@ -579,15 +705,25 @@ export function SrujanUniverse({ isLive, meetsVisitors, aura, startsTour, holdsT
             onPause={() => setTourPaused(!isTourPaused)} onNext={nextStop} onEnd={endTour} onReplay={startTour} />
         )}
         {status === 'ready' && !entering && !open && (
-          <CityNote city={isLive && !inside ? city : null} others={others} canChime={!inside && crowd.canChime()} />
+          <CityNote city={isLive && !inside ? city : null} others={others} canChime={!inside && !isDriving && crowd.canChime()} />
         )}
         <PlazaMap ref={map} near={inside ?? near} action={status === 'fallback' ? 'Open' : 'Travel to'} onVisit={visit} />
         {status === 'ready' && (
           <>
             <ControlsHint id="plaza-controls" shown={hint.shown} onToggle={hint.toggle}>
-              <span className="studio-keyboard-hint">WASD or arrows to walk. {!inside && 'Shift to sprint. '}Drag to look. Press E {!inside ? 'at a door' : leaving ? 'to leave' : 'to read'}. Press C to chime.</span>
-              <span className="studio-touch-hint">{inside ? 'Drag the movement pad to walk up to a display.' : 'Tap a building to travel there. Drag the movement pad to walk.'}</span>
+              {isDriving ? (
+                <>
+                  <span className="studio-keyboard-hint">Press W to go, S to stop and E to get out. Drag to look.</span>
+                  <span className="studio-touch-hint">Tap Go and the auto follows the road round the plaza. Drag to look.</span>
+                </>
+              ) : (
+                <>
+                  <span className="studio-keyboard-hint">WASD or arrows to walk. {!inside && 'Shift to sprint. '}Drag to look. Press E {!inside ? 'at a door' : leaving ? 'to leave' : 'to read'}. Press C to chime.</span>
+                  <span className="studio-touch-hint">{inside ? 'Drag the movement pad to walk up to a display.' : 'Tap a building to travel there. Drag the movement pad to walk.'}</span>
+                </>
+              )}
             </ControlsHint>
+            {!inside && !entering && !open && !near && !isOffered && !isAtBench && !isAutoNear && !isDriving && tour === null && <TurnHint onClose={() => viewport.current?.focus({ preventScroll: true })} />}
             {/* The live region above names the place for screen readers. */}
             <p key={place.title} className="place-card" aria-hidden="true"
               onAnimationEnd={({ target, currentTarget }) => { if (target === currentTarget) setIntroduced(place.title); }}><strong>{place.title}</strong><span>{place.label}</span></p>

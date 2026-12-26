@@ -17,7 +17,7 @@ Blue hour after rain, on a real university and business campus. The sky is cool 
 
 **Plaza.** Dark granite slabs with herringbone paths, flush kerbs, granite planters with real mulch and shrubs, benches, bollard lights, bins and bike racks. Keep the round centre with a bronze inlay. **City.** Towers of three or four heights and widths with setbacks, crowns and gaps, 43 m or more from the centre. Fade them with vertex tint and leave the west low for the afterglow.
 
-Orange (`#ff6a00`) belongs to the signs. Lamps are amber. Nothing else on a facade is saturated.
+Orange (`#ff6a00`) belongs to the signs. Lamps are amber. Nothing else on a facade is saturated, except the Institute: the game paints its `Limestone` walls laterite red and hangs a dark red band with the city names above its columns (`src/universe/laterite.ts`, ADR 0023). Its `Limestone trim` stays pale.
 
 ## Fixed by gameplay
 

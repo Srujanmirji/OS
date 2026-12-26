@@ -60,6 +60,9 @@ export function StillShadows({ light }: { light: RefObject<DirectionalLight | nu
       kept.drawing = true;
       kept.map?.dispose();
       kept.map = null;
+      // Drawing may be held right now, and then the next step would keep the old map.
+      shadow.map?.dispose();
+      shadow.map = null;
       shadow.camera.layers.set(STILL_CASTER);
     } else if (kept.drawing && shadow.map) {
       kept.drawing = false;

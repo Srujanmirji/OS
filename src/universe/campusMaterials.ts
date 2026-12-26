@@ -15,6 +15,8 @@ export const wetStone = {
   /** 1 while the mirror pass runs; 0 works out a simpler reflection from the layout. */
   mirrored: { value: 0 },
   ground: [] as Mesh[],
+  /** Things the mirror leaves out, because drawing them twice costs more than their reflection is worth. */
+  dry: new Set<Object3D>(),
   /** The parts of the campus that only one quality draws. The mirror borrows the lighter set. */
   tiers: { high: null as Object3D | null, low: null as Object3D | null },
   /** Height of the drawn ground. The collider is one flat sheet, but the slabs stand over it and the asphalt lies below. */

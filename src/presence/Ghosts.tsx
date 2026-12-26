@@ -6,12 +6,12 @@ import type { Crowd } from './crowd';
 import { makeGhosts, makeTrails, MOST_GHOSTS, TRAIL_POINTS } from './ghostModel';
 import { makeGhostShape } from './ghostShape';
 import type { GhostShape } from './ghostShape';
-import { whereAt } from './track';
+import { isSeated, whereAt } from './track';
 import type { PlaceName } from './track';
 
 type Ghost = {
   x: number; y: number; z: number; yaw: number;
-  /** How far through his step he is, from 0 to 1, how he goes (0 stands, 1 walks, 2 runs), and how clear he is. */
+  /** How far through his step he is, from 0 to 1, how he goes (-1 sits, 0 stands, 1 walks, 2 runs), and how clear he is. */
   step: number; gait: number; shown: number; aura: number;
   /** Where he walked, the newest last, and when. */
   trail: { x: number; y: number; z: number; at: number }[];
@@ -78,12 +78,15 @@ function Figures({ crowd, place, groundAt, reducedMotion, shape }: Props & { sha
         if (moved > LEAP) {
           ghost.trail = [];
           ghost.shown = 0;
+          // One who already sat when he is first seen must not sink into the bench.
+          ghost.gait = isSeated(seen, 0) ? -1 : 0;
         } else {
           const speed = moved / Math.max(dt, 1e-3);
           const running = MathUtils.clamp(ghost.gait - 1, 0, 1);
           ghost.step = (ghost.step + moved / MathUtils.lerp(WALK, RUN, running)) % 1;
-          const gait = MathUtils.clamp(speed / 1.2, 0, 1) + MathUtils.smoothstep(speed, 2.2, 4.2);
-          ghost.gait = reduced ? 0 : MathUtils.damp(ghost.gait, gait, 9, dt);
+          const sits = isSeated(seen, speed);
+          const gait = sits ? -1 : MathUtils.clamp(speed / 1.2, 0, 1) + MathUtils.smoothstep(speed, 2.2, 4.2);
+          ghost.gait = reduced ? -Number(sits) : MathUtils.damp(ghost.gait, gait, 9, dt);
         }
         ghost.aura = crowd.auraOf(id);
         ghost.x = seen.x;

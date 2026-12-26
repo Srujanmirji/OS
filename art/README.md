@@ -31,3 +31,13 @@ The updated room and avatar use the existing Blender build command. The original
 ## Srujan Universe campus
 
 The plaza, four buildings, planting, and skyline are original Blender assets. Rebuild the editable scene and campus GLB with `bash scripts/export-blender-universe.sh`, then run `node scripts/check-blender-universe.mjs`. The export reads the same building footprints and tree positions used by the runtime. [Source, captures, and measurements](../docs/reviews/srujan-universe/u3/README.md)
+
+## Chaha stall, auto and tea seller
+
+These are drawn and painted by the repository's own scripts in `art/source/street/`, without Blender ([ADR 0025](../docs/decisions/0025-street-things.md)). From the repository root:
+
+- `node --no-deprecation art/source/street/build.mjs auto` or `stall`
+- `node art/source/street/seller/build.mjs`, then `node art/source/street/seller/check.mjs`
+- `node scripts/check-street.mjs`
+
+They need Google Chrome on the computer, and download nothing. The stall and the auto use no outside models, photos or scans. The board's letters are drawn with Noto Sans Kannada and Archivo, the fonts the site already ships. The seller is reshaped from the project's own avatar, so its CC0 sources in `studio-manifest.json` are his too; his clothes, kettle and glass are the scripts' own. The number plate is invented and there is no maker's badge.

@@ -22,9 +22,10 @@ export function stepRecentre(state: Recentre, yaw: number, vx: number, vz: numbe
 /**
  * Boom length for this frame. `clear` is the wall on the boom itself and is never exceeded.
  * `beside` is the clearance just either side: it draws the camera in before the wall arrives.
+ * `ahead` is the clearance where he is walking to, which the camera takes in full so that wall never snaps it in.
  */
-export function stepBoom(length: number, clear: number, beside: number, dt: number) {
-  const goal = Math.min(clear, mix(beside, clear, 0.45));
+export function stepBoom(length: number, clear: number, beside: number, dt: number, ahead = clear) {
+  const goal = Math.min(ahead, mix(beside, clear, 0.45), clear);
   return Math.min(clear, damp(length, goal, goal < length ? 9 : 2.6, dt));
 }
 

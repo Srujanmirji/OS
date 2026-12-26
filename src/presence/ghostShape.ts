@@ -1,14 +1,16 @@
 import { AnimationMixer, BufferAttribute, BufferGeometry, DataTexture, FloatType, NearestFilter, RGBAFormat, SkinnedMesh, Vector3 } from 'three';
 import type { AnimationClip, Object3D } from 'three';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
+import { BENCH } from '../universe/chaha';
+import { avatarSeatOffset } from '../world/avatar-fit';
 
 /**
  * The visitor's own figure, melted into one smooth shell, with its walk and run recorded in a texture. A graphics card
- * can then draw a crowd of them at once, each at his own point in the step. Row 0 is standing; the walk and the run follow.
+ * can then draw a crowd of them at once, each at his own point in the step. Row 0 is standing; the walk, the run and sitting follow.
  */
 export const WALK_FRAMES = 16;
 export const RUN_FRAMES = 14;
-const FRAMES = 1 + WALK_FRAMES + RUN_FRAMES;
+const FRAMES = 1 + WALK_FRAMES + RUN_FRAMES + 1;
 /** Points closer than this become one. Folds, straps and the shirt over the skin all melt together. */
 const MELT = 0.021;
 /** A texture this wide works everywhere. */
@@ -138,10 +140,13 @@ export async function makeGhostShape(scene: Object3D, animations: AnimationClip[
   // Two rows for each frame: where the points are, and which way they face.
   const texels = new Float32Array(points.length * FRAMES * 2 * 4);
   let row = 0;
-  for (const [name, frames] of [['Idle', 1], ['Walk', WALK_FRAMES], ['Run', RUN_FRAMES]] as const) {
+  for (const [name, frames] of [['Idle', 1], ['Walk', WALK_FRAMES], ['Run', RUN_FRAMES], ['SitDownLeft', 1]] as const) {
     const clip = animations.find((one) => one.name === name);
     if (!clip) throw new Error(`The avatar has no ${name} clip.`);
-    let start = 0;
+    const isSitting = name === 'SitDownLeft';
+    const lift = isSitting ? avatarSeatOffset(1, BENCH.top) : 0;
+    // The end of the clip. A whole 1 would wrap round to its beginning.
+    let start = isSitting ? 0.999 : 0;
     let furthest = -Infinity;
     // Both gaits begin with the left foot furthest ahead, so one can pass into the other in mid-step.
     for (let i = 0; frames > 1 && i < 24; i += 1) {
@@ -159,7 +164,7 @@ export async function makeGhostShape(scene: Object3D, animations: AnimationClip[
       for (let i = 0; i < points.length; i += 1) {
         const [here, facing] = [(row * points.length + i) * 4, ((row + 1) * points.length + i) * 4];
         for (let axis = 0; axis < 3; axis += 1) {
-          texels[here + axis] = positions[i * 3 + axis]!;
+          texels[here + axis] = positions[i * 3 + axis]! + (axis === 1 ? lift : 0);
           texels[facing + axis] = normals.getComponent(i, axis);
         }
       }

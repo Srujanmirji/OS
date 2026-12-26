@@ -2,7 +2,8 @@ import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
 import { CapsuleCollider, CuboidCollider, Physics, RigidBody, useBeforePhysicsStep, useRapier } from '@react-three/rapier';
 import type { RapierCollider, RapierRigidBody } from '@react-three/rapier';
 import { Suspense, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Box3, CanvasTexture, Raycaster, Vector2, Vector3 } from 'three';
+import type { RefObject } from 'react';
+import { Box3, CanvasTexture, Matrix4, Ray, Raycaster, Vector2, Vector3 } from 'three';
 import type { Group, PerspectiveCamera } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -11,7 +12,7 @@ import lowCampusUrl from '../../art/exports/universe/campus-v2-low.glb?url';
 import colliderBoxes from '../../art/exports/universe/campus-colliders.json';
 import { boomLift, ROOMY, runningFov, stepBoom, stepRecentre, swingAside } from '../character/followCamera';
 import {
-  damp, facingGoal, INDOOR_WEIGHT, PLAZA_SPEED, PLAZA_WEIGHT, plazaPace, SPRINT_SPEED, STROLL_SPEED, stepFacing, stepPace, stepSpring, turnThrottle, isNewCommand,
+  damp, facingGoal, INDOOR_WEIGHT, mix, PLAZA_SPEED, PLAZA_WEIGHT, plazaPace, SPRINT_SPEED, STROLL_SPEED, stepFacing, stepPace, stepSpring, turnThrottle, isNewCommand, wrapAngle,
 } from '../character/locomotion';
 import { createMotionState, movementInput, stepCapsule, wantsRun } from '../character/movement';
 import type { Input } from '../character/movement';
@@ -24,18 +25,24 @@ import type { City } from './useLiveCity';
 import type { Crowd } from '../presence/crowd';
 import { Ghosts } from '../presence/Ghosts';
 import { Rings } from '../presence/Rings';
+import { whereAt } from '../presence/track';
 import { makeTourCamera } from './tourCamera';
+import { BENCH, offerSeat, seatOf, settledAt, sitMoment, startRising, startSitting } from './chaha';
+import type { Glass, SeatId, Visit } from './chaha';
+import { ChahaGlass } from './ChahaSeat';
 import { Effects, PLAZA_LOOK, ROOM_LOOK } from '../world/Effects';
 import { Grade } from '../world/grade';
 import { StudioQuality } from '../world/StudioQuality';
 import type { Quality } from '../preferences/quality';
-import { AVATAR_FRAME } from '../world/avatar-fit';
+import { AVATAR_FRAME, avatarSeatOffset } from '../world/avatar-fit';
 import { CAPSULE_CENTER, CAPSULE_HALF_SEGMENT, CAPSULE_RADIUS, STEP } from '../world/room';
 import type { Point } from '../world/room';
 import { buildingById, buildings, doorstep, lamps, nearestDoor, planting } from './buildings';
 import type { Building, BuildingId, UniverseLink } from './buildings';
 import { breeze, campusMapUrls, applyFinishes } from './campusTextures';
 import { wetStone } from './campusMaterials';
+import { ANKLES, autoAt, besideAuto, drive, DRIVER, DRIVER_DROP, inAuto, offerAuto, parked, WRISTS } from './ride';
+import type { Auto } from './ride';
 import { Dusk, WetStoneMirror } from './Dusk';
 import { DaylightContext, daylightOf } from './interiors/daylight';
 import { arrivalPoint, interiors, Room, ROOM_FLOOR, RoomFloor, spotAt } from './interiors';
@@ -47,7 +54,9 @@ import { PlazaAnswer } from './PlazaAnswer';
 import { PlazaLife } from './PlazaLife';
 import { Ears } from '../sound/Ears';
 import { soundscape } from '../sound/soundscape';
-import { makeSign } from './sign';
+import { Signs } from './Signs';
+import { AUTO, street } from './street';
+import { StreetArrival, StreetLife } from './StreetLife';
 
 /** Buildings he has been in since the page opened. */
 const visited = new Set<BuildingId>();
@@ -57,6 +66,13 @@ const CAMERA_SHOULDER = 0.62;
 // Portrait screens stand far enough back to fit a whole sign, and look lower, lifting the avatar above the controls.
 const PORTRAIT_DISTANCE = 7.1;
 const PORTRAIT_AIM_DROP = 0.6;
+/** At the chaha bench, close enough to see the glass. */
+const SEAT_DISTANCE = 2.6;
+const PORTRAIT_SEAT_DISTANCE = 3.4;
+/** How far the view sinks with him as he sits. */
+const SEAT_DROP = 0.4;
+/** Nobody is offered a seat from farther off than this, so nothing need be worked out. */
+const NEAR_BENCH = 4;
 const ROOM_CAMERA_DISTANCE = 3.4;
 const ROOM_AIM_DROP = 0.42;
 // Keeps the feet above the plaza map.
@@ -78,13 +94,13 @@ const LONGEST_FRAME = 0.25;
 /** This far out from a front, he stands outside its collider. */
 const CLEAR_OF_WALL = 0.45;
 const SPAWN: Point = [0, 0, 4];
+/** Behind the auto he drives, far and high enough to see the road over its hood, and a little to its left, short of the sign that hangs over the Workshop path. */
+const [RIDE_DISTANCE, RIDE_HEIGHT, RIDE_ASIDE] = [5.2, 1.7, 0.3];
 const SIGNPOST: Point = [-6.9, 0, -3.6];
 // The camera's sphere cast starts 1.45 m up. Boxes that end below it stop the visitor but never jerk the view in.
 const SLIM_HALF_HEIGHT = 0.6;
 /** Planters, benches, bollards, bins, trees, shrubs, the signpost and the bike rack, written by the campus build. */
 const obstacles = colliderBoxes as unknown as { position: Point; half: Point; yaw: number }[];
-// Finger plates on the post, in the order of the buildings. The lowest hangs above the follow camera.
-const BOARD_HEIGHTS = [3.93, 3.52, 3.11, 2.7];
 const palette = { ground: '#323f35', plaza: '#4a4740', path: '#3f3c38', door: '#ff6a00', glass: '#ffd29a' };
 
 function Roof({ building }: { building: Building }) {
@@ -161,19 +177,6 @@ function BuildingCollider({ building }: { building: Building }) {
     <RigidBody type="fixed" colliders={false} position={building.position} rotation={[0, building.facing, 0]}>
       <CuboidCollider args={[width / 2, height / 2, depth / 2]} position={[0, height / 2, 0]} />
     </RigidBody>
-  );
-}
-
-function BuildingSign({ building }: { building: Building }) {
-  const sign = useMemo(() => makeSign(building.title, building.label), [building]);
-  useEffect(() => () => sign.dispose(), [sign]);
-  return (
-    <group position={building.position} rotation={[0, building.facing, 0]}>
-      <mesh position={[0, 3.39, building.size[2] / 2 + 0.37]}>
-        <planeGeometry args={[3.2, 1]} />
-        <meshBasicMaterial map={sign} toneMapped={false} fog={false} />
-      </mesh>
-    </group>
   );
 }
 
@@ -264,29 +267,7 @@ function GreyboxCampus() {
   );
 }
 
-function Signpost() {
-  const boards = useMemo(() => buildings.map((building) => ({ building, texture: makeSign(building.title, building.label) })), []);
-  useEffect(() => () => boards.forEach(({ texture }) => texture.dispose()), [boards]);
-  return (
-    <group name="Plaza_Signpost" position={SIGNPOST}>
-      {boards.map(({ building, texture }, index) => {
-        const [x, , z] = building.position;
-        return (
-          <group key={building.id} position={[0, BOARD_HEIGHTS[index] ?? 0, 0]} rotation={[0, Math.atan2(x, z) - Math.PI / 2, 0]}>
-            {[0, Math.PI].map((turn) => (
-              <mesh key={turn} position={[0.72, 0, turn ? -0.028 : 0.028]} rotation={[0, turn, 0]}>
-                <planeGeometry args={[1.2, 0.375]} />
-                <meshBasicMaterial map={texture} toneMapped={false} fog={false} />
-              </mesh>
-            ))}
-          </group>
-        );
-      })}
-    </group>
-  );
-}
-
-function GroundColliders() {
+function GroundColliders({ autoBox }: { autoBox: RefObject<RapierCollider | null> }) {
   return (
     <RigidBody type="fixed" colliders={false}>
       <CuboidCollider args={[WORLD_EDGE, 0.1, WORLD_EDGE]} position={[0, -0.1, 0]} />
@@ -299,8 +280,8 @@ function GroundColliders() {
       {lamps.map(([x, z]) => (
         <CuboidCollider key={`lamp ${x},${z}`} args={[0.09, SLIM_HALF_HEIGHT, 0.09]} position={[x, SLIM_HALF_HEIGHT, z]} />
       ))}
-      {obstacles.map(({ position, half, yaw }, index) => (
-        <CuboidCollider key={`obstacle ${index}`} args={half} position={position} rotation={[0, yaw, 0]} />
+      {[...obstacles, ...street].map(({ position, half, yaw }, index) => (
+        <CuboidCollider key={`obstacle ${index}`} ref={position === AUTO.position ? autoBox : undefined} args={half} position={position} rotation={[0, yaw, 0]} />
       ))}
     </RigidBody>
   );
@@ -339,6 +320,7 @@ function BuildingPicker({ link }: { link: UniverseLink }) {
     const raycaster = new Raycaster();
     const point = new Vector2();
     const intersection = new Vector3();
+    const ray = new Ray();
     const targets = buildings.map((building) => {
       const [width, height, depth] = building.size;
       const [x, y, z] = building.position;
@@ -351,6 +333,12 @@ function BuildingPicker({ link }: { link: UniverseLink }) {
         ),
       };
     });
+
+    // Each box in its own frame, where its sides line up with the axes.
+    const blockers = street.map(({ position, half, yaw }) => ({
+      toBox: new Matrix4().makeRotationY(yaw).setPosition(...position).invert(),
+      bounds: new Box3(new Vector3(...half).negate(), new Vector3(...half)),
+    }));
 
     link.pick = (x, y) => {
       const bounds = gl.domElement.getBoundingClientRect();
@@ -366,6 +354,10 @@ function BuildingPicker({ link }: { link: UniverseLink }) {
         if (next >= distance) continue;
         nearest = target.id;
         distance = next;
+      }
+      for (const { toBox, bounds: box } of blockers) {
+        const hit = ray.copy(raycaster.ray).applyMatrix4(toBox).intersectBox(box, intersection);
+        if (hit && ray.origin.distanceToSquared(hit) < distance) return null;
       }
       return nearest;
     };
@@ -425,8 +417,17 @@ function glance(into: Vector3, near: BuildingId | null, room: BuildingId | null,
   return true;
 }
 
-function Player({ input, link, crowd, softShadow, reducedMotion }: {
-  input: Input; link: UniverseLink; crowd: Crowd; softShadow: boolean; reducedMotion: () => boolean;
+/** The seats at the bench that others are on now. */
+function takenSeats(crowd: Crowd): SeatId[] {
+  const now = performance.now();
+  return [...crowd.people.values()].flatMap((track) => {
+    const at = whereAt(track, now);
+    return (at?.place === 'plaza' && seatOf(at.x, at.z, at.yaw)) || [];
+  });
+}
+
+function Player({ input, link, crowd, glass, auto, autoBox, softShadow, reducedMotion }: {
+  input: Input; link: UniverseLink; crowd: Crowd; glass: RefObject<Glass | null>; auto: RefObject<Auto>; autoBox: RefObject<RapierCollider | null>; softShadow: boolean; reducedMotion: () => boolean;
 }) {
   const body = useRef<RapierRigidBody>(null);
   const capsule = useRef<RapierCollider>(null);
@@ -446,6 +447,12 @@ function Player({ input, link, crowd, softShadow, reducedMotion }: {
   const passage = useRef<{ plan: Passage; time: number; told: Phase; isFree: boolean; open: number } | null>(null);
   /** Seconds into the last steps after arriving in a room, or null. */
   const walkIn = useRef<number | null>(null);
+  /** The seat he can take from where he stands. */
+  const offer = useRef<SeatId | null>(null);
+  /** A sit at the chaha bench that is under way. Like a passage, it moves the body. */
+  const sitting = useRef<{ visit: Visit; time: number; isTold: boolean; isOver: boolean } | null>(null);
+  /** The auto's door he stands at, and later the one he got in by. */
+  const autoDoor = useRef<1 | -1 | null>(null);
   const stage = useMemo(() => ({ camera: makeEntranceCamera(), spill: makeSpill(), at: new Vector3(), grip: new Vector3(), door: new Vector3(),
     /** World position of the handle on a door that is `open`. */
     hold(id: BuildingId, door: SwingDoor, open: number) {
@@ -460,7 +467,7 @@ function Player({ input, link, crowd, softShadow, reducedMotion }: {
     const still = { value: 0, speed: 0 };
     return {
       target: new Vector3(), goal: new Vector3(), direction: new Vector3(), look: new Vector3(), sphere: new rapier.Ball(CAMERA_RADIUS),
-      x: still, y: still, z: still, boom: CAMERA_DISTANCE, fov: FOV, swing: 0, recentre: { yaw: 0, wait: 0 },
+      x: still, y: still, z: still, boom: CAMERA_DISTANCE, seat: 0, fov: FOV, swing: 0, ride: 0, course: 0, recentre: { yaw: 0, wait: 0 },
     };
   }, [rapier]);
 
@@ -485,6 +492,18 @@ function Player({ input, link, crowd, softShadow, reducedMotion }: {
     passage.current = { plan, time, told: 'approach', isFree: false, open: plan.kind === 'leave' ? 1 : 0 };
     pose.current.groundAt = (x, z) => treadAt(doors[plan.id], toLocal(plan.id, x, z).z, wetStone.heightAt(x, z));
   }, []);
+  const endSitting = useCallback(() => {
+    sitting.current = glass.current = null;
+    pose.current.held = pose.current.glass = null;
+  }, [glass]);
+  useEffect(() => endSitting, [endSitting]);
+  /** Puts the auto back at its stand with nobody in it. */
+  const endRide = useCallback(() => {
+    if (!auto.current.isDriven) return;
+    Object.assign(auto.current, { ...parked(), isShown: auto.current.isShown });
+    pose.current.held = pose.current.drive = null;
+  }, [auto]);
+  useEffect(() => endRide, [endRide]);
   useEffect(() => () => {
     endPassage();
     stage.spill.dispose();
@@ -511,8 +530,11 @@ function Player({ input, link, crowd, softShadow, reducedMotion }: {
       const building = buildingById[id];
       // Without the walk he is simply there, and the door is all there is to hear. A tour cuts from place to place.
       if (!walk && !link.tour && inside !== Boolean(room.current)) soundscape.door('open', null);
-      link.destination = link.entrance = null;
+      link.destination = link.entrance = link.bench = link.auto = null;
       endPassage();
+      endSitting();
+      endRide();
+      offer.current = autoDoor.current = null;
       walkIn.current = inside && walk ? 0 : null;
       const [x, floor, z] = inside ? arrivalPoint(interiors[id]) : doorstep(building);
       const y = floor + CAPSULE_CENTER + CONTROLLER_GAP;
@@ -543,6 +565,18 @@ function Player({ input, link, crowd, softShadow, reducedMotion }: {
       return;
     }
 
+    if (sitting.current) {
+      player.setNextKinematicTranslation(stage.at);
+      // Only now is the body sure to stand where he does.
+      if (sitting.current.isOver) endSitting();
+      return;
+    }
+
+    if (auto.current.isDriven) {
+      player.setNextKinematicTranslation(stage.at);
+      return;
+    }
+
     // With the view swung aside, a new command means what is on screen. A held key keeps its heading.
     const asked = movementInput({ ...input, yaw: 0 });
     if (input.active && isNewCommand(command.current, asked)) faceView();
@@ -568,7 +602,118 @@ function Player({ input, link, crowd, softShadow, reducedMotion }: {
       near.current = door;
       link.near(door);
     }
+    const seat = Math.hypot(x - BENCH.x, z - BENCH.z) < NEAR_BENCH ? offerSeat({ x, z }, takenSeats(crowd), offer.current !== null) : null;
+    if (Boolean(seat) !== Boolean(offer.current)) link.offered(seat !== null);
+    offer.current = seat;
+    const side = !seat && auto.current.isShown ? offerAuto(x, z, autoDoor.current !== null) : null;
+    if (Boolean(side) !== Boolean(autoDoor.current)) link.autoOffered(side !== null);
+    autoDoor.current = side;
   });
+
+  /** Does what the page asked of the bench. */
+  function answerBench(p: Vector3, speed: number, reduced: boolean) {
+    const asked = link.bench;
+    link.bench = null;
+    const now = sitting.current;
+    if (asked === 'sit') {
+      // The page already thinks he stands once he is over, so asking again starts a new sit.
+      if (now && !now.isOver) return;
+      if (!offer.current) {
+        link.sat('stood');
+        return;
+      }
+      endPassage();
+      const visit = startSitting(offer.current, { x: p.x, z: p.z, yaw: facing.current.yaw, speed: Math.min(speed, PLAZA_SPEED) });
+      sitting.current = { visit, time: 0, isTold: false, isOver: false };
+      motion.current = createMotionState();
+      effort.current = { striding: 0, sprint: 0 };
+      command.current = { x: 0, z: 0 };
+      if (reduced) snapCamera.current = true;
+    } else if (asked && !now) {
+      // Asked before the sit began: he never left his feet.
+      link.sat('stood');
+    } else if (asked && now) {
+      now.visit = startRising(now.visit, now.time);
+      if (asked === 'cut') now.time = Infinity;
+      if (asked === 'cut' || reduced) snapCamera.current = true;
+    }
+  }
+
+  /** Moves him, his glass and what the page knows along the sit that is under way. */
+  function stepSitting(now: NonNullable<typeof sitting.current>, p: Vector3, seconds: number, reduced: boolean) {
+    now.time += seconds;
+    // Should he want motion again, he is long seated.
+    if (reduced && now.visit.leaveAt === null) now.time = Math.max(now.time, settledAt(now.visit));
+    const moment = sitMoment(now.visit, now.time, reduced);
+    p.set(moment.x, p.y, moment.z);
+    stage.at.copy(p);
+    facing.current = { yaw: wrapAngle(moment.yaw), rate: 0 };
+    pose.current.held = moment.sit > 0 ? { clip: moment.clip, progress: moment.sit } : null;
+    pose.current.glass = glass.current = moment.glass;
+    now.isOver = moment.over;
+    if (!now.isTold && moment.phase === 'drink') {
+      now.isTold = true;
+      link.sat('seated');
+    }
+    if (moment.over) link.sat('stood');
+    return moment;
+  }
+
+  /** He stands by the parked auto at once, on the side he got in by. */
+  function getOut(p: Vector3) {
+    const { x, z } = besideAuto(autoDoor.current ?? 1);
+    endRide();
+    // The way the parked auto points, as when he got in, wherever the ride ended.
+    facing.current = { yaw: wrapAngle(AUTO.yaw + Math.PI), rate: 0 };
+    input.yaw = facing.current.yaw;
+    stage.at.set(x, p.y, z);
+    // The drawn body is left behind for now, so that this counts as a cut and not as a walk.
+    body.current?.setTranslation(stage.at, true);
+    snapCamera.current = true;
+    link.leftAuto();
+  }
+
+  /** Does what the page asked of the auto. */
+  function answerAuto(p: Vector3, reduced: boolean) {
+    const asked = link.auto;
+    link.auto = null;
+    const now = auto.current;
+    if (asked === 'drive') {
+      if (now.isDriven) return;
+      if (!autoDoor.current || !now.isShown || reduced || sitting.current) {
+        link.leftAuto();
+        return;
+      }
+      endPassage();
+      now.isDriven = true;
+      motion.current = createMotionState();
+      effort.current = { striding: 0, sprint: 0 };
+      command.current = { x: 0, z: 0 };
+      view.course = autoAt(0).yaw;
+      input.yaw = wrapAngle(view.course + Math.PI - RIDE_ASIDE);
+      view.swing = 0;
+      snapCamera.current = true;
+    } else if (asked === 'out') {
+      if (now.isDriven) getOut(p);
+    } else now.isGoing = now.isDriven && asked === 'go';
+  }
+
+  /** Moves the auto along its road, with him at the handlebar and the view behind them. */
+  function stepRide(p: Vector3, seconds: number, dt: number) {
+    drive(auto.current, seconds);
+    const place = autoAt(auto.current.at);
+    const seat = inAuto(place, DRIVER);
+    p.set(seat.x, p.y, seat.z);
+    stage.at.copy(p);
+    facing.current = { yaw: wrapAngle(place.yaw + Math.PI), rate: 0 };
+    pose.current.held = { clip: 'SeatedIdle', progress: 0 };
+    pose.current.drive = { wrists: WRISTS.map((at) => inAuto(place, at)), ankles: ANKLES.map((at) => inAuto(place, at)) };
+    // The view turns with the auto, a little behind it. That is not a drag, so the recentring must not see one.
+    const turn = wrapAngle(place.yaw - view.course) * (1 - Math.exp(-3 * dt));
+    view.course += turn;
+    input.yaw += turn;
+    view.recentre = { ...view.recentre, yaw: view.recentre.yaw + turn };
+  }
 
   /** Keeps the camera over his shoulder, looking at `goal`. */
   function follow(camera: PerspectiveCamera, goal: Vector3, dt: number, reduced: boolean) {
@@ -605,11 +750,12 @@ function Player({ input, link, crowd, softShadow, reducedMotion }: {
       camera.fov = fov;
       camera.updateProjectionMatrix();
     }
-    const shoulder = portrait && !room.current ? 0 : CAMERA_SHOULDER * Math.min(1, aspect);
-    const back = room.current ? ROOM_CAMERA_DISTANCE : portrait ? PORTRAIT_DISTANCE : CAMERA_DISTANCE;
+    const shoulder = (portrait && !room.current) || view.ride ? 0 : CAMERA_SHOULDER * Math.min(1, aspect);
+    const back = room.current ? ROOM_CAMERA_DISTANCE : view.ride ? RIDE_DISTANCE
+      : portrait ? mix(PORTRAIT_DISTANCE, PORTRAIT_SEAT_DISTANCE, view.seat) : mix(CAMERA_DISTANCE, SEAT_DISTANCE, view.seat);
     const sin = Math.sin(input.yaw);
     const cos = Math.cos(input.yaw);
-    view.direction.set(sin * back + cos * shoulder, 0.8, cos * back - sin * shoulder);
+    view.direction.set(sin * back + cos * shoulder, view.ride ? RIDE_HEIGHT : 0.8, cos * back - sin * shoulder);
     const reach = view.direction.length();
     view.direction.divideScalar(reach);
     const clearance = (turn: number) => {
@@ -617,7 +763,9 @@ function Player({ input, link, crowd, softShadow, reducedMotion }: {
       const [c, s] = [Math.cos(turn), Math.sin(turn)];
       const hit = world.castShape(
         view.target, { x: 0, y: 0, z: 0, w: 1 }, { x: x * c + z * s, y, z: z * c - x * s }, view.sphere,
-        0, reach, true, undefined, undefined, capsule.current ?? undefined, player, isWide,
+        0, reach, true, undefined, undefined, capsule.current ?? undefined, player,
+        // The view starts inside the auto he drives, and its solid box stays at the stand.
+        (collider) => isWide(collider) && !(view.ride && collider.handle === autoBox.current?.handle),
       );
       return hit ? Math.max(0.1, hit.time_of_impact - 0.04) : reach;
     };
@@ -630,7 +778,9 @@ function Player({ input, link, crowd, softShadow, reducedMotion }: {
     const clear = clearance(view.swing);
     view.boom = snapCamera.current || reduced ? clear
       // Once it has moved aside there is always a wall next to it, which is no reason to creep closer.
-      : stepBoom(view.boom, clear, swing ? clear : Math.min(clearance(0.3), clearance(-0.3)), dt);
+      : stepBoom(view.boom, clear, swing ? clear : Math.min(clearance(0.3), clearance(-0.3)), dt,
+        // Walking sideways behind something outdoors, start closing in before its edge arrives.
+        swing || room.current ? clear : clearance(0.3 * (vx * cos - vz * sin) / PLAZA_SPEED));
     view.direction.applyAxisAngle(UP, view.swing);
     const lift = boomLift(view.boom);
     camera.position.copy(view.target).addScaledVector(view.direction, view.boom);
@@ -673,6 +823,10 @@ function Player({ input, link, crowd, softShadow, reducedMotion }: {
         stage.camera.begin(camera as PerspectiveCamera, id, momentOf(plan, 0, footing.current));
       } else link.entered(false);
     }
+    // As of the last picture: travelling by the map ends a ride before this runs.
+    const wasDriving = view.ride === 1;
+    if (link.auto) answerAuto(p, reduced);
+    if (auto.current.isDriven && reduced) getOut(p);
     // Physics also glides the drawn body across a teleport, so put it where it is going until it lands.
     const lands = player.translation();
     const inTransit = p.distanceTo(lands) > TELEPORT_GAP;
@@ -729,15 +883,32 @@ function Player({ input, link, crowd, softShadow, reducedMotion }: {
         if (now.phase === 'done') endPassage();
       }
     }
-    if (!run || run.isFree) {
+    if (link.bench) answerBench(p, speed, reduced);
+    const sit = sitting.current && !sitting.current.isOver
+      ? stepSitting(sitting.current, p, isHeld(gl) ? 0 : Math.min(frameDelta, LONGEST_FRAME), reduced) : null;
+    if (sitting.current && !sit) p.copy(stage.at);
+    if (sit) goal.copy(p);
+    const isDriving = auto.current.isDriven;
+    view.ride = isDriving ? 1 : 0;
+    if (isDriving) {
+      stepRide(p, isHeld(gl) ? 0 : Math.min(frameDelta, LONGEST_FRAME), dt);
+      goal.copy(p);
+    }
+    const isClose = sit && sit.sit > 0 && sitting.current!.visit.leaveAt === null ? 1 : 0;
+    view.seat = reduced || snapCamera.current ? isClose : damp(view.seat, isClose, 2.4, dt);
+    goal.y -= SEAT_DROP * view.seat;
+    if (sitting.current) footing.current = damp(footing.current, wetStone.heightAt(p.x, p.z), 16, dt);
+    else if (!isDriving && (!run || run.isFree)) {
       facing.current = stepFacing(facing.current, facingGoal(facing.current.yaw, vx, vz, way.x, way.z), speed, turnDelta);
       // The body drifts a centimetre within its gap as it walks, so stand him on the ground itself.
       const ground = room.current ? ROOM_FLOOR : wetStone.heightAt(p.x, p.z);
       footing.current = snapCamera.current || Math.abs(ground - footing.current) > 1 ? ground : damp(footing.current, ground, 16, dt);
     }
     avatar.rotation.y = facing.current.yaw;
-    avatar.position.y = footing.current - p.y;
-    if (!inTransit) crowd.stand(room.current ?? 'plaza', p.x, p.z, facing.current.yaw);
+    // The bench stands at height 0, which is not quite the height of the slabs under his feet.
+    avatar.position.y = isDriving ? DRIVER_DROP - p.y : footing.current - p.y + (sit ? avatarSeatOffset(sit.sit, BENCH.top - footing.current) : 0);
+    // Others see no auto drive, so to them he waits where he got in.
+    if (!inTransit && !isDriving) crowd.stand(room.current ?? 'plaza', p.x, p.z, facing.current.yaw);
     const { tour } = link;
     if (tour) {
       if (!tour.isPaused && !isHeld(gl)) tour.at += Math.min(frameDelta, LONGEST_FRAME);
@@ -755,8 +926,10 @@ function Player({ input, link, crowd, softShadow, reducedMotion }: {
     const [sin, cos] = [Math.sin(input.yaw), Math.cos(input.yaw)];
 
     const sample = pose.current;
-    sample.reduced = reduced;
-    sample.look = glance(view.look, near.current, room.current, spot.current)
+    // Getting in and out are cuts, so he does not fade between sitting and standing.
+    sample.reduced = reduced || wasDriving !== isDriving;
+    // Over his glass he looks straight ahead.
+    sample.look = sitting.current || isDriving ? null : glance(view.look, near.current, room.current, spot.current)
       && view.look.distanceTo(p) < GLANCE_RANGE ? view.look
       : view.look.set(p.x - sin * 8 + way.x * 6, p.y + 0.6, p.z - cos * 8 + way.z * 6);
   }, AVATAR_FRAME.body);
@@ -813,6 +986,9 @@ export default function UniverseCanvas({ input, link, city, crowd, others, insid
 }) {
   const high = quality === 'high';
   const isLate = usePatience();
+  const glass = useRef<Glass | null>(null);
+  const auto = useRef(parked());
+  const autoBox = useRef<RapierCollider>(null);
   const daylight = useMemo(() => daylightOf(city.climate), [city.climate]);
   const { rain, wet, hasThunder } = city.climate;
   useEffect(() => soundscape.setWeather({ rain, wet, hasThunder }), [rain, wet, hasThunder]);
@@ -831,12 +1007,14 @@ export default function UniverseCanvas({ input, link, city, crowd, others, insid
       <Suspense fallback={null}>
         <Physics timeStep={STEP} colliders={false} updatePriority={AVATAR_FRAME.physics}>
           {!isLate && <HoldScene><CampusArrival high={high} /><AvatarArrival /></HoldScene>}
-          <GroundColliders />
+          {!isLate && <HoldScene><StreetArrival high={high} /></HoldScene>}
+          <GroundColliders autoBox={autoBox} />
           <RoomFloor high={high} />
           <group visible={!inside}>
-            <Signpost />
+            <Signs post={SIGNPOST} />
+            <StudioAsset fallback={null} onFailure={() => undefined}><StreetLife high={high} auto={auto} reducedMotion={reducedMotion} /></StudioAsset>
+            <ChahaGlass glass={glass} />
             {buildings.map((building) => <BuildingCollider key={building.id} building={building} />)}
-            {buildings.map((building) => <BuildingSign key={building.id} building={building} />)}
             <StudioAsset fallback={<GreyboxCampus />} onFailure={onArtFailure}>
               <CampusArt high={high} reducedMotion={reducedMotion} />
               {city.activity && <ActivityTower activity={city.activity} reducedMotion={reducedMotion} />}
@@ -848,7 +1026,7 @@ export default function UniverseCanvas({ input, link, city, crowd, others, insid
           <DaylightContext value={daylight}>
             {inside && <Room key={inside} id={inside} high={high} reducedMotion={reducedMotion} onFailure={onRoomFailure} />}
           </DaylightContext>
-          <Player input={input} link={link} crowd={crowd} softShadow={!high} reducedMotion={reducedMotion} />
+          <Player input={input} link={link} crowd={crowd} glass={glass} auto={auto} autoBox={autoBox} softShadow={!high} reducedMotion={reducedMotion} />
           <StudioAsset fallback={null} onFailure={() => undefined}>
             <Suspense fallback={null}>
               <Ghosts crowd={crowd} others={others} place={inside ?? 'plaza'} groundAt={inside ? roomFloor : plazaGround} reducedMotion={reducedMotion} />

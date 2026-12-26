@@ -610,3 +610,7 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
   - PASS: All 128 browser tests, typecheck, lint, build, the kit check and 9 asset and content checks (2026-12-27, Chrome on this PC).
   - PASS: Text contrast is at least 4.5:1, except the large bold role line, which is 4.4:1 at 1024 px wide (large text needs 3:1).
   - OPEN: Not tried on a real phone.
+- [x] About, Projects, Resume, Contact, the project pages and the missing page match the home page (ADR 0027).
+  - PASS: Typecheck, lint, build, the kit check and 9 asset and content checks. No sideways scroll at 320, 375, 844 and 1280 px, visible focus at every Tab stop, and measured text contrast of at least 4.8:1 (2026-12-27).
+  - OPEN: The full browser run passed 127 of 128. `tests/chaha.spec.ts:140` stopped short on a walk, then passed 10 of 10 on its own. The cause is not known.
+  - OPEN: Not tried on a real phone.

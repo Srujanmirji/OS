@@ -607,3 +607,6 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 
 - [x] New first screen, studio card and work cards from the owner's picture (ADR 0027). Lora Bold added under its open licence.
 - [x] The home pictures and the link preview were taken again for the new layout.
+  - PASS: All 128 browser tests, typecheck, lint, build, the kit check and 9 asset and content checks (2026-12-27, Chrome on this PC).
+  - PASS: Text contrast is at least 4.5:1, except the large bold role line, which is 4.4:1 at 1024 px wide (large text needs 3:1).
+  - OPEN: Not tried on a real phone.

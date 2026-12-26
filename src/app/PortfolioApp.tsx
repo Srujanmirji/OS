@@ -5,23 +5,18 @@ import { resolveRoute } from './routes';
 import type { Route } from './routes';
 import { Arrow } from './Arrow';
 import { Landing } from './Landing';
-
-const destinations = [
-  { href: '/about', label: 'About', page: 'about' },
-  { href: '/projects', label: 'Projects', page: 'projects' },
-  { href: '/resume', label: 'Resume', page: 'resume' },
-  { href: '/contact', label: 'Contact', page: 'contact' },
-] as const;
+import plazaWide from './hero/plaza-wide.webp';
+import { currentMark, places } from './places';
+import { SiteHeader } from './SiteHeader';
 
 function QuickAccess({ route }: { route: Route }) {
-  const section = route.page === 'project' ? 'projects' : route.page;
   return (
     <nav id="quick-access" aria-labelledby="quick-access-title" tabIndex={-1}>
       <h2 id="quick-access-title">Quick Access</h2>
       <ul>
-        {destinations.map(({ href, label, page }) => (
+        {places.map(({ href, label, page }) => (
           <li key={href}>
-            <a href={href} aria-current={section === page ? (route.page === 'project' ? 'location' : 'page') : undefined}>
+            <a href={href} aria-current={currentMark(route.page, page)}>
               {label}
               <Arrow />
             </a>
@@ -63,20 +58,18 @@ function pageTitle(route: Route): string {
     return portfolio.projects.find(({ slug }) => slug === route.slug)?.title ?? 'Page unavailable';
   }
 
-  return destinations.find(({ page }) => page === route.page)?.label ?? 'Page unavailable';
+  return places.find(({ page }) => page === route.page)?.label ?? 'Page unavailable';
 }
 
 export function PortfolioApp({ route = resolveRoute(window.location.pathname) }: { route?: Route }) {
   if (route.page === 'landing') return <Landing />;
   return (
-    <div className="site-frame">
+    <div className="inner-page">
       <title>{`${pageTitle(route)} | SRUJAN OS`}</title>
+      <img className="page-scene" src={plazaWide} alt="" />
       <a className="skip-link" href="#main-content">Skip to content</a>
-      <header className="site-header">
-        <a className="wordmark" href="/" aria-label="SRUJAN OS home">SRUJAN OS</a>
-        <a className="header-link" href="/resume" aria-current={route.page === 'resume' ? 'page' : undefined}>Resume</a>
-      </header>
-      <div className="portfolio-grid" data-page={route.page}>
+      <SiteHeader current={route.page} />
+      <div className="site-frame portfolio-grid" data-page={route.page}>
         <main id="main-content" tabIndex={-1}>
           <Page route={route} />
         </main>

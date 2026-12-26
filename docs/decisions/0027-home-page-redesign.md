@@ -1,6 +1,6 @@
 # ADR 0027: Home page redesign
 
-Date: 2026-12-27. Status: built from the owner's picture, waiting for the owner.
+Date: 2026-12-27. Status: home page live since 2026-12-26 (PR 31). The other pages are built, not live yet.
 
 The owner sent a picture and asked for the home page to look like it. It replaces the landing layout and wording in ADR 0010.
 
@@ -10,3 +10,7 @@ The owner sent a picture and asked for the home page to look like it. It replace
 - **Cards:** About, Projects, Resume and Contact. The section fills one screen, so a jump to it does not download the 3D studio.
 
 Different from the picture: no Hubballi and Dharwad names (removed in PR 29), no invented buildings, and pictures of the real plaza instead of a drawn one. The short bio moved off the home page and stays on About.
+
+## The other pages
+
+The owner then asked for About, Projects, Resume and Contact to match. They share the top bar, the serif headings, the dusk street behind the title and rounded cards. The signs and panels inside the 3D world keep the wide sans letters.

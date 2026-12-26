@@ -111,3 +111,16 @@ for (const [width, height] of [[390, 844], [320, 568], [820, 1180], [1280, 720]]
     expect(heavy).toEqual([]);
   });
 }
+
+test('the top bar marks the page he is on and its phone menu reaches the others', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/projects/vajra');
+  const projects = page.getByRole('navigation', { name: 'Pages' }).getByRole('link', { name: 'Projects' });
+  await expect(projects).toHaveAttribute('aria-current', 'location');
+  await projects.click();
+  await expect(projects).toHaveAttribute('aria-current', 'page');
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.locator('summary[aria-label="Menu"]').click();
+  await page.getByRole('navigation', { name: 'Menu' }).getByRole('link', { name: 'Contact' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Contact' })).toBeVisible();
+});

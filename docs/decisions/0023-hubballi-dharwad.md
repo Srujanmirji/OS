@@ -1,6 +1,6 @@
 # ADR 0023 — Hubballi–Dharwad: a place nobody else can copy
 
-**Status:** Proposed. First written on 2026-12-26 and revised the same day, after its positions, sightlines and dates were checked. Phase 1 is built, and the owner approved it on 2026-12-26 after seeing its pictures. Phase 2 is built as changed by [ADR 0024](0024-chaha-seat-and-auto.md), and waits for the owner to see its pictures. Phases 3 and 4 are not started.
+**Status:** Proposed. First written on 2026-12-26 and revised the same day, after its positions, sightlines and dates were checked. Phase 1 is built, and the owner approved it on 2026-12-26 after seeing its pictures. Phase 2 is built as changed by [ADR 0024](0024-chaha-seat-and-auto.md), and the owner chose to keep the auto after seeing its pictures. The owner approved the word on the board the same day. Phases 3 and 4 are not started.
 
 ## Goal
 
@@ -11,7 +11,7 @@ The plaza should be unmistakably Hubballi–Dharwad from the first picture, on a
 1. **One phase at a time** (`AGENTS.md`). A phase starts when the one before it has passed its checks and the owner has seen it.
 2. **Measure first.** High was last recorded at 361,057 triangles and 131 draws a frame (`TASKS.md`, campus v2), over the 300,000 triangles in `docs/12-PERFORMANCE.md`. Record draws and triangles on High and Low before the first edit. Low may not end above its own baseline, except for the 54 draws and 105,200 triangles the owner allowed Phase 2 on 2026-12-26. High may grow only by what a phase allows, and `TASKS.md` says by how much.
 3. **The campus file is full.** `campus-v2.glb` has about 17 KB left of 3.5 MB, and Blender is not on this PC. New things are drawn in the browser, from simple shapes merged into one mesh, as `mergePainted` does in `PlazaLife.tsx`.
-4. **New props stay out of the wet mirror and cast no live shadow.** They get a painted ground shade. Only the stall's bulb and the diyas may be mirrored.
+4. **New props stay out of the wet mirror and cast no live shadow.** They get a painted ground shade. **Changed since:** on High they are in the shadow picture that is drawn once, and the tea seller, who moves, casts a live one. Only the stall's bulb and the diyas may be mirrored.
 5. **`Always dusk` never shows a festival.** Tests run in that mode.
 6. Reduced motion stops everything that moves. Nothing flashes. What the world says in Kannada or by a picture is also said in text outside the canvas.
 7. No real shop, temple, bus or college names, logos or idols. Unconfirmed facts are left out.
@@ -47,7 +47,7 @@ The plaza should be unmistakably Hubballi–Dharwad from the first picture, on a
 
 **Built differently from the list below:** the auto stands at (4.8, 0, −14), turned −35°, on the other side of the path, because the stall hid it at (−8.5, −17). *Chaha* stands beside ಚಹಾ on the board, not below it, so both can be larger on a low board. Walking behind the stall made the camera jump 1.06 m in one frame, so outdoors it now also looks towards where he walks and closes in early.
 
-- **Stall:** centre **(−5.5, 0, −14)**, 2.4 m wide, 1.8 m deep, at most 2.5 m high, facing the plaza. Its right edge is at x = −4.3, clear of the Institute's sign, door and columns. A computer sees all of it on arrival and a phone about half. Counter, sloped awning, kettle, glasses, one warm bulb that follows `air.lamps`, and slow steam. The board says **ಚಹಾ**, with *Chaha* below it, the local word. Nobody stands behind the counter.
+- **Stall:** centre **(−5.5, 0, −14)**, 2.4 m wide, 1.8 m deep, at most 2.5 m high, facing the plaza. Its right edge is at x = −4.3, clear of the Institute's sign, door and columns. A computer sees all of it on arrival and a phone about half. Counter, sloped awning, kettle, glasses, one warm bulb that follows `air.lamps`, and slow steam. The board says **ಚಹಾ**, with *Chaha* below it, the local word. **Changed on 2026-12-26:** the owner asked for somebody to serve the tea, so a seller now pours chaha behind the counter ([ADR 0025](0025-street-things.md)).
 - **Auto:** one, parked, centre **(−8.5, 0, −17)**, turned about 35°. Black, with a thin yellow band low down, as in the one photo found of autos at Hubballi station. An invented number, no maker's badge, no engine sound.
 - **Colliders:** one box each, in `GroundColliders`. The stall's covers its whole awning, so the camera never passes through the cloth. `campus-colliders.json` is not touched.
 - **Sound:** a quiet `'kettle'` hum near the stall. `mixer.ts` needs its own branch for it, or it is silent.

@@ -4,7 +4,7 @@ import type { Browser, Page } from '@playwright/test';
 import deployment from '../vercel.json' with { type: 'json' };
 import { AURAS, hear, isWelcome, join, leave, newNote, PULSE_GAP, readStand, RING_GAP, TOGETHER } from '../relay/room';
 import type { Peer, Stand } from '../relay/room';
-import { street } from '../src/universe/street';
+import { AUTO, STALL } from '../src/universe/street';
 import { DELAY, follow, whereAt } from '../src/presence/track';
 import type { Track } from '../src/presence/track';
 import { QUALITY_STORAGE_KEY } from '../src/preferences/quality';
@@ -217,7 +217,7 @@ test('the stall and the auto stop him where they stand', async ({ browser, baseU
     await page.waitForTimeout(limit(3000));
     await page.keyboard.up(key);
   }
-  for (const { position: [x, , z], half, yaw } of street) {
+  for (const { position: [x, , z], half, yaw } of [STALL, AUTO]) {
     const gaps = relay.heard.map((stand) => {
       const [dx, dz] = [stand[X]! - x, stand[Z]! - z];
       return Math.max(Math.abs(dx * Math.cos(yaw) - dz * Math.sin(yaw)) - half[0], Math.abs(dx * Math.sin(yaw) + dz * Math.cos(yaw)) - half[2]);

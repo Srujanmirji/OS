@@ -71,6 +71,18 @@ export type UniverseLink = {
   spot: (spot: string | null) => void;
   near: (id: BuildingId | null) => void;
   arrived: (id: BuildingId) => void;
+  /** What the page asks of the chaha bench: sit down, get up, or be beside it at once. */
+  bench: 'sit' | 'rise' | 'cut' | null;
+  /** He stands where he can sit down. */
+  offered: (isOffered: boolean) => void;
+  /** He has his glass, or he is on his feet again. */
+  sat: (state: 'seated' | 'stood') => void;
+  /** What the page asks of the auto. Getting out is always at once, and leaves the auto and him at its stand. */
+  auto: 'drive' | 'go' | 'stop' | 'out' | null;
+  /** He stands at one of the parked auto's doors. */
+  autoOffered: (isOffered: boolean) => void;
+  /** He is out of the auto, whether or not the page asked. */
+  leftAuto: () => void;
   /** The shot of the guided tour being filmed. It has the camera to itself. */
   tour: TourShot | null;
   /** That shot has run its time. */

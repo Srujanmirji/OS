@@ -571,14 +571,24 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - [x] Record the Hubballi–Dharwad architecture decision and phased implementation blueprint in [ADR 0023](docs/decisions/0023-hubballi-dharwad.md).
 - [x] Revise the plan after checking its positions, sightlines and dates. The lake and moving autos are left out.
 - [x] Phase 1: The Institute in laterite red, with ಹುಬ್ಬಳ್ಳಿ and ಧಾರವಾಡ across its front, and the live city called Hubballi–Dharwad.
-- [ ] Phase 2: A chaha stall by the Institute path and one parked auto. Built on 2026-12-26; it stays unticked until the owner recognises the auto from its two pictures and approves the board.
+- [x] Phase 2: A chaha stall by the Institute path and one parked auto. Built on 2026-12-26; the owner recognised the auto from its two pictures the same day, so it is kept, and approved the word on the board.
   - PASS: Arrival cost, headless Chrome with hardware WebGL: High 139 to 143 draws and 360,601 to 363,429 triangles. Low 50 to 54 draws and 102,197 to 105,009 triangles, inside the owner's limit of 54 and 105,200. Only 191 triangles are left on Low for the bench of step 2.
   - PASS: Download grows by 3,260 bytes of gzipped script and style, and 684 bytes of font.
   - PASS: Types, lint, the nine asset checks, the kit check and all 107 browser tests. The walking and tap tests fail when the two boxes are taken out.
   - PASS: Walking behind the stall moved the camera 1.06 m in one frame. It now looks ahead outdoors, and the largest step was 0.25 m in a 21 ms frame. Sprinting, and on a phone, the largest step was 0.33 m, and walking past the older buildings is unchanged. Turning the view by dragging can still move it about 1 m in a frame beside the auto, as it already did beside the older buildings (up to 1.18 m).
   - PASS: Three independent reviews found parts that floated, a bulb that did not light and a ground shade too faint to see. These are fixed and checked in new pictures at dusk, noon and night on High, and dusk on Low.
   - OPEN: The auto's back is still very dark at night, and its number plate does not dim. The kettle's sound was tested but not listened to. Frame rate, a physical phone, Safari and Firefox were not tested.
-- [ ] After Phase 2, if the owner agrees: sit at the stall and drink a chaha, then other visitors seen sitting, then a ride in the auto. Planned in [ADR 0024](docs/decisions/0024-chaha-seat-and-auto.md); nothing is built.
+- [x] Sit at the stall and drink a chaha, and see other visitors sitting ([ADR 0024](docs/decisions/0024-chaha-seat-and-auto.md), steps 2 and 3). Built on 2026-12-26. The relay did not change.
+  - PASS: Arrival on Low with the realistic stall, auto, seller and bench, headless Chrome with hardware WebGL: 52 draws and 104,199 triangles upright at noon, dusk and night, inside the owner's limit of 54 and 105,200. High 124 draws and 372,989 triangles.
+  - OPEN: A phone held sideways sees more of the plaza: 54 draws and 105,443 triangles, 243 (0.2%) over the limit. It was 63 draws before all the plaza signs became one shape.
+  - PASS: Fixed after review: Sit and then Get up before the next picture left the page stuck, and the message about turning the phone covered the Sit, Get up and Enter buttons. Both have a test, and the first one fails when the fault is put back.
+  - PASS: Types, lint, the asset checks, the walking check and all 117 browser tests on the final build. In a film taken frame by frame, his hand closes on the glass without passing through it.
+  - OPEN: A physical phone, Safari, Firefox, a screen reader and the frame rate were not tested.
+- [x] A ride in the auto for one person, with Go, Stop and Get out ([ADR 0026](docs/decisions/0026-shared-auto.md), step 2).
+  - PASS: The road clears everything solid by 0.35 m or more on the way out and all round (`scripts/check-ride.mjs`). The arrival view costs the same as before: 52 draws and 104,199 triangles on an upright phone, 54 and 105,443 sideways, 124 and 372,989 on High. Types, lint, the asset checks and all 122 browser tests pass. A film of a full lap was looked at.
+  - MEASURED: While driving, up to 145 draws and 471,000 triangles on High, and 53 draws and 107,000 triangles on an upright phone.
+  - OPEN: The hood mostly hides him unless the view is dragged. The wheels do not spin. A physical phone, Safari, Firefox, a screen reader and the frame rate were not tested.
+- [ ] Two passengers in the auto. The owner must first accept shared play and a relay update.
 - [ ] Phase 3: Kannada shop boards and an indoor map of Hubballi–Dharwad.
 - [ ] Phase 4: Colour day and Deepavali on confirmed 2027 dates, ready by mid-March.
 - PASS — The owner confirmed the spelling of ಹುಬ್ಬಳ್ಳಿ and ಧಾರವಾಡ and approved the red Institute (2026-12-26).

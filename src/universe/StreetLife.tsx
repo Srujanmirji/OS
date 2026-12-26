@@ -1,255 +1,227 @@
-import { useEffect, useMemo } from 'react';
-import {
-  BoxGeometry, CanvasTexture, CylinderGeometry, ExtrudeGeometry, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry,
-  Shape, SphereGeometry, SRGBColorSpace, TorusGeometry, Vector3,
-} from 'three';
-import type { BufferGeometry, Group } from 'three';
-import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { air } from './atmosphere';
+import { useFrame, useLoader, useThree } from '@react-three/fiber';
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { RefObject } from 'react';
+import { PlaneGeometry, SkinnedMesh, Sphere, Vector3 } from 'three';
+import type { Group, Material, Mesh, Object3D, Texture } from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { isHeld, useHoldFor } from '../world/drawGate';
+import { PictureLoader } from '../world/PictureLoader';
 import { wetStone } from './campusMaterials';
-import { mergePainted } from './PlazaLife';
-import { AUTO, BULB, KETTLE, STALL } from './street';
+import { moveSeller, SELLER_BONES } from './sellerMotion';
+import type { SellerBones } from './sellerMotion';
+import { MOVING_CASTER, still, STILL_CASTER } from './shadowLayers';
+import { autoAt, inAuto } from './ride';
+import type { Auto } from './ride';
+import { AUTO, STALL } from './street';
+import { makeShade, makeStreetGlass, makeStreetMaterial } from './streetMaterial';
 
-type Painted = [BufferGeometry, string];
+// The site allows no data: files, so even the smallest one must stay a file.
+const files = import.meta.glob<string>('../../art/exports/universe/street/*.{glb,webp}', { eager: true, query: '?url&no-inline', import: 'default' });
+const file = (name: string) => {
+  const url = files[`../../art/exports/universe/street/${name}`];
+  if (!url) throw new Error(`The street has no ${name}.`);
+  return url;
+};
+const readMeshopt = (loader: GLTFLoader) => { loader.setMeshoptDecoder(MeshoptDecoder); };
 
-const box = (width: number, height: number, depth: number, x: number, y: number, z: number, tilt = 0) =>
-  new BoxGeometry(width, height, depth).rotateX(tilt).translate(x, y, z);
-/** A round upright, `top` and `foot` being its radii. Without ends where nobody can see them. */
-const post = (top: number, foot: number, height: number, sides: number, x: number, y: number, z: number, open = false) =>
-  new CylinderGeometry(top, foot, height, sides, 1, open).translate(x, y, z);
+/** In the order their pictures are listed below. */
+const THINGS = ['auto', 'stall', 'seller'] as const;
+const models = ['auto.glb', 'auto-glass.glb', 'stall.glb', 'stall-glass.glb', 'seller.glb'].map(file);
+/** Relief and roughness only pay off beside reflections, so Low has one picture for each thing, with its shading in it. */
+const kindsFor = (high: boolean) => (high ? ['d', 'arm', 'n'] : ['low']);
+const picturesFor = (high: boolean) => THINGS.flatMap((name) => kindsFor(high).map((kind) => file(`${name}-${kind}.webp`)));
 
-/** A slab cut to an outline. `bevel` takes its edges off. The outline is seen from the side, as pairs of z and y, unless it is `across`. */
-function slab(outline: [number, number][], thickness: number, middle: number, across = false, bevel = 0) {
-  const shape = new Shape();
-  outline.forEach(([a, b], index) => (index ? shape.lineTo(a, b) : shape.moveTo(a, b)));
-  const depth = thickness - bevel * 2;
-  const cut = new ExtrudeGeometry(shape, { depth, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelOffset: -bevel, bevelSegments: 1 }).translate(0, 0, -depth / 2);
-  if (!across) cut.rotateY(-Math.PI / 2);
-  // The other parts are indexed, and only alike parts can be merged.
-  const indexed = mergeVertices(across ? cut.translate(0, 0, middle) : cut.translate(middle, 0, 0));
-  cut.dispose();
-  return indexed;
+function useStreet(high: boolean) {
+  useLoader.preload(GLTFLoader, models, readMeshopt);
+  const pictures = useMemo(() => picturesFor(high), [high]);
+  useLoader.preload(PictureLoader, pictures);
+  return { gltfs: useLoader(GLTFLoader, models, readMeshopt), pictures: useLoader(PictureLoader, pictures) };
 }
 
-/** A cart with a counter, a stove, two shelves and a sloped cloth roof. */
-function makeStall() {
-  const [wood, teal, steel, brass] = ['#4a3222', '#1f5c5a', '#8b8f92', '#b98a45'];
-  const kettle = { x: KETTLE[0] - STALL.position[0], y: 1.16, z: KETTLE[2] - STALL.position[2] };
-  const stripes = Array.from({ length: 8 }, (_, index): Painted[] => {
-    const x = -1.05 + index * 0.3, paint = index % 2 ? '#e8dcc0' : '#a8342a';
-    return [[box(0.3, 0.025, 1.84, x, 2.2, 0, 0.11), paint], [box(0.3, 0.17, 0.02, x, 2.02, 0.92), paint]];
-  }).flat();
-  const planks = Array.from({ length: 6 }, (_, index): Painted => [box(0.38, 0.8, 0.03, -0.95 + index * 0.38, 0.53, 0.8), index % 2 ? teal : '#256864']);
-  const jars = [-0.85, -0.55, -0.25, 0.05, 0.35, 0.65, 0.95].flatMap((x, index): Painted[] => [
-    [post(0.085, 0.085, 0.2, 7, x, 1.53, -0.68, true), ['#c98a3c', '#d9b98a', '#8a4a26', '#e0c9a0'][index % 4]!],
-    [post(0.07, 0.07, 0.05, 7, x, 1.655, -0.68), index % 2 ? '#a8342a' : '#d2622a'],
-  ]);
-  // Seven glasses of chaha: the milk tea, and the clear rim over it.
-  const glasses = [[0.1, 0.6], [0.23, 0.62], [0.36, 0.59], [0.17, 0.48], [0.3, 0.47], [0.56, 0.6], [0.62, 0.48]].flatMap(([x, z]): Painted[] => [
-    [post(0.034, 0.028, 0.075, 6, x!, 1.0175, z!), '#a9652f'],
-    [post(0.036, 0.035, 0.02, 6, x!, 1.065, z!, true), '#d9cbb4'],
-  ]);
-  return mergePainted([
-    ...stripes, ...planks, ...jars, ...glasses,
-    // Four legs, the board over the awning, the back wall and its shelves.
-    [box(1.8, 0.41, 0.03, 0, 2.295, 0.93), wood],
-    ...[[-1.12, 0.84, 2.1], [1.12, 0.84, 2.1], [-1.12, -0.84, 2.28], [1.12, -0.84, 2.28]].map(([x, z, height]): Painted => [box(0.07, height!, 0.07, x!, height! / 2, z!), wood]),
-    [box(2.24, 1.9, 0.04, 0, 1.15, -0.84), '#2c4a48'],
-    [box(2.16, 0.03, 0.26, 0, 1.415, -0.7), wood],
-    [box(2.16, 0.03, 0.26, 0, 1.86, -0.7), wood],
-    ...[-0.8, -0.42, 0.1, 0.44, 0.82].map((x, index): Painted => [box(0.26, 0.15 + index % 2 * 0.05, 0.16, x, 1.95 + index % 2 * 0.025, -0.7), ['#c23b2c', '#e0a030', '#3a6ea0', '#d8cbb0', '#4a8a52'][index]!]),
-    // The counter, boarded on three sides.
-    [box(2.3, 0.05, 0.62, 0, 0.955, 0.56), steel],
-    [box(2.3, 0.08, 0.05, 0, 0.1, 0.8), wood],
-    ...[-1.1, 1.1].map((x): Painted => [box(0.03, 0.8, 1.6, x, 0.5, 0), teal]),
-    // The stove, and the kettle on it.
-    [box(0.42, 0.1, 0.34, kettle.x, 1.03, kettle.z), '#26282b'],
-    [new TorusGeometry(0.1, 0.014, 3, 10).rotateX(Math.PI / 2).translate(kettle.x, 1.09, kettle.z), '#3a6ea0'],
-    [new SphereGeometry(0.16, 10, 6).scale(1, 0.82, 1).translate(kettle.x, kettle.y + 0.06, kettle.z), brass],
-    [post(0.075, 0.1, 0.05, 10, kettle.x, kettle.y + 0.19, kettle.z), brass],
-    [new SphereGeometry(0.022, 6, 4).translate(kettle.x, kettle.y + 0.235, kettle.z), '#26282b'],
-    [new CylinderGeometry(0.018, 0.034, 0.2, 6).rotateZ(-0.85).translate(kettle.x + 0.2, kettle.y + 0.1, kettle.z), brass],
-    [new TorusGeometry(0.13, 0.013, 4, 8, Math.PI).translate(kettle.x, kettle.y + 0.14, kettle.z), '#26282b'],
-    // A pan of milk, a tin of sugar and a strainer jug.
-    [post(0.15, 0.12, 0.13, 10, 0.88, 1.045, 0.5), steel],
-    [post(0.135, 0.135, 0.01, 10, 0.88, 1.112, 0.5), '#efe6d2'],
-    [post(0.06, 0.06, 0.15, 8, -0.2, 1.055, 0.45), '#c23b2c'],
-    // The bulb on its wire. Its glow is drawn with the steam.
-    [post(0.006, 0.006, 0.4, 4, BULB[0] - STALL.position[0], 1.98, BULB[2] - STALL.position[2]), '#15161a'],
-    [post(0.022, 0.026, 0.06, 6, BULB[0] - STALL.position[0], BULB[1] + 0.06, BULB[2] - STALL.position[2]), '#15161a'],
-    [new SphereGeometry(0.04, 8, 6).translate(BULB[0] - STALL.position[0], BULB[1], BULB[2] - STALL.position[2]), '#fff1d0'],
-  ]);
-}
-
-/** Three wheels, a black cloth hood on a black tub, and a thin yellow band low down, as at Hubballi station. */
-function makeAuto() {
-  const [black, cloth, yellow, chrome, seat] = ['#212226', '#303136', '#f0b400', '#a9adb0', '#6e2a22'];
-  const wheel = (x: number, z: number): Painted[] => [
-    [new CylinderGeometry(0.21, 0.21, 0.1, 12).rotateZ(Math.PI / 2).translate(x, 0.21, z), '#0c0c0e'],
-    [new CylinderGeometry(0.1, 0.1, 0.11, 8).rotateZ(Math.PI / 2).translate(x, 0.21, z), chrome],
-  ];
-  // The hood seen from the front: an arch, open below.
-  const arch = (half: number, top: number, sill: number): [number, number][] => [
-    [-half, sill], [-half, top - 0.2], [-half + 0.08, top - 0.07], [-half + 0.24, top], [half - 0.24, top], [half - 0.08, top - 0.07], [half, top - 0.2], [half, sill],
-  ];
-  const hood = (sill: number) => [...arch(0.65, 1.77, sill), ...arch(0.615, 1.73, sill).reverse()];
-  return mergePainted([
-    ...wheel(-0.54, -0.78), ...wheel(0.54, -0.78), ...wheel(0, 0.98),
-    // The tub behind the doorway, the floor, and the sill that joins them to the nose.
-    [slab([[-1.27, 0.4], [-1.3, 0.76], [-0.42, 0.8], [-0.36, 0.3], [-1.14, 0.26]], 1.28, 0, false, 0.02), black],
-    [box(1.18, 0.04, 1.2, 0, 0.27, 0.12), '#2a2b2e'],
-    ...[-0.6, 0.6].map((x): Painted => [box(0.05, 0.12, 1.1, x, 0.33, 0.12), black]),
-    // The band runs along the tub, the sills and round the nose.
-    [slab([[-1.31, 0.5], [-1.315, 0.57], [-0.39, 0.57], [-0.38, 0.5]], 1.3, 0), yellow],
-    ...[-0.63, 0.63].map((x): Painted => [box(0.012, 0.05, 1.08, x, 0.35, 0.12), yellow]),
-    [new CylinderGeometry(0.488, 0.503, 0.055, 18, 1, true).scale(1, 1, 0.62).translate(0, 0.52, 0.8), yellow],
-    // The nose: a rounded apron with a cap, one lamp and a mudguard.
-    [new CylinderGeometry(0.4, 0.53, 0.72, 18, 1, true).scale(1, 1, 0.62).translate(0, 0.66, 0.8), black],
-    [new SphereGeometry(0.4, 18, 4, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.2, 0.62).translate(0, 1.02, 0.8), black],
-    [new CylinderGeometry(0.105, 0.09, 0.07, 14).rotateX(Math.PI / 2).translate(0, 0.86, 1.075), chrome],
-    [new SphereGeometry(0.088, 10, 5).scale(1, 1, 0.45).translate(0, 0.86, 1.11), '#fff3d6'],
-    ...[-0.31, 0.31].map((x): Painted => [new SphereGeometry(0.035, 6, 4).translate(x, 0.86, 0.985), '#e0791c']),
-    [slab([[0.72, 0.36], [0.8, 0.44], [1.1, 0.45], [1.24, 0.34], [1.25, 0.28], [1.16, 0.36], [0.86, 0.38]], 0.2, 0), black],
-    // Windscreen: two pillars, the rail under them and a wiper. The glass is in the clear layer.
-    ...[-0.55, 0.55].map((x): Painted => [box(0.045, 0.82, 0.045, x, 1.34, 0.66, -0.2), black]),
-    [box(1.14, 0.05, 0.05, 0, 1.0, 0.74), black],
-    [box(0.012, 0.3, 0.012, 0.18, 1.2, 0.715, -0.2), '#0c0c0e'],
-    // The hood, its closed quarter panels and the back with a small window.
-    [slab(hood(1.42), 1.72, -0.28, true), cloth],
-    ...[-0.61, 0.61].map((x): Painted => [slab([[-1.12, 0.78], [-1.12, 1.5], [-0.6, 1.5], [-0.44, 0.78]], 0.035, x), cloth]),
-    [slab([[-0.64, 0.76], [-0.64, 1.56], [-0.56, 1.69], [-0.4, 1.76], [0.4, 1.76], [0.56, 1.69], [0.64, 1.56], [0.64, 0.76]], 0.04, -1.13, true), cloth],
-    [box(0.56, 0.22, 0.02, 0, 1.42, -1.155), '#4a5862'],
-    ...[-0.6, 0.6].map((x): Painted => [box(0.035, 1.0, 0.035, x, 0.95, -0.36), black]),
-    // Seats, and the bar he steers with.
-    [box(1.1, 0.14, 0.44, 0, 0.78, -0.74), seat], [box(1.1, 0.44, 0.1, 0, 0.98, -1.02, -0.12), seat],
-    [box(0.62, 0.1, 0.32, 0, 0.7, -0.02), seat], [box(0.5, 0.36, 0.26, 0, 0.47, -0.02), black],
-    [new CylinderGeometry(0.02, 0.02, 0.62, 6).rotateX(-0.35).translate(0, 0.92, 0.52), chrome],
-    [new CylinderGeometry(0.016, 0.016, 0.7, 6).rotateZ(Math.PI / 2).translate(0, 1.17, 0.45), chrome],
-    ...[-0.31, 0.31].map((x): Painted => [new CylinderGeometry(0.024, 0.024, 0.12, 6).rotateZ(Math.PI / 2).translate(x, 1.17, 0.45), '#0c0c0e']),
-    [box(0.13, 0.17, 0.1, -0.4, 1.11, 0.665), '#d8cbb0'],
-    // Mirrors, tail lamps and the back bumper.
-    ...[-0.62, 0.62].map((x): Painted => [box(0.1, 0.14, 0.03, x, 1.28, 0.685), '#5d6468']),
-    ...[-0.52, 0.52].map((x): Painted => [box(0.12, 0.08, 0.03, x, 0.68, -1.29), '#b3201a']),
-    [new CylinderGeometry(0.022, 0.022, 1.2, 6).rotateZ(Math.PI / 2).translate(0, 0.33, -1.225), chrome],
-  ]);
-}
-
-/** One picture for the board, the number plate, the windscreen and a soft shade on the ground. */
-const SHEET = 1024;
-const PATCHES = { board: [0, 0, 1024, 232], plate: [0, 256, 384, 96], glass: [0, 512, 480, 288], shade: [512, 512, 512, 512] } as const;
-
-function patch(name: keyof typeof PATCHES, width: number, height: number) {
-  const plane = new PlaneGeometry(width, height);
-  const uv = plane.getAttribute('uv');
-  const [x, y, w, h] = PATCHES[name];
-  for (let index = 0; index < uv.count; index += 1) uv.setXY(index, (x + uv.getX(index) * w) / SHEET, 1 - (y + (1 - uv.getY(index)) * h) / SHEET);
-  return plane;
-}
-
-function paintSheet() {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = SHEET;
-  const context = canvas.getContext('2d');
-  if (context) {
-    const [, , width, height] = PATCHES.board;
-    context.fillStyle = '#e9b23c';
-    context.fillRect(0, 0, width, height);
-    context.strokeStyle = '#7c2018';
-    context.lineWidth = 10;
-    context.strokeRect(14, 14, width - 28, height - 28);
-    context.fillStyle = '#7c2018';
-    context.textAlign = 'center';
-    context.textBaseline = 'alphabetic';
-    context.font = '800 150px "Noto Sans Kannada", system-ui, sans-serif';
-    context.fillText('ಚಹಾ', width * 0.34, 162);
-    context.font = '800 84px Archivo, system-ui, sans-serif';
-    context.fillText('Chaha', width * 0.72, 146);
-    // The series 0000 is never given out, so this is nobody's auto.
-    const [px, py, pw, ph] = PATCHES.plate;
-    context.fillStyle = '#e8b400';
-    context.fillRect(px, py, pw, ph);
-    context.fillStyle = '#17181b';
-    context.font = '800 60px Archivo, system-ui, sans-serif';
-    context.fillText('KA 63 0000', px + pw / 2, py + 70);
-    const [gx, gy, gw, gh] = PATCHES.glass;
-    const sheen = context.createLinearGradient(gx, gy, gx + gw, gy + gh);
-    for (const [at, alpha] of [[0, 0.1], [0.3, 0.12], [0.34, 0.3], [0.5, 0.26], [0.54, 0.12], [1, 0.08]] as const) sheen.addColorStop(at, `rgb(150 170 190 / ${alpha})`);
-    context.fillStyle = sheen;
-    context.fillRect(gx, gy, gw, gh);
-    context.fillStyle = '#000';
-    // Only the shadow of this rectangle lands on the sheet.
-    const [sx, sy, sw, sh] = PATCHES.shade;
-    context.shadowColor = 'rgb(4 5 10 / 0.85)';
-    context.shadowBlur = 90;
-    context.shadowOffsetX = SHEET * 2;
-    context.fillRect(sx + 90 - SHEET * 2, sy + 90, sw - 180, sh - 180);
-  }
-  const texture = new CanvasTexture(canvas);
-  texture.colorSpace = SRGBColorSpace;
-  texture.anisotropy = 8;
-  return texture;
-}
-
-/** A new light would rebuild every shader, so the bulb's warmth is worked out here, with a little from the street so the black auto keeps its shape at night. */
-function makePaint() {
-  const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.55 });
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.uLamps = air.lamps;
-    shader.uniforms.uBulb = { value: new Vector3(...BULB) };
-    shader.vertexShader = `varying vec3 vPlace;\n${shader.vertexShader}`
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPlace = (modelMatrix * vec4(position, 1.)).xyz;');
-    shader.fragmentShader = `varying vec3 vPlace; uniform vec3 uBulb; uniform float uLamps;\n${shader.fragmentShader}`
-      .replace('#include <emissivemap_fragment>', /* glsl */ `
-        vec3 toBulb = uBulb - vPlace;
-        float facing = max(0., dot(normal, normalize((viewMatrix * vec4(toBulb, 0.)).xyz)) * .8 + .2);
-        float gap = dot(toBulb, toBulb);
-        totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .62, .3) * uLamps * (gap < .0025 ? 4. : 2.2 * facing / (1. + gap * 2.) + .3 * (.6 + .4 * normal.y));`);
-  };
-  return material;
+/** Goes in a `HoldScene` of its own, so that a missing street file never spoils the wait for the campus. */
+export function StreetArrival({ high }: { high: boolean }) {
+  const [first] = useState(high);
+  useStreet(first);
+  return null;
 }
 
 /** Kept out of the wet mirror, which would otherwise draw all of this twice. */
-function dry(group: Group | null) {
-  if (group) wetStone.dry.add(group);
-  return () => { if (group) wetStone.dry.delete(group); };
+function dry(thing: Object3D | null) {
+  if (thing) wetStone.dry.add(thing);
+  return () => { if (thing) wetStone.dry.delete(thing); };
 }
 
-/** The chaha stall and the auto beside the Institute path. The steam, the bulb's glow and the kettle's sound belong to `PlazaLife`. */
-export function StreetLife() {
+/** Metres from the camera at which the full model comes in. It goes again a little farther off, so it never flickers. */
+const NEAR = { high: 13, low: 8.5 };
+const SLACK = 1;
+const centre = new Vector3();
+
+/** Calls `show` whenever he comes near or goes away. After a change of `look` everything is shown until the picture opens, so its shaders are built while it is held. */
+function useNear(place: () => { x: number; z: number }, high: boolean, look: Material, show: (near: boolean, far: boolean) => void) {
+  const was = useRef<boolean | null>(null);
+  const latest = useRef(show);
+  useLayoutEffect(() => { latest.current = show; });
+  useLayoutEffect(() => { was.current = null; latest.current(true, true); }, [look]);
+  useFrame(({ gl, camera }) => {
+    if (isHeld(gl)) return;
+    const isNear = centre.set(place().x, 1, place().z).distanceTo(camera.position) < NEAR[high ? 'high' : 'low'] + (was.current ? SLACK : 0);
+    if (isNear === was.current) return;
+    was.current = isNear;
+    latest.current(isNear, !isNear);
+  });
+}
+
+/** One of the shapes in a GLB, at the size it was packed from. */
+function Part({ gltf, name, material, caster = false }: { gltf: GLTF; name: string; material: Material; caster?: boolean }) {
+  const node = gltf.scene.getObjectByName(name) as Mesh | undefined;
+  if (!node) throw new Error(`The street model has no ${name}.`);
+  return (
+    <mesh
+      geometry={node.geometry} material={material} position={node.position} scale={node.scale} receiveShadow={!caster && !material.transparent} castShadow={caster}
+      // The camera never sees this layer, so the shadow stays the same however far off he is.
+      ref={caster ? (mesh) => { mesh?.layers.set(STILL_CASTER); } : undefined} name={caster ? 'caster' : undefined}
+    />
+  );
+}
+
+const stallPlace = () => ({ x: STALL.position[0], z: STALL.position[2], yaw: STALL.yaw });
+
+function Prop({ name, place, isMoving = () => false, high, solidGltf, glassGltf, pictures, glass }: {
+  name: 'auto' | 'stall'; place: () => { x: number; z: number; yaw: number }; isMoving?: () => boolean; high: boolean; solidGltf: GLTF; glassGltf: GLTF; pictures: readonly Texture[]; glass: Material;
+}) {
+  const anisotropy = useThree(({ gl }) => gl.capabilities.getMaxAnisotropy());
+  const material = useMemo(() => makeStreetMaterial(pictures, high, anisotropy), [pictures, high, anisotropy]);
+  useEffect(() => () => material.dispose(), [material]);
+  const near = useRef<Group>(null);
+  const far = useRef<Group>(null);
+  useNear(place, high, material, (isNear, isFar) => { near.current!.visible = isNear; far.current!.visible = isFar; });
+  const whole = useRef<Group>(null);
+  useLayoutEffect(() => dry(whole.current), []);
+  useFrame(() => {
+    const { x, z, yaw } = place();
+    whole.current!.position.set(x, 0, z);
+    whole.current!.rotation.y = yaw;
+    // Its shadow leaves the ones that are drawn once, for as long as it drives.
+    const shadow = whole.current!.getObjectByName('caster');
+    const layer = isMoving() ? MOVING_CASTER : STILL_CASTER;
+    if (!shadow || shadow.layers.isEnabled(layer)) return;
+    shadow.layers.set(layer);
+    still.version += 1;
+  }, -1.5);
+  return (
+    <group name={name} ref={whole}>
+      {/* Both start shown, so that everything they need is ready before the first picture. */}
+      <group ref={near}>
+        <Part gltf={solidGltf} name={high ? name : `${name}_mid`} material={material} />
+        <Part gltf={glassGltf} name={`${name}_glass`} material={glass} />
+      </group>
+      <group ref={far}><Part gltf={solidGltf} name={high ? `${name}_mid` : `${name}_far`} material={material} /></group>
+      {high && <Part gltf={solidGltf} name={`${name}_mid`} material={material} caster />}
+    </group>
+  );
+}
+
+/** His feet, behind the counter. */
+const SELLER_AT = [STALL.position[0] + 0.12, 0, STALL.position[2] - 0.08] as const;
+
+/** The man who pours the chaha. He goes on pouring whether or not somebody is looking, and stands still for people who asked for less motion. */
+function Seller({ gltf, pictures, high, glass, reducedMotion }: { gltf: GLTF; pictures: readonly Texture[]; high: boolean; glass: Material; reducedMotion: () => boolean }) {
+  const anisotropy = useThree(({ gl }) => gl.capabilities.getMaxAnisotropy());
+  const material = useMemo(() => makeStreetMaterial(pictures, high, anisotropy, true), [pictures, high, anisotropy]);
+  useEffect(() => () => material.dispose(), [material]);
   const parts = useMemo(() => {
-    const flat = (planes: BufferGeometry[]) => {
-      const merged = mergeGeometries(planes);
-      planes.forEach((plane) => plane.dispose());
-      return merged;
+    const find = (name: string) => {
+      const node = gltf.scene.getObjectByName(name);
+      if (!node) throw new Error(`The seller has no ${name}.`);
+      return node;
     };
     return {
-      paint: makePaint(),
-      print: new MeshBasicMaterial({ map: paintSheet(), transparent: true, depthWrite: false, toneMapped: false, fog: false }),
-      stall: makeStall(),
-      stallPrint: flat([patch('shade', 3.4, 2.9).rotateX(-Math.PI / 2).translate(0, 0.05, 0), patch('board', 1.76, 0.4).translate(0, 2.3, 0.95)]),
-      auto: makeAuto(),
-      autoPrint: flat([
-        patch('shade', 2.1, 3.5).rotateX(-Math.PI / 2).translate(0, 0.05, 0),
-        patch('glass', 1.06, 0.7).rotateX(-0.2).translate(0, 1.36, 0.665),
-        patch('plate', 0.4, 0.1).rotateX(-0.1).translate(0, 0.62, 1.115),
-        patch('plate', 0.4, 0.1).rotateY(Math.PI).translate(0, 0.44, -1.285),
-      ]),
+      full: find('seller') as Mesh, phone: find('seller_phone') as Mesh, frozen: find('seller_far') as Mesh, glass: find('seller_glass') as Mesh,
+      bones: Object.fromEntries(SELLER_BONES.map((name) => [name, find(name)])) as SellerBones,
     };
-  }, []);
-  useEffect(() => () => {
-    parts.print.map?.dispose();
-    Object.values(parts).forEach((part) => part.dispose());
-  }, [parts]);
+  }, [gltf]);
+  const [near, far, unused] = high ? [parts.full, parts.phone, parts.frozen] : [parts.phone, parts.frozen, parts.full];
+  useLayoutEffect(() => {
+    for (const body of [parts.full, parts.phone, parts.frozen]) {
+      body.material = material;
+      body.receiveShadow = true;
+      body.castShadow = body === parts.full;
+      if (body === parts.full) body.layers.enable(MOVING_CASTER);
+      // His arms reach well outside the pose the model was made in.
+      if (body instanceof SkinnedMesh) body.boundingSphere = new Sphere(new Vector3(0, 1.1, 0.2), 1);
+    }
+    parts.glass.material = glass;
+    unused.visible = false;
+  }, [parts, material, glass, unused]);
+  useNear(stallPlace, high, material, (isNear, isFar) => { near.visible = parts.glass.visible = isNear; far.visible = isFar; });
+  const seconds = useRef(0);
+  useFrame(({ gl }, delta) => {
+    if (isHeld(gl)) return;
+    const isStill = reducedMotion() || (parts.frozen === far && far.visible);
+    if (!isStill) seconds.current += Math.min(delta, 0.05);
+    moveSeller(parts.bones, seconds.current, isStill);
+  });
+  return <group name="Seller" ref={dry} position={SELLER_AT}><primitive object={gltf.scene} /></group>;
+}
+
+const AUTO_SHADE = [2, 3.4] as const;
+/** The soft shade under both things, as one shape. */
+function Shade({ high, auto }: { high: boolean; auto: RefObject<Auto> }) {
+  const { geometry, material } = useMemo(() => {
+    const plane = (solid: typeof AUTO, width: number, depth: number) => new PlaneGeometry(width, depth).rotateX(-Math.PI / 2).rotateY(solid.yaw).translate(solid.position[0], 0.05, solid.position[2]);
+    const parts = [plane(STALL, 3, 2.6), plane(AUTO, ...AUTO_SHADE)];
+    const merged = mergeGeometries(parts);
+    parts.forEach((part) => part.dispose());
+    return { geometry: merged, material: makeShade(high) };
+  }, [high]);
+  useEffect(() => () => { geometry.dispose(); material.dispose(); }, [geometry, material]);
+  // A shape of its own would cost phones another draw, so the auto's corners, the last four, are moved instead.
+  const drawnAt = useRef(0);
+  useLayoutEffect(() => { drawnAt.current = 0; }, [geometry]);
+  useFrame(() => {
+    if (auto.current.at === drawnAt.current) return;
+    drawnAt.current = auto.current.at;
+    const corners = geometry.getAttribute('position');
+    const place = autoAt(drawnAt.current);
+    [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([side, end], index) => {
+      const { x, z } = inAuto(place, [side! * AUTO_SHADE[0] / 2, 0, end! * AUTO_SHADE[1] / 2]);
+      corners.setXYZ(corners.count - 4 + index, x, 0.05, z);
+    });
+    corners.needsUpdate = true;
+  });
+  return <mesh name="street_shade" ref={dry} geometry={geometry} material={material} frustumCulled={false} />;
+}
+
+/** The chaha stall and the auto beside the Institute path. The steam, the bulb's glow and the sound belong to `PlazaLife`. */
+export function StreetLife({ high, auto, reducedMotion }: { high: boolean; auto: RefObject<Auto>; reducedMotion: () => boolean }) {
+  // A new quality loads behind the current one, so nothing disappears while it does.
+  const tier = useDeferredValue(high);
+  const { gltfs, pictures } = useStreet(tier);
+  const glass = useMemo(makeStreetGlass, []);
+  useHoldFor(pictures);
+  useLayoutEffect(() => { still.version += 1; }, [tier]);
+  // The files stay in memory for the next visit; only their copies on the graphics card go. Each goes with its own thing: a new quality brings new pictures but keeps the glass.
+  useEffect(() => () => glass.dispose(), [glass]);
+  useEffect(() => () => pictures.forEach((picture) => picture.dispose()), [pictures]);
+  useEffect(() => () => gltfs.forEach(({ scene }) => scene.traverse((node) => (node as Mesh).geometry?.dispose())), [gltfs]);
+  const kinds = kindsFor(tier).length;
+  const maps = useMemo(() => THINGS.map((_, index) => pictures.slice(index * kinds, (index + 1) * kinds)), [pictures, kinds]);
+  // There is nothing to drive until it has loaded.
+  useEffect(() => {
+    const now = auto.current;
+    now.isShown = true;
+    return () => { now.isShown = false; };
+  }, [auto]);
+  const shared = { high: tier, glass };
   return (
     <>
-      <group name="Chaha_Stall" ref={dry} position={[STALL.position[0], 0, STALL.position[2]]}>
-        <mesh geometry={parts.stall} material={parts.paint} />
-        <mesh geometry={parts.stallPrint} material={parts.print} />
-      </group>
-      <group name="Auto" ref={dry} position={[AUTO.position[0], 0, AUTO.position[2]]} rotation={[0, AUTO.yaw, 0]}>
-        <mesh geometry={parts.auto} material={parts.paint} />
-        <mesh geometry={parts.autoPrint} material={parts.print} />
-      </group>
+      <Prop {...shared} name="auto" place={() => autoAt(auto.current.at)} isMoving={() => auto.current.at > 0} solidGltf={gltfs[0]!} glassGltf={gltfs[1]!} pictures={maps[0]!} />
+      <Prop {...shared} name="stall" place={stallPlace} solidGltf={gltfs[2]!} glassGltf={gltfs[3]!} pictures={maps[1]!} />
+      <Seller {...shared} gltf={gltfs[4]!} pictures={maps[2]!} reducedMotion={reducedMotion} />
+      <Shade high={tier} auto={auto} />
     </>
   );
 }

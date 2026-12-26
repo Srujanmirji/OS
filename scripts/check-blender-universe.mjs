@@ -8,7 +8,7 @@ import { Box3, Raycaster, Triangle, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { buildings, doorstep, lamps } from '../src/universe/buildings.ts';
-import { AUTO, STALL } from '../src/universe/street.ts';
+import { AUTO, BENCH_BOX, STALL } from '../src/universe/street.ts';
 import { doors, handleAt } from '../src/universe/entrance.ts';
 import { makeHeightAt } from '../src/universe/ground.ts';
 
@@ -154,7 +154,7 @@ const stops = [[0, 4], ...buildings.flatMap((building) => {
   const [x, , z] = doorstep(building);
   return Array.from({ length: 40 }, (_, step) => [x * step / 39, z * step / 39]);
 })];
-for (const { name, position, half, yaw } of [...obstacles, { name: 'stall', ...STALL }, { name: 'auto', ...AUTO }, ...lamps.map(([x, z]) => ({ name: 'lamp', position: [x, 0, z], half: [0.09, 1.7, 0.09], yaw: 0 }))]) {
+for (const { name, position, half, yaw } of [...obstacles, { name: 'stall', ...STALL }, { name: 'auto', ...AUTO }, { name: 'bench', ...BENCH_BOX }, ...lamps.map(([x, z]) => ({ name: 'lamp', position: [x, 0, z], half: [0.09, 1.7, 0.09], yaw: 0 }))]) {
   for (const [x, z] of stops) {
     const [dx, dz] = [x - position[0], z - position[2]];
     const across = Math.abs(dx * Math.cos(yaw) - dz * Math.sin(yaw));

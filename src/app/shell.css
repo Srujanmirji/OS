@@ -1141,6 +1141,25 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
   .studio::after, .arrow, .project-tile .screen img, .landing-scroll, .studio-enter, .universe-enter, .universe-map button { transition: none; }
 }
 
+/* A phone held upright shows about half of the plaza's width. */
+.turn-hint { display: none; }
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 48rem) {
+  .turn-hint {
+    position: absolute;
+    inset: auto var(--space-sm) 12rem;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-xs);
+    padding-inline-start: var(--space-sm);
+    color: var(--board);
+    background: var(--night);
+  }
+  .turn-hint p { margin: 0; font-size: var(--small); }
+  .turn-hint button { flex: none; min-block-size: var(--tap); padding-inline: var(--space-sm); color: inherit; background: none; border: 0; font: inherit; font-size: var(--small); font-weight: 700; text-decoration: underline; text-underline-offset: 0.2em; }
+}
+
 /* A phone held sideways has room beside the avatar but almost none above the controls. */
 @media (max-height: 30rem) {
   .studio-entry .studio-entry-name { font-size: 2rem; }

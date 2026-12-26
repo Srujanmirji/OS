@@ -1,6 +1,6 @@
 # ADR 0024 — Sit for a chaha, and ride in the auto
 
-**Status:** Proposed on 2026-12-26. Steps 1 to 4 below are approved one at a time. The owner approved step 1 the same day, with its limit for phones. It is built and waits for the owner to see its pictures. Steps 2 to 4 are plans only. Step 1 is Phase 2 of [ADR 0023](0023-hubballi-dharwad.md).
+**Status:** Proposed on 2026-12-26. Steps 1 to 4 below are approved one at a time. The owner approved step 1 the same day, with its limit for phones. It is built, and the owner chose to keep the auto after seeing its pictures. The owner approved the word on the board, then asked for a realistic stall and auto and a tea seller ([ADR 0025](0025-street-things.md)), and approved steps 2 and 3, all on the same day. Those two are built; [TASKS](../../TASKS.md) has the checks. Step 4 is a plan only, and [ADR 0026](0026-shared-auto.md) proposes a shared ride in its place. Step 1 is Phase 2 of [ADR 0023](0023-hubballi-dharwad.md).
 
 ## Goal
 
@@ -41,18 +41,19 @@ Stop after each step and show the owner. Each step has its own yes.
 
 | Thing | Position |
 |---|---|
-| Bench | 1.2 × 0.32 m, top at 0.46 m, centre (−5.36, −12.5), facing +z |
-| Side table | 0.26 m square, 0.66 m high, centre (−5.40, −12.24) |
+| Bench | 1.54 × 0.32 m, top at 0.46 m, centre (−5.53, −12.5), facing +z |
+| Side table | 0.26 m square, 0.66 m high, centre (−5.53, −12.24) |
 | First seat | (−5.0, −12.5) |
 | Where he starts and ends | (−4.36, −12.5), beside the bench on the path side |
-| Second seat, for step 3 | about (−5.72, −12.5), entered from (−6.36, −12.5). Worked out by symmetry, not tested |
+| Second seat, for step 3 | (−6.06, −12.5), entered from (−6.70, −12.5) |
 
-- Draw the bench once, long enough for **two** seats, one entered from each end. The body is 0.60 m wide, and the clips step in from the side, so a third seat could not be reached. Only the first seat works in this step. Someone on the second seat would reach about 0.1 m into the table, so check that **before modelling**, and move the table or lengthen the bench.
+- **Changed when built:** on the first bench, 1.2 m long, his hand went through the table as he sat down, even on the first seat. The bench is longer and the table stands between the seats. The table above holds the built numbers, and `scripts/check-chaha.mjs` tests both seats. The second seat plays `SitDown` and holds the glass in the left hand.
+- Draw the bench once, long enough for **two** seats, one entered from each end. The body is 0.60 m wide, and the clips step in from the side, so a third seat could not be reached. Only the first seat works in this step.
 - Bench and table join the stall's mesh, with one box collider: no extra draw. The bench can be seen on arrival, so its triangles count in the limit above.
 - Offer the button only at the open end, where a straight walk is clear. Then no path planning is needed.
 
 **Movement**
-- Use `SitDownLeft` only, and play it backwards to stand up. `SeatedIdle` and `StandUp` hold the hands at a keyboard, and the wrist would jump about 0.4 m.
+- The first seat plays `SitDownLeft` and the second `SitDown`, both backwards to stand up. If his own end is taken, he walks round the front to the free seat. `SeatedIdle` and `StandUp` hold the hands at a keyboard, and the wrist would jump about 0.4 m.
 - One new arm pose, `holdGlass`, in `animator.ts`. It shares the arm maths of the door grip and also turns the wrist. The glass follows a timeline and the hand follows the glass. The thumb must join the animator's list of joints it resets each frame, or its turn piles up.
 - Positions and timing go in `src/universe/chaha.ts`, with no React and no Three.js, so Node can test them.
 - The camera eases from 4.9 to 2.6 m, or 7.1 to 3.4 m on tall screens. These are starting values, to settle by eye.
@@ -94,6 +95,8 @@ Stop after each step and show the owner. Each step has its own yes.
 **Passes when** a second page sees the first visitor seated, also when it joins later; a visitor walking past or facing away is never shown seated; and colours and chimes work as before.
 
 ## Step 4 — The auto, for one person
+
+**Built on 2026-12-26**, earlier than planned and on the owner's word: a ride round, on a fixed road, with Go and Stop. He gets in and out by a cut, always at the stand. The road and the measurements are in [ADR 0026](0026-shared-auto.md).
 
 Two ways to do it. The owner chooses when this step comes.
 

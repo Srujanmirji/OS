@@ -5,7 +5,7 @@ import console from 'node:console';
 import { readFile } from 'node:fs/promises';
 import process from 'node:process';
 import { URL } from 'node:url';
-import { Group, Vector3 } from 'three';
+import { AnimationMixer, Group, Vector3 } from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createAnimator } from '../src/character/animator.ts';
@@ -194,6 +194,90 @@ for (let tick = 0; tick < 90; tick += 1) recentre = stepRecentre(recentre, recen
 assert.ok(Math.abs(recentre.yaw) < 1e-9, 'A sidestep must not swing the view.');
 for (let tick = 0; tick < 90; tick += 1) recentre = stepRecentre(recentre, recentre.yaw, 2, -2, DT, true);
 assert.ok(recentre.yaw < -0.2, 'Diagonal travel should bring the view round behind.');
+
+// The arms: a door handle, a glass, and the clip he sits down with.
+async function stand(turn = 0) {
+  const { scene, animations } = await load();
+  const mover = new Group().add(scene);
+  mover.rotation.y = turn;
+  mover.updateMatrixWorld(true);
+  const animator = createAnimator(scene, animations, motions);
+  const joints = [];
+  scene.traverse((node) => { if (node.isBone) joints.push(node); });
+  return {
+    scene, animations, joints,
+    play(pose, frames = 1) {
+      for (let frame = 0; frame < frames; frame += 1) animator.update({ clip: null, progress: 0, turn: 0, look: null, reduced: false, ...pose }, DT);
+      mover.updateMatrixWorld(true);
+    },
+    at: (name) => scene.getObjectByName(name).getWorldPosition(new Vector3()),
+  };
+}
+/** The largest difference between any joint of two bodies, in turn or in place. A quaternion and its negative are the same turn. */
+const apart = (one, two) => Math.max(...one.joints.map(({ quaternion, position }, index) => {
+  const { quaternion: other, position: place } = two.joints[index];
+  const sign = Math.sign(quaternion.dot(other));
+  return Math.max(position.distanceTo(place), ...['x', 'y', 'z', 'w'].map((part) => Math.abs(quaternion[part] - sign * other[part])));
+}));
+
+const handle = await stand(0.4);
+// Recorded before the glass was added. The door must feel the same.
+for (const [hand, x, y, z, wrist, fingertip] of [
+  ['R', 0.1, 1.05, -0.62, [0.13681, 1.04999, -0.53698], [0.07362, 0.99803, -0.58594]],
+  ['L', -0.45, 1.02, -0.5, [-0.39588, 1.06658, -0.34947], [-0.37297, 1.03006, -0.42918]],
+]) {
+  for (let frame = 0; frame <= 40; frame += 1) handle.play({ grip: { hand, x, y, z, amount: Math.min(1, frame / 30) } });
+  const side = hand.toLowerCase();
+  assert.ok(handle.at(`hand_${side}`).distanceTo(new Vector3(...wrist)) < 1e-4, 'The hand no longer meets a door handle as it did.');
+  assert.ok(handle.at(`index_04_leaf_${side}`).distanceTo(new Vector3(...fingertip)) < 1e-4, 'The fingers no longer close on a door handle as they did.');
+}
+
+for (const clip of ['SitDown', 'SitDownLeft']) {
+  // Held on one frame, forwards, backwards and out of order, against the clip played by itself.
+  const [sitter, plain] = [await stand(), await stand()];
+  const mixer = new AnimationMixer(plain.scene);
+  const action = mixer.clipAction(plain.animations.find(({ name }) => name === clip)).play();
+  sitter.play({ clip }, 20);
+  for (const progress of [0, 0.25, 0.5, 0.75, 1, 1, 0.75, 0.5, 0.25, 0, 1, 0.3]) {
+    sitter.play({ clip, progress }, 3);
+    action.paused = true;
+    action.time = progress * action.getClip().duration;
+    mixer.update(0);
+    assert.ok(apart(sitter, plain) < 1e-4, `${clip} does not hold at ${progress}.`);
+  }
+}
+
+for (const [hand, mirror, reduced] of [['R', 1, false], ['L', -1, false], ['R', 1, true]]) {
+  const [drinker, plain] = [await stand(0.4), await stand(0.4)];
+  const pose = { clip: 'SitDownLeft', progress: 1, reduced };
+  const side = hand.toLowerCase();
+  // On the table, over the lap and at the mouth, in his own space. The clip sits him 0.49 m over the floor.
+  for (const [right, up, back, tilt] of [[0.4, 1.19, -0.26, 0], [0.1, 1.25, -0.36, 0], [0, 1.6, -0.27, 0.6]]) {
+    const turned = (x, y, z) => new Vector3(x, y, z).applyAxisAngle(new Vector3(0, 1, 0), 0.4);
+    const glass = turned(right * mirror, up, back);
+    const axis = turned(0, Math.cos(tilt), Math.sin(tilt));
+    const { x, y, z } = glass;
+    drinker.play({ ...pose, glass: { hand, x, y, z, tilt, amount: 1 } }, 200);
+    const ahead = drinker.at(`middle_01_${side}`).sub(drinker.at(`hand_${side}`)).normalize();
+    assert.ok(Math.abs(ahead.dot(axis)) < 1e-3, `The ${hand} hand does not turn with the glass.`);
+    for (const digit of ['thumb', 'index', 'middle', 'ring', 'pinky']) {
+      const from = drinker.at(`${digit}_03_${side}`).sub(glass);
+      const beside = from.addScaledVector(axis, -from.dot(axis)).length();
+      assert.ok(beside > 0.027 && beside < 0.05, `The ${hand} ${digit} is ${Math.round(beside * 1000)} mm from the middle of the glass.`);
+    }
+    const bend = DEGREES * ahead.angleTo(drinker.at(`hand_${side}`).sub(drinker.at(`lowerarm_${side}`)));
+    assert.ok(bend < 60, `The ${hand} wrist bends ${Math.round(bend)} degrees.`);
+  }
+  drinker.play({ ...pose, glass: { hand, x: 0, y: 1.2, z: -0.4, tilt: 0, amount: 0.5 } }, 200);
+  assert.ok(apart(drinker, plain) > 0.01);
+  // A glass at rest on `amount` 0, or none at all, leaves nothing behind.
+  for (const glass of [{ hand, x: 0, y: 1.2, z: -0.4, tilt: 0, amount: 0 }, null]) {
+    drinker.play({ ...pose, glass });
+    plain.play(pose, 30);
+    assert.ok(apart(drinker, plain) < 1e-6, 'An arm keeps some of its bend after letting go of the glass.');
+  }
+}
+console.log('Door grip, glass and sitting clips hold.');
 
 for (const fps of [30, 60, 120]) {
   for (const [name, course] of Object.entries(courses)) {

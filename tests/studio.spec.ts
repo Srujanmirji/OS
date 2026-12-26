@@ -18,8 +18,8 @@ test('scroll loads the studio, explicit focus enables movement, and Escape retur
   await page.goto('/');
   const studio = page.getByRole('region', { name: 'Srujan Universe', exact: true });
   await expect(studio.locator('canvas')).toHaveCount(0);
-  await page.getByRole('link', { name: 'Scroll to know more about me' }).click();
-  const button = studio.getByRole('button', { name: 'Enter Srujan Universe' });
+  await page.getByRole('link', { name: 'Enter universe' }).click();
+  const button = studio.getByRole('button', { name: 'Start exploring' });
   await expect(button).toBeVisible({ timeout: limit(15000) });
   const movement = studio.getByRole('group', { name: 'Studio movement area' });
   await studio.getByRole('button', { name: 'Walk there myself' }).press('Enter');
@@ -35,7 +35,7 @@ test('scroll loads the studio, explicit focus enables movement, and Escape retur
   await page.keyboard.press('Escape');
   await expect(button).toBeFocused();
   await studio.getByRole('link', { name: 'Skip to info' }).click();
-  await expect(page.getByRole('navigation', { name: 'Quick Access' })).toBeFocused();
+  await expect(page.getByRole('navigation', { name: 'Explore my work' })).toBeFocused();
 });
 
 test('WebGL failure leaves the portfolio reachable from the studio', async ({ page }) => {
@@ -49,7 +49,7 @@ test('WebGL failure leaves the portfolio reachable from the studio', async ({ pa
   const studio = page.getByRole('region', { name: 'Srujan Universe', exact: true });
   await expect(studio.getByRole('status')).toContainText('The 3D studio is unavailable', { timeout: limit(15000) });
   await studio.getByRole('status').getByRole('link', { name: 'Skip to info' }).click();
-  await expect(page.getByRole('navigation', { name: 'Quick Access' })).toBeFocused();
+  await expect(page.getByRole('navigation', { name: 'Explore my work' })).toBeFocused();
 });
 
 test.describe('touch controls', () => {
@@ -58,9 +58,9 @@ test.describe('touch controls', () => {
   test('the movement pad drives the studio and the release button restores page controls', async ({ page, context }) => {
     await useLowQualityOnSoftware(page);
     await page.goto('/');
-    await page.getByRole('link', { name: 'Scroll to know more about me' }).tap();
+    await page.getByRole('link', { name: 'Enter universe' }).tap();
     const studio = page.getByRole('region', { name: 'Srujan Universe', exact: true });
-    const enable = studio.getByRole('button', { name: 'Enter Srujan Universe' });
+    const enable = studio.getByRole('button', { name: 'Start exploring' });
     await expect(enable).toBeVisible({ timeout: limit(15000) });
     await expect(enable).toBeInViewport({ ratio: 1 });
     await studio.getByRole('button', { name: 'Walk there myself' }).tap();
@@ -105,7 +105,7 @@ test('studio art is lazy and a failed prop export preserves greybox movement', a
   // The plaza's own model starts to download as soon as the studio opens, so it may be here already.
   await expect.poll(() => [...glbs].filter((path) => !path.includes('/campus-')).length).toBe(3);
   const studio = page.getByRole('region', { name: 'Srujan Universe', exact: true });
-  await expect(studio.getByRole('button', { name: 'Enter Srujan Universe' })).toBeVisible();
+  await expect(studio.getByRole('button', { name: 'Start exploring' })).toBeVisible();
 
   await page.route('**/assets/pc-*.glb', (route) => route.abort());
   await page.reload();

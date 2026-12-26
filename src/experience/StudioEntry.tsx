@@ -1,8 +1,9 @@
 import { Component, lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { KeyboardEvent, PointerEvent, ReactNode } from 'react';
+import type { KeyboardEvent, PointerEvent, ReactNode, RefObject } from 'react';
 import type { Input } from '../character/movement';
 import { isArriving, transition } from '../interactions/sequence';
 import type { Advance, Phase, Sequence } from '../interactions/sequence';
+import { Arrow } from '../app/Arrow';
 import type { Interaction } from '../world/StudioCanvas';
 import { prepareUniverse, SrujanUniverse } from '../universe/SrujanUniverse';
 import { dataSaving, useStudioQuality } from '../preferences/useStudioQuality';
@@ -13,8 +14,7 @@ import { readAura, saveAura } from '../preferences/aura';
 import { auras } from '../presence/aura';
 import { relay } from '../presence/crowd';
 import { useStudioClimate } from '../universe/useLiveCity';
-import { useStudioSound } from './useStudioSound';
-import { portfolio } from '../content/portfolio';
+import type { useStudioSound } from './useStudioSound';
 import { ControlsHint, useControlsHint } from './ControlsHint';
 
 const StudioCanvas = lazy(() => import('../world/StudioCanvas'));
@@ -40,8 +40,10 @@ const phaseMessages: Partial<Record<Phase, string>> = {
   exit: 'Returning to the studio…',
 };
 
-export function StudioEntry() {
-  const section = useRef<HTMLElement>(null);
+export function StudioEntry({ world: section, sound: { enabled: sound, toggle: toggleSound, boot } }: {
+  world: RefObject<HTMLElement | null>;
+  sound: ReturnType<typeof useStudioSound>;
+}) {
   const [inView, setInView] = useState(false);
   const [hidden, setHidden] = useState(() => document.hidden);
   const { mode, quality, chooseQuality, reportSample } = useStudioQuality();
@@ -49,7 +51,7 @@ export function StudioEntry() {
   const [aura, setAura] = useState(readAura);
   const [meetsVisitors, setMeetsVisitors] = useState(readsCompany);
   const climate = useStudioClimate(isLive);
-  const { enabled: sound, toggle: toggleSound, boot } = useStudioSound(section);
+  const computerSign = useRef<HTMLDivElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const activate = useRef<HTMLButtonElement>(null);
   const drag = useRef<{ id: number; x: number; owner: HTMLElement } | null>(null);
@@ -281,6 +283,11 @@ export function StudioEntry() {
     advance({ type: 'skip' });
   }
 
+  function enter() {
+    fillScreen();
+    interaction.request?.(true);
+  }
+
   /** Straight to the plaza, without the walk to the chair. */
   function takeTour() {
     fillScreen();
@@ -414,7 +421,7 @@ export function StudioEntry() {
                 input={input.current} interaction={interaction} climate={climate} quality={quality}
                 paused={inUniverse || hidden || !inView}
                 adaptive={mode === 'auto' && stage === 'explore'} reportQuality={reportSample}
-                onReady={ready} onFailure={fail} onPropFailure={remindPropFallback}
+                onReady={ready} onFailure={fail} onPropFailure={remindPropFallback} computerSign={computerSign}
               />
             </Suspense>
           </StudioBoundary>
@@ -443,25 +450,30 @@ export function StudioEntry() {
       )}
       {atEntry && (
         <div className="studio-entry">
-          <p className="studio-entry-name">{portfolio.name}</p>
-          <p>Take a seat at my desk. My school, work and projects are on the other side of the screen.</p>
+          <p className="studio-entry-name">Step inside.</p>
+          <p>Walk to the workstation to explore my work.</p>
           {stage === 'waiting' && <p className="studio-entry-wait">Scroll here to load the studio.</p>}
           {stage === 'loading' && <p className="studio-entry-wait" role="status">Loading the studio…</p>}
           {stage === 'explore' && (
             <div className="studio-entry-actions">
               <button
                 ref={activate} type="button" className="studio-enter"
-                onClick={() => {
-                  fillScreen();
-                  interaction.request?.(true);
-                }}
+                onClick={enter}
               >
-                Enter Srujan Universe
+                Start exploring <Arrow />
               </button>
+              <button type="button" className="studio-walk" onClick={takeTour}>Take a 60-second tour</button>
               <button type="button" className="studio-walk" onClick={activateControls}>Walk there myself</button>
             </div>
           )}
-          {stage === 'explore' && <button type="button" className="studio-walk studio-tour" onClick={takeTour}>Take the 60-second tour</button>}
+        </div>
+      )}
+      {stage === 'explore' && (
+        <div ref={computerSign} className="computer-sign">
+          {active
+            ? <span aria-hidden="true" data-near={eligible || undefined}><kbd>E</kbd>Use computer</span>
+            : <button type="button" onClick={enter}>Use computer</button>}
+          <Arrow down />
         </div>
       )}
       {active && stage === 'explore' && (

@@ -150,7 +150,7 @@ function makeRelay() {
 async function enterPlaza(page: Page) {
   await page.goto('/#studio');
   const studio = page.getByRole('region', { name: 'Srujan Universe', exact: true });
-  await studio.getByRole('button', { name: 'Enter Srujan Universe' }).click({ timeout: limit(15000) });
+  await studio.getByRole('button', { name: 'Start exploring' }).click({ timeout: limit(15000) });
   await expect(studio.getByRole('group', { name: 'Plaza movement area' })).toBeFocused({ timeout: limit(20000) });
   await expect(studio.getByRole('button', { name: '60-second tour' })).toBeVisible({ timeout: limit(20000) });
   return studio;

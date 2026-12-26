@@ -1,4 +1,5 @@
 import { FootShadow } from './StudioFloor';
+import type { RefObject } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import {
   CapsuleCollider, CuboidCollider, Physics, RigidBody, useBeforePhysicsStep, useRapier,
@@ -544,8 +545,22 @@ function CanvasStatus({ onFailure }: { onFailure: () => void }) {
   return null;
 }
 
+const aboveMonitor = new Vector3(0, 1.38, -1.53);
+const onScreen = new Vector3();
+
+/** Keeps the sign for the computer above the monitor, wherever the camera goes. */
+function ComputerSign({ sign }: { sign: RefObject<HTMLElement | null> }) {
+  useFrame(({ camera, size }) => {
+    if (!sign.current) return;
+    onScreen.copy(aboveMonitor).project(camera);
+    sign.current.style.translate = `${((onScreen.x + 1) * size.width / 2).toFixed(1)}px ${((1 - onScreen.y) * size.height / 2).toFixed(1)}px`;
+    sign.current.style.visibility = onScreen.z < 1 && Math.abs(onScreen.x) < 0.95 && Math.abs(onScreen.y) < 0.9 ? 'visible' : 'hidden';
+  }, AVATAR_FRAME.pose);
+  return null;
+}
+
 export default function StudioCanvas({
-  input, interaction, climate, paused, quality, adaptive, reportQuality, onReady, onFailure, onPropFailure,
+  input, interaction, climate, paused, quality, adaptive, reportQuality, onReady, onFailure, onPropFailure, computerSign,
 }: {
   input: Input;
   /** The hour outside the window. */
@@ -558,6 +573,7 @@ export default function StudioCanvas({
   onReady: () => void;
   onFailure: () => void;
   onPropFailure: () => void;
+  computerSign: RefObject<HTMLElement | null>;
 }) {
   const high = quality === 'high';
   const isLate = usePatience();
@@ -578,6 +594,7 @@ export default function StudioCanvas({
           <DaylightContext value={daylight}><Room interaction={interaction} high={high} onPropFailure={onPropFailure} /></DaylightContext>
           <Avatar input={input} interaction={interaction} onArtFailure={onPropFailure} />
           <StudioArrival high={high} />
+          <ComputerSign sign={computerSign} />
           {!isLate && <HoldScene><AvatarArrival /></HoldScene>}
           <CanvasStatus onFailure={onFailure} />
           <WhenShown onShown={onReady} />

@@ -79,7 +79,7 @@ test('the studio follows the clock and asks nobody for the weather', async ({ pa
   await page.clock.setFixedTime(at('12:30'));
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/#studio');
-  await expect(page.getByRole('button', { name: 'Enter Srujan Universe' })).toBeVisible({ timeout: limit(15000) });
+  await expect(page.getByRole('button', { name: 'Start exploring' })).toBeVisible({ timeout: limit(15000) });
   await page.waitForTimeout(1500);
   expect(asked.filter((url) => !/^(blob|data):/.test(url))).toEqual([]);
 });
@@ -113,7 +113,7 @@ async function enterPlaza(page: Page) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/#studio');
   const studio = page.getByRole('region', { name: 'Srujan Universe', exact: true });
-  await studio.getByRole('button', { name: 'Enter Srujan Universe' }).click({ timeout: limit(15000) });
+  await studio.getByRole('button', { name: 'Start exploring' }).click({ timeout: limit(15000) });
   await expect(studio.getByRole('group', { name: 'Plaza movement area' })).toBeFocused({ timeout: limit(20000) });
   return studio;
 }

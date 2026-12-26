@@ -25,6 +25,7 @@ Use official documentation and verify API/version before coding. Reviewed during
 - https://developers.openai.com/codex/
 - https://polyhaven.com/license
 - https://github.com/Omnibus-Type/Archivo (Archivo typeface, SIL Open Font License 1.1; file taken from the `@fontsource-variable/archivo` 5.3.1 package)
+- https://github.com/cyrealtype/Lora-Cyrillic (Lora Bold typeface, SIL Open Font License 1.1; file taken from the font folder of the `canvas-design` skill on the owner's PC; licence text in `src/app/fonts/OFL-lora.txt`)
 - https://fonts.google.com/noto/specimen/Noto+Sans+Kannada (Noto Sans Kannada typeface, SIL Open Font License 1.1; only the letters of ಹುಬ್ಬಳ್ಳಿ, ಧಾರವಾಡ and ಚಹಾ, weight 800, served by Google Fonts on 2026-12-26)
 
 No dependencies installed or tested in target environment. Benchmark claims from vendor repos are not assumed to apply to this portfolio.

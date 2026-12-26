@@ -198,9 +198,9 @@ test('the plaza can be heard from the first click, and falls silent when the tab
 
   await page.goto('/#studio');
   const studio = page.getByRole('region', { name: 'Srujan Universe', exact: true });
-  await expect(studio.getByRole('button', { name: 'Take the 60-second tour' })).toBeVisible({ timeout: limit(15000) });
+  await expect(studio.getByRole('button', { name: 'Take a 60-second tour' })).toBeVisible({ timeout: limit(15000) });
   expect((await read()).contexts, 'nothing is made before the first click').toBe(0);
-  await studio.getByRole('button', { name: 'Take the 60-second tour' }).click({ timeout: limit(15000) });
+  await studio.getByRole('button', { name: 'Take a 60-second tour' }).click({ timeout: limit(15000) });
   await studio.getByRole('button', { name: 'End tour' }).click({ timeout: limit(25000) });
   const plaza = studio.getByRole('group', { name: 'Plaza movement area' });
   await expect(plaza).toBeFocused({ timeout: limit(20000) });

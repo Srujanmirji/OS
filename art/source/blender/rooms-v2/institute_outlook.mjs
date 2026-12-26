@@ -41,7 +41,7 @@ try {
   });
   await page.goto(`${url}/#studio`);
   const studio = page.getByRole('region', { name: 'Srujan Universe', exact: true });
-  await studio.getByRole('button', { name: 'Enter Srujan Universe' }).click({ timeout: 30_000 });
+  await studio.getByRole('button', { name: 'Start exploring' }).click({ timeout: 30_000 });
   await page.getByRole('group', { name: 'Plaza movement area' }).waitFor({ timeout: 60_000 });
   await page.waitForTimeout(6000);
   await page.addStyleTag({ content: 'body *:not(:has(canvas)):not(canvas) { visibility: hidden !important; } canvas { position: fixed !important; top: 0; left: 0; }' });

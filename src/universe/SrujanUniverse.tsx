@@ -24,11 +24,12 @@ import type { BuildingId, UniverseLink } from './buildings';
 
 const UniverseCanvas = lazy(async () => {
   // Signs are painted once, so their font has to be ready first. A failed font falls back to the system face.
-  const fonts = Promise.all(['500', '800'].map((weight) => document.fonts.load(`${weight} 30px Archivo`))).catch(() => []);
+  const fonts = Promise.allSettled(['500 30px Archivo', '800 30px Archivo', '800 30px "Noto Sans Kannada"'].map((font) => document.fonts.load(font)));
   const [canvas] = await Promise.all([import('./UniverseCanvas'), fonts]);
   return canvas;
 });
-const PLAZA = { title: 'The Plaza', label: 'Srujan Universe' };
+/** The label says in English what the Institute says in Kannada. */
+const PLAZA = { title: 'The Plaza', label: 'Hubballi–Dharwad' };
 
 /** Fetches the plaza early. Any failure is reported when the plaza itself opens. */
 export function prepareUniverse(quality: Quality) {
@@ -527,7 +528,7 @@ export function SrujanUniverse({ isLive, meetsVisitors, aura, startsTour, holdsT
         <div className="universe-prompt">
           <p className="visually-hidden" aria-live="polite" aria-atomic="true">
             {status === 'ready' && tour === null && arrival && (inside ? `Inside ${place.title}.`
-              : arrival === 'plaza' ? `${PLAZA.title}.`
+              : arrival === 'plaza' ? `${PLAZA.title}, ${PLAZA.label}.`
                 : near === arrival && (cameOut ? `${PLAZA.title}. You are at the ${buildingById[arrival].title} door.` : `Arrived at ${buildingById[arrival].title}.`))}
           </p>
           {status === 'ready' && email && <EmailPrompt ref={setPrimary} email={email} />}

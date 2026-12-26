@@ -5,6 +5,7 @@ import type { Material, Mesh, Object3D, Texture, WebGLProgramParametersWithUnifo
 import table from '../../art/source/blender/campus-v2/materials.json';
 import { air } from './atmosphere';
 import { makeHeightAt } from './ground';
+import { paintInstitute } from './laterite';
 import { STILL_CASTER, still } from './shadowLayers';
 import { baked, pooledShader, wetShader, wetStone } from './campusMaterials';
 
@@ -185,6 +186,7 @@ export function applyFinishes(scene: Object3D, loaded: readonly Texture[], high:
     const { name } = mesh.material as Material;
     const entry = materials.get(name);
     if (!entry) throw new Error(`The campus table has no finish called ${name}.`);
+    paintInstitute(mesh);
     mesh.material = entry.material;
     mesh.receiveShadow = !entry.finish.unlit;
     mesh.castShadow = !castsNoShadow(name, entry.finish);

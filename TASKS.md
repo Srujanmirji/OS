@@ -566,14 +566,20 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - OPEN — A real screenshot of Smart Vision Assist, from the owner.
 - OPEN — Safari, Firefox and a physical phone.
 
-### Srujan Universe U22 Hubballi–Dharwad (planned)
+### Srujan Universe U22 Hubballi–Dharwad (Phase 1 built)
 
 - [x] Record the Hubballi–Dharwad architecture decision and phased implementation blueprint in [ADR 0023](docs/decisions/0023-hubballi-dharwad.md).
-- [ ] Phase 1: Twin-city naming (`Hubballi–Dharwad`) and real-date IST festival calendar (`Diwali` and `Holi`) in `src/universe/festivals.ts`.
-- [ ] Phase 2: Plaza Chai Stall (`ಚಹಾ · CHAI`) with vertex-painted counter, kettle steam, collider and spatial kettle hum.
-- [ ] Phase 3: Instanced black-and-yellow auto-rickshaws cruising the outer perimeter avenue.
-- [ ] Phase 4: Unkal Lake water sheen, Nrupatunga Betta western ridge and twin-city BRTS light ribbon.
-- [ ] Phase 5: Real-date Diwali terracotta diyas (mirrored in wet stone) and Holi gulaal paving drifts + chime puffs.
-- [ ] Phase 6: Drawn indoor cartographic Plan of Hubballi–Dharwad (`HubballiDharwadPlan.ts`) and bilingual Kannada + English street shopfronts (`shops.py`).
-- [ ] Verification: `check-kit.py`, `check-*.mjs`, `typecheck`, `lint`, `build`, Playwright E2E (`tests/city.spec.ts` festival & route checks) and visual review.
+- [x] Revise the plan after checking its positions, sightlines and dates. The lake and moving autos are left out.
+- [x] Phase 1: The Institute in laterite red, with ಹುಬ್ಬಳ್ಳಿ and ಧಾರವಾಡ across its front, and the live city called Hubballi–Dharwad.
+- [ ] Phase 2: A chaha stall by the Institute path and one parked auto.
+- [ ] Phase 3: Kannada shop boards and an indoor map of Hubballi–Dharwad.
+- [ ] Phase 4: Colour day and Deepavali on confirmed 2027 dates, ready by mid-March.
+- PASS — The owner confirmed the spelling of ಹುಬ್ಬಳ್ಳಿ and ಧಾರವಾಡ and approved the red Institute (2026-12-26).
+- OPEN — The owner confirms the Kannada of later phases and the colour day.
+- PASS — Phase 1 (2026-12-26, Chrome on this PC's GPU): both names read at 1280 × 720 High and 390 × 844 Low, at dusk, noon and night. The plaza opens with the font blocked, using the device's own Kannada font.
+- PASS — Phase 1 cost on arrival, before and after: High 137 to 139 draws and 360,597 to 360,601 triangles; Low 49 to 50 draws and 102,195 to 102,197 triangles. The 2 triangles on Low are the names band.
+- PASS — Phase 1 checks: typecheck, lint, build, every `scripts/check-*.mjs`, `check-kit.py`, and all 106 Playwright tests.
+- PASS — On a phone the live city note is wider now, so a lone visitor sees both names: the note ends at 161 px and the band starts at 169 px, with the longest weather word and GitHub activity. After this style change, the city, shell, visitors, quality and tour tests were run again.
+- OPEN — On a phone, the note covers both names while other people are in the plaza.
+- OPEN — Phase 1 was not tried on a real phone. Load time and memory were not measured again.
 - PASS — Plan baseline checks on `feat/hubballi-dharwad` (2026-12-26): `python scripts/check-kit.py` (16 skills, 19 docs), `node scripts/check-content.mjs`, `npm run typecheck`, and `npm run lint`.

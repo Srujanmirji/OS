@@ -1,140 +1,119 @@
-# ADR 0023 — Hubballi–Dharwad: local place, plan and real-date festivals
+# ADR 0023 — Hubballi–Dharwad: a place nobody else can copy
 
-**Status:** Proposed (implementation blueprint). Recorded on 2026-12-26 for phased implementation.
+**Status:** Proposed. First written on 2026-12-26 and revised the same day, after its positions, sightlines and dates were checked. Phase 1 is built, and the owner approved it on 2026-12-26 after seeing its pictures. Phases 2 to 4 are not started.
 
 ## Goal
 
-Root **Srujan Universe** unmistakably in **Hubballi–Dharwad**—turning an anonymous campus skyline into a place nobody else can copy:
-- A steaming **chai stall (`ಚಹಾ · CHAI`)** on the plaza edge with warm spatial kettle sound.
-- **Black-and-yellow auto-rickshaws** cruising the perimeter avenue beyond the campus wall.
-- **Unkal Lake (`ಉಣಕಲ್ ಕೆರೆ`)** and **Nrupatunga Betta (`ನೃಪತುಂಗ ಬೆಟ್ಟ`)** on the western afterglow horizon, with the twin-city **BRTS corridor** light ribbon toward Dharwad.
-- **Terracotta diyas (`ದೀಪಗಳು`) at Diwali** and **gulaal colour at Holi** on their actual Indian calendar dates in `Asia/Kolkata`.
-- A drawn architectural & cartographic **Plan of Hubballi–Dharwad** hung indoors, plus bilingual **Kannada + English street shopfronts** in the city atlas.
+The plaza should be unmistakably Hubballi–Dharwad from the first picture, on a phone too. One bold thing does that: a laterite-red Institute carrying **ಹುಬ್ಬಳ್ಳಿ** and **ಧಾರವಾಡ** across its front. Everything after it stays quiet.
 
----
+## Rules for every phase
 
-## Non-Negotiable Constraints & Budgets
+1. **One phase at a time** (`AGENTS.md`). A phase starts when the one before it has passed its checks and the owner has seen it.
+2. **Measure first.** High was last recorded at 361,057 triangles and 131 draws a frame (`TASKS.md`, campus v2), over the 300,000 triangles in `docs/12-PERFORMANCE.md`. Record draws and triangles on High and Low before the first edit. Low may not end above its own baseline. High may grow only by what a phase allows, and `TASKS.md` says by how much.
+3. **The campus file is full.** `campus-v2.glb` has about 17 KB left of 3.5 MB, and Blender is not on this PC. New things are drawn in the browser, from simple shapes merged into one mesh, as `mergePainted` does in `PlazaLife.tsx`.
+4. **New props stay out of the wet mirror and cast no live shadow.** They get a painted ground shade. Only the stall's bulb and the diyas may be mirrored.
+5. **`Always dusk` never shows a festival.** Tests run in that mode.
+6. Reduced motion stops everything that moves. Nothing flashes. What the world says in Kannada or by a picture is also said in text outside the canvas.
+7. No real shop, temple, bus or college names, logos or idols. Unconfirmed facts are left out.
+8. **Someone who reads Kannada approves every word** before it ships.
 
-1. **PRD & AGENTS.md compliance** (`docs/01-PRD.md`, `AGENTS.md`, `docs/14-QA.md`):
-   - Primary portfolio journey, Quick Access, direct no-WebGL routes (`/about`, `/projects`, `/resume`, `/contact`), keyboard navigation, and `prefers-reduced-motion` must remain 100% intact.
-   - Nothing is fabricated: no trademarked or real third-party shop names (generic trades only), no invented achievements, and festival states follow real `Asia/Kolkata` dates when `Live from Hubballi–Dharwad` is active.
-   - No strobing or rapid flashing anywhere (`docs/decisions/0017-living-city.md`, `0021-chimes.md`).
-2. **Static Campus GLB Budget (`scripts/check-blender-universe.mjs`, `art/universe-manifest.json`)**:
-   - Current `campus-v2.glb`: `3,482,772 / 3,500,000` bytes (`~17 KB` left), High `177,861 / 180,000` triangles (`2,139` left), Low `56,864 / 60,000` triangles, High `58 / 60` draws (`2` left), total download `6,679,528 / 7,000,000` bytes (`~320 KB` left).
-   - **Rule:** Do **not** bloat `campus-v2.glb` or add new finish entries to `art/source/blender/campus-v2/materials.json`. Build the new outdoor pieces as compact procedural Three.js/GLSL modules (following `src/universe/PlazaLife.tsx` and `src/universe/interiors/WorkshopMachines.tsx`) and keep any regenerated `city-d.webp` / `city-e.webp` textures within the 7.0 MB total download cap.
-3. **Coordinate & Clearance Rules (`art/source/blender/campus-v2/STYLE.md`, `grounds.py`)**:
-   - Blender `(x, y, z)` maps to Three.js game `(x, z_blender, -y_blender)` (`Y` is up in game coordinates).
-   - `Spawn_Plaza` is `[0, 0, 4]`; `Plaza_Signpost` is `[-6.9, 0, -3.6]`.
-   - All four `3.9 m`-wide approach paths (`|x| < 1.95 + 0.35` or `|z| < 1.95 + 0.35` out to each doorstep) must remain 100% clear of colliders.
-   - Nothing may stand in front of the four `3.2 × 1.0 m` door signs (`y = 3.39 m`) along approach sightlines.
-   - Patrol drone circles `[9.1, -9.1]` at radius `3.4 m`, height `4.0 m`.
+## Phase 1 — The red Institute
 
----
+**Why first.** A 390 × 844 phone sees about 12.7° either side of the middle on arrival, which is the Institute and almost nothing else.
 
-## Phased Architecture & File Plan
+- **Walls:** multiply the stored vertex colour of the `Limestone` mesh by a dull laterite red, starting at `#b4472e` and settled by eye. Only for vertices with |x| < 7.5 and z from −27 to −17. **Do not change `materials.json`:** the Company uses 700 triangles of the same finish. Mark each geometry once painted, because the scene is cached and its finishes are applied again on every visit and quality change. High and Low are separate scenes.
+- **Trim** (`Limestone trim`) stays pale.
+- **Names:** one plane, 12.4 × 0.88 m at (0, 6.43, −17.86), on the empty band above the columns. ಹುಬ್ಬಳ್ಳಿ on the left, ಧಾರವಾಡ on the right, each at most 4.6 m wide. Pale letters on dark red, with a soft glow that follows `air.lamps`.
+- **Font:** a small self-hosted subset of an open-licence Kannada font, with its licence file. Noto Sans Kannada is the candidate. The subset must keep the tables that join letters.
+- **Labels:** the live city is called Hubballi–Dharwad in Settings and in `CityNote`.
+- **Style:** `STYLE.md` says nothing on a facade but the signs is saturated. This phase changes that rule for the Institute only. Orange still belongs to the signs.
+- **Pictures to take again:** `plaza-wide.webp`, `plaza-tall.webp`, `public/share.jpg`, and the `figure-*` cut-outs if they show the old stone.
 
-### Phase 1 — Twin-City Naming & Real-Date Festival Calendar
-- **Files**:
-  - `src/universe/festivals.ts` *(new)*
-  - `src/universe/climate.ts`
-  - `src/universe/useLiveCity.ts`
-  - `src/universe/CityNote.tsx`
-  - `src/experience/StudioEntry.tsx`
-- **Specification**:
-  - Keep `HUBBALLI` coordinates at `15.36° N, 75.12° E`, `timeZone: 'Asia/Kolkata'`, and update display copy to **Hubballi–Dharwad** (`Live from Hubballi–Dharwad` in Settings; `Hubballi–Dharwad` in `CityNote`, keeping any existing test selectors or updating `tests/city.spec.ts` intentionally).
-  - Implement `festivalAt(timeMs: number): 'diwali' | 'holi' | null` using `Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' })` (`YYYY-MM-DD`) against an explicit multi-year Panchanga table (2026–2036):
-    - **Diwali** (3-day window — Naraka Chaturdashi, Lakshmi Puja, Balipratipada):
-      - `2026`: `2026-11-07` .. `2026-11-09`
-      - `2027`: `2027-10-28` .. `2027-10-30`
-      - `2028`: `2028-10-16` .. `2028-10-18`
-      - `2029`: `2029-11-04` .. `2029-11-06`
-      - `2030`: `2030-10-25` .. `2030-10-27`
-      - *(extend cleanly through 2036)*
-    - **Holi** (2-day window — Holika Dahan & Rangwali Holi):
-      - `2026`: `2026-03-03` .. `2026-03-04`
-      - `2027`: `2027-03-22` .. `2027-03-23`
-      - `2028`: `2028-03-11` .. `2028-03-12`
-      - `2029`: `2029-02-28` .. `2029-03-01`
-      - `2030`: `2030-03-19` .. `2030-03-20`
-      - *(extend cleanly through 2036)*
-  - When `isLive` is `false` (`Always dusk`), `city.festival` is `null` so the baseline dusk plaza stays identical for all non-city tests.
-  - When active, `CityNote` appends a quiet line or phrase (`Diwali` / `Holi`) without clutter.
+**Passes when**
+- Both names can be read at 1280 × 720 on High and 390 × 844 on Low, at dusk, noon and night. They come to about 20 pixels tall on a phone, so **test this before anything else. If they cannot be read, stop and rethink.**
+- Painting twice gives the same colour, and a vertex on the Company does not change (one small test).
+- The four door signs look as before, and the plaza still opens if the font fails.
+- It adds at most 1 draw (2 on High with the mirror).
 
-### Phase 2 — The Plaza Chai Stall (`ಚಹಾ · CHAI`)
-- **Files**:
-  - `src/universe/ChaiStall.tsx` *(new)*
-  - `src/universe/UniverseCanvas.tsx`
-  - `src/sound/synths.ts`, `src/sound/mixer.ts`
-- **Specification**:
-  - **Position**: Place in an open plaza corner pocket clear of all four paths, planters (`±13.5`), benches (`radius 9.35`), bike rack (`[-18.2, -8.1]`), signpost (`[-6.9, -3.6]`), and door-sign sightlines—for example `[15.8, 0, 8.6]` facing the central medallion, verified with a route-clearance check.
-  - **Geometry & Draws (at most 2 draws)**:
-    1. Merged vertex-painted `MeshStandardMaterial` (`mergeGeometries`, freed on unmount): weathered blue-and-teak wooden counter, sloped awning on slim steel poles, brass samovar/kettle, glass biscuit jars, wooden stool/crate, and tray of cutting-chai glasses.
-    2. Fascia & atmosphere: small `CanvasTexture` board reading **`ಚಹಾ · CHAI`** (font stack: `'Nirmala UI', 'Noto Sans Kannada', Archivo, system-ui, sans-serif`), a warm hanging bulb whose emissive tracks `air.lamps`, and soft rising **kettle steam** wisps (`AdditiveBlending` or soft alpha shader, frozen under `reducedMotion()` and omitted on `Low` if needed).
-  - **Physics & Spatial Audio**:
-    - Add a matching `<CuboidCollider>` in `UniverseCanvas.tsx` (kept compact or `< 1.25 m` / properly boxed so the follow camera never snags awkwardly).
-    - Add a quiet `'kettle'` hum kind to `mixer.ts` / `synths.ts` (`soundscape.hum('kettle', spot)`): gentle low-level simmer audible only within ~4.5 m of the stall.
+**What was built differently**
+- The names sit nearer the middle, at 34.5% and 65.5% of the band. Further apart, he hid ಧಾರವಾಡ in the wide landing picture. The tall one still shows only ಹುಬ್ಬಳ್ಳಿ.
+- The band uses the same unlit material as the door signs, so it needs no new shader. It does not brighten with `air.lamps`, and it did not look like a screen at noon.
+- The red is lighter than `#b4472e`, which turned almost black at dusk. `src/universe/laterite.ts` holds the value. It paints vertices by their distance from the Institute instead of a box.
+- The arrival card and the screen-reader arrival message say Hubballi–Dharwad, so the names are also in English text.
+- Landing pictures: the old camera was recovered by matching the old pictures, today's plaza was rendered from there, and the unchanged `figure-*` cut-outs were laid over it.
+- Font: Noto Sans Kannada, weight 800, from Google Fonts with only the letters of the two names (5,456 bytes, SIL OFL 1.1). Phase 3 needs a new subset.
 
-### Phase 3 — Black-and-Yellow Auto-Rickshaws
-- **Files**:
-  - `src/universe/PlazaAutos.tsx` *(new)*
-  - `src/universe/PlazaLife.tsx`
-- **Specification**:
-  - Author a crisp low-poly vertex-painted auto-rickshaw (`~350–450` tris): golden-yellow lower body & front mudguard, black canvas hood, windscreen frame, 3 wheels, single round centre headlamp, and red tail-lamps.
-  - Render 4–6 autos in **1 instanced opaque draw** (+ **1 instanced additive headlamp/taillamp draw** scaled by `air.lamps` on `High`), travelling smoothly along the outer asphalt perimeter road (`|x|, |z| ≈ 43.2 m`, outside the `39.75 m` campus wall and clear of street tree trunks at `42.3–43.7 m`, or at `46.5 m` in the avenue lane).
-  - Under `reducedMotion()`, autos remain stationary in their lane (`time` does not advance).
+## Phase 2 — A chaha stall and one parked auto
 
-### Phase 4 — Unkal Lake & Nrupatunga Betta Outlook
-- **Files**:
-  - `src/universe/UnkalHorizon.tsx` *(new)*
-  - `src/universe/UniverseCanvas.tsx`
-- **Specification**:
-  - Place in the open north-west / west afterglow sector (`direction (-0.55, -1)` in game `XZ`, distance `62–116 m`, where `city.py` already keeps towers low):
-    - **Unkal Lake**: Flat water plane/arc (`y ≈ -0.04` outside the campus) with a custom `ShaderMaterial` sampling `duskHorizon()`, subtle wind ripples (`air.time`), solar/lunar water sheen, and a curved string of tiny warm embankment lights (`air.lamps`).
-    - **Nrupatunga Betta**: Broad Deccan hill ridge rising behind the lake (`radius ~112 m`), catching height-aware horizon fog (`HORIZON`) with a warm hilltop pavilion pinpoint light after dusk.
-    - **Twin-City BRTS Ribbon**: Distant warm/white moving headway lights linking Hubballi toward Dharwad along the base of the ridge (static under `reducedMotion()`).
+- **Stall:** centre **(−5.5, 0, −14)**, 2.4 m wide, 1.8 m deep, at most 2.5 m high, facing the plaza. Its right edge is at x = −4.3, clear of the Institute's sign, door and columns. A computer sees all of it on arrival and a phone about half. Counter, sloped awning, kettle, glasses, one warm bulb that follows `air.lamps`, and slow steam. The board says **ಚಹಾ**, with *Chaha* below it, the local word. Nobody stands behind the counter.
+- **Auto:** one, parked, centre **(−8.5, 0, −17)**, turned about 35°. Black, with a thin yellow band low down, as in the one photo found of autos at Hubballi station. An invented number, no maker's badge, no engine sound.
+- **Colliders:** one box each, in `GroundColliders`. The stall's covers its whole awning, so the camera never passes through the cloth. `campus-colliders.json` is not touched.
+- **Sound:** a quiet `'kettle'` hum near the stall. `mixer.ts` needs its own branch for it, or it is silent.
+- **Room for it:** try up to 3 draws and 3,000 triangles for both on High, and settle the limit against the baseline. On Low the stall takes the patrol drone's place, if the owner agrees.
 
-### Phase 5 — Diwali Diyas & Holi Gulaal
-- **Files**:
-  - `src/universe/FestivalEffects.tsx` *(new)*
-  - `src/universe/campusMaterials.ts`
-  - `src/universe/SrujanUniverse.tsx`
-  - `src/universe/UniverseCanvas.tsx`
-- **Specification**:
-  - **Diwali (`city.festival === 'diwali'`)**:
-    - Single `InstancedBufferGeometry` (`~140–180` diyas on `High`, `~64` on `Low`): small terracotta oil bowls with warm amber shader flames lining the four granite planter ledges, the outer brass ring of the central medallion (`radius ~7.05 m`, off the walking paths), the Institute entrance steps edge, and two diyas on the Chai Stall counter.
-    - Visible in `WetStoneMirror` so puddles reflect warm rows of light.
-    - Smooth sinusoidal breathe (`0.85..1.0`), zero rapid flicker, completely steady when `reducedMotion()` is true.
-  - **Holi (`city.festival === 'holi'`)**:
-    - Add uniform `uHoli` (`0` normally, `1` on Holi) to `wetShader` in `src/universe/campusMaterials.ts`: procedurally scatter soft, organic **gulaal pigment drifts** (magenta/gulabi, turmeric yellow, marigold orange, indigo) across the paving stone using existing `uNoise` channels so zero new textures are downloaded.
-    - In `FestivalEffects.tsx`, emit a gentle, slow-settling cloud puff of coloured gulaal particles near the plaza medallion when a visitor chimes (`crowd.watch`), skipped when `reducedMotion()` is true.
+**Passes when**
+- He can walk to the Institute by keys and by touch, cannot walk through either, and the camera does not jump beside them.
+- The Institute's sign, door and both names are fully visible from the arrival point, and the tour is unchanged.
+- The stall looks right from 2 m, not only from far away.
+- **The owner recognises the auto as Hubballi's from two unlabelled pictures. If not, it is left out** and the stall ships alone.
 
-### Phase 6 — Indoor "Plan of Hubballi–Dharwad" & Bilingual Street Shopfronts
-- **Files**:
-  - `src/universe/interiors/HubballiDharwadPlan.ts` *(new)*
-  - `src/universe/interiors/Institute.tsx` (or `Company.tsx`)
-  - `art/source/blender/campus-v2/shops.py`
-- **Specification**:
-  - **Indoor Survey Print (`HubballiDharwadPlan.ts`)**:
-    - Procedural `CanvasTexture` drawn in the sepia-ink, bevel-mounted architectural style of `src/universe/interiors/InstituteDrawings.ts`:
-      - Depicts the **Hubballi–Dharwad** twin-city corridor (PB Road / BRTS spine NW to Dharwad), **Unkal Lake** with copper-plate water hatching, **Nrupatunga Betta** contour lines, railway junction lines, compass rose, scale bar, and factual markers for **JCET, Hubballi** and **Tanvo**, titled **`HUBBALLI–DHARWAD · ಹುಬ್ಬಳ್ಳಿ–ಧಾರವಾಡ`**.
-      - Mount on an existing room print (e.g. `Drawing` in `Institute.tsx`, either pairing the elevation and city plan as a diptych on one mounted sheet or dedicating the sheet cleanly) with **zero room GLB rebake**.
-  - **Bilingual Street Shopfronts (`art/source/blender/campus-v2/shops.py`)**:
-    - Update `SHOPS` in `shops.py` to 16 generic Hubballi–Dharwad street trades with bilingual Kannada + English fascia titles (e.g. `ಚಹಾ · Chai`, `ಪೇಢಾ · Pedha`, `ಖಾನಾವಳಿ · Meals`, `ಬೇಕರಿ · Bakery`, `ಪುಸ್ತಕ · Books`, `ಬಟ್ಟೆ · Cloth`, `ಹೂವು · Florist`, `ಔಷಧಿ · Pharmacy`, `ದರ್ಜಿ · Tailor`, `ಸೈಕಲ್ · Cycles`, `ಮುದ್ರಣ · Printer`, etc.) using a Kannada-capable font fallback (`Nirmala.ttc` / `NotoSansKannada` + `archivo.woff2`).
-    - When Python with `numpy` and `Pillow` is available, run `python3 art/source/blender/campus-v2/ground_textures.py city` to refresh `city-d.webp`, `city-e.webp`, `city-low-d.webp`, and `city-low-e.webp`, and verify `node scripts/check-blender-universe.mjs` passes under `7.0 MB`.
+## Phase 3 — Kannada shop boards and the indoor map
 
----
+- **Boards:** the 16 shops around the plaza get generic local trades, Kannada first and larger, English below. Only the name strips in `city-d`, `city-e`, `city-low-d` and `city-low-e` change. `ground_textures.py city` needs Pillow, which is not on this PC, and Pillow needs Raqm to join Kannada letters. A browser script that repaints the strips avoids both. If it is used, `STYLE.md` must say to run it after `ground_textures.py city`.
+- **Map:** an ink survey sheet of Hubballi–Dharwad in the Institute, in the manner of `InstituteDrawings.ts`: the road between the cities, the railway, **Unkal Lake, Nrupatunga Betta**, JCET and Tanvo. No room is baked again. Positions come from a source, or the sheet says it is not to scale.
 
-## Verification & Release Gate
+**Passes when**
+- Old and new pictures differ only inside the 16 strips, `check-blender-universe.mjs` passes and the download stays under 7.0 MB.
+- The door signs are still the brightest boards on arrival.
+- The map can be read at reading distance, and its content is also in text.
 
-1. `python3 scripts/check-kit.py` (must still report 16 skills and 19 top-level `docs/*.md`).
-2. `npm run typecheck`, `npm run lint`, and `npm run build` (plus Vercel-only file build check if `.vercelignore` paths are touched).
-3. All `node scripts/check-*.mjs` checks, especially `node scripts/check-blender-universe.mjs` and `node scripts/check-entrance.mjs`.
-4. `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`:
-   - Existing 105+ tests pass without regression (`Always dusk` remains visually & behaviourally stable).
-   - New tests in `tests/city.spec.ts` verify:
-     - `Hubballi–Dharwad` live city note.
-     - Fixed IST clock on Diwali (`2026-11-08T19:30:00+05:30`) mounts diyas and notes Diwali.
-     - Fixed IST clock on Holi (`2026-03-04T11:00:00+05:30`) activates Holi state and notes Holi.
-     - Chai stall collider leaves all four door approaches and tour shots clear; `prefers-reduced-motion` freezes auto-rickshaws, steam, and puffs.
-   - Zero console/page errors and zero axe accessibility violations at `375 px` and `1280 px`.
-5. Visual inspection of High and Low captures at dusk, noon, Diwali night, Holi day, Chai Stall, Unkal Lake horizon, and indoor Hubballi–Dharwad survey sheet; record measured frame/draw figures in `TASKS.md`.
+## Phase 4 — Two festivals, ready by mid-March 2027
+
+`festivals.ts` holds one short table. Each row has a start, an end, a source and whether the owner has confirmed it. **An unconfirmed row shows nothing, and so does a year that is not listed.** Days are counted in `Asia/Kolkata`.
+
+| Festival | Days | Source | Confirmed |
+|---|---|---|---|
+| Colour day (Rangapanchami) | 26 March 2027 | Worked out, see below | **Not yet** |
+| Deepavali | 28–30 October 2027, main night the 29th | Drik Panchang; Karnataka holiday list | Dates checked, owner to approve |
+
+- **Why 26 March.** Calendars give Saturday 27 March. Hubballi played a day before the calendar in [2025](https://hubballitimes.com/police-department-prepared-for-peaceful-holi-celebrations-n-shashikumar) (18 March) and [2026](https://hubballitimes.com/holi-no-chigari-buses-today/) (7 March). Confirm it from the owner, or from the police notice about a week before.
+- **Dharwad's day** is not confirmed. The 2026 bus notice names both cities. Ask the owner.
+- **National Holi (22 March 2027) shows nothing**, because it is not Hubballi's main colour day.
+- **Colour day:** soft patches of coloured powder on the paving, off the four paths, and the plaza's shared answer to a chime takes those colours. The relay is not touched.
+- **Deepavali:** about 64 small clay lamps in one draw, on the planter rims and the stall's counter. They swell slowly, as in `PlazaAnswer.tsx`.
+- `CityNote` names the festival. Both effects stay mounted with nothing to draw on other days, so a festival does not cause a stutter.
+
+**Passes when**
+- With a fixed clock, nothing shows a minute before or after, and a visitor in another time zone sees the same.
+- `Always dusk`, an unconfirmed row and an unlisted year show nothing.
+- With reduced motion the lamps are steady. Paths and doors stay clear.
+- It adds at most 2 draws on High and 1 on Low while a festival runs.
+
+## Left out, and why
+
+Sightlines were measured on `campus-v2.glb`, counting leaves as solid.
+
+- **Unkal Lake and Nrupatunga Betta outdoors.** From the arrival point 0% of a lake 62–116 m away can be seen, and at most about 28% from the two edge spots tried. Hedge, trees and city blocks stand in front. They go on the indoor map.
+- **Moving autos.** The 43.2 m lane runs through tree trunks. The 46.5 m lane is clear, but from the arrival point the hedge hides everything up to 1 m high.
+- **The stall at (15.8, 8.6).** It is 90° to the right on arrival, and the picture ends at 41°.
+- **The bus corridor's lights**, which would be hidden like the lake.
+- **Festival dates for 2028–2036.** Add a year when it has been checked.
+
+## What only the owner can settle
+
+1. The red Institute, which changes the first screen and the link picture. **Approved 2026-12-26.**
+2. The Kannada, word by word. **ಹುಬ್ಬಳ್ಳಿ and ಧಾರವಾಡ confirmed 2026-12-26.** The words of later phases are still open.
+3. The colour day in Hubballi, and in Dharwad.
+4. The stall in place of the drone on phones.
+5. A few of their own photos of a chaha stall, an auto and a shop street, for reference only.
+
+## Checks before each phase is called done
+
+`python scripts/check-kit.py`, every `scripts/check-*.mjs`, typecheck, lint, build and the full Playwright run. Look at real Chrome pictures on High at 1280 × 720 and Low at 390 × 844. Write the measured draws, triangles and download in `TASKS.md`, with what was not tested.
+
+## Known weak points
+
+- The shapes stay European. Without Blender, the Institute is still a classical hall and the skyline is still office blocks.
+- The windows inside the rooms are baked pictures and will show the old stone and shops.
+- The stall and auto are simple shapes beside a baked campus, and may look plain.
+- Positions here are calculated and have not been seen on screen.

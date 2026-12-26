@@ -47,7 +47,7 @@ import { PlazaAnswer } from './PlazaAnswer';
 import { PlazaLife } from './PlazaLife';
 import { Ears } from '../sound/Ears';
 import { soundscape } from '../sound/soundscape';
-import { makeSign } from './sign';
+import { makeCityNames, makeSign, NAME_BAND } from './sign';
 
 /** Buildings he has been in since the page opened. */
 const visited = new Set<BuildingId>();
@@ -174,6 +174,18 @@ function BuildingSign({ building }: { building: Building }) {
         <meshBasicMaterial map={sign} toneMapped={false} fog={false} />
       </mesh>
     </group>
+  );
+}
+
+/** ಹುಬ್ಬಳ್ಳಿ and ಧಾರವಾಡ across the Institute, on the bare band above its columns. */
+function CityNames() {
+  const names = useMemo(makeCityNames, []);
+  useEffect(() => () => names.dispose(), [names]);
+  return (
+    <mesh name="City_Names" position={[0, 6.43, -17.86]}>
+      <planeGeometry args={[...NAME_BAND]} />
+      <meshBasicMaterial map={names} toneMapped={false} fog={false} />
+    </mesh>
   );
 }
 
@@ -839,6 +851,7 @@ export default function UniverseCanvas({ input, link, city, crowd, others, insid
             {buildings.map((building) => <BuildingSign key={building.id} building={building} />)}
             <StudioAsset fallback={<GreyboxCampus />} onFailure={onArtFailure}>
               <CampusArt high={high} reducedMotion={reducedMotion} />
+              <CityNames />
               {city.activity && <ActivityTower activity={city.activity} reducedMotion={reducedMotion} />}
             </StudioAsset>
           </group>

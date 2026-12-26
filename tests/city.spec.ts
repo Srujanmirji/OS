@@ -1,11 +1,13 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { BufferGeometry, Float32BufferAttribute, Mesh, MeshStandardMaterial } from 'three';
 import deployment from '../vercel.json' with { type: 'json' };
 import { COMPANY_STORAGE_KEY } from '../src/preferences/company';
 import { QUALITY_STORAGE_KEY } from '../src/preferences/quality';
 import { countActivity, MOST_EVENTS, readEvents } from '../src/universe/activity';
 import { climateAt, describeWeather, DUSK, readWeather, SKY_SLOTS, sunOver } from '../src/universe/climate';
 import { AT_DUSK, daylightOf } from '../src/universe/interiors/daylight';
+import { paintInstitute } from '../src/universe/laterite';
 import { limit } from './limits';
 
 const software = process.env.PLAYWRIGHT_HARDWARE_WEBGL !== '1';
@@ -92,6 +94,21 @@ test('Low downloads only its own part of the campus', async ({ page }) => {
   expect([...campuses]).toEqual([expect.stringMatching(/^campus-v2-low-/)]);
 });
 
+test('the Institute turns red once, and the Company keeps its limestone', () => {
+  const stone = [0.8, 0.8, 0.8, 1];
+  const geometry = new BufferGeometry()
+    .setAttribute('position', new Float32BufferAttribute([6.5, 3, -18, 18, 3, -4], 3))
+    .setAttribute('color', new Float32BufferAttribute([...stone, ...stone], 4));
+  const wall = new Mesh(geometry, new MeshStandardMaterial({ name: 'Limestone' }));
+  paintInstitute(wall);
+  const once = [...geometry.getAttribute('color').array];
+  expect(once[0]! / once[1]!).toBeGreaterThan(3);
+  once.slice(3).forEach((channel, index) => expect(channel).toBeCloseTo([1, ...stone][index]!));
+  // Every visit and every change of quality dresses the same cached geometry again.
+  paintInstitute(wall);
+  expect([...geometry.getAttribute('color').array]).toEqual(once);
+});
+
 async function enterPlaza(page: Page) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/#studio');
@@ -114,7 +131,7 @@ test('the plaza says what its sky and windows stand for, and the visitor can cho
     return route.fulfill({ json: [{ id: '1', type: 'PushEvent', created_at: new Date(at('14:00')).toISOString() }, { id: '2', type: 'PullRequestEvent', created_at: new Date(at('14:00', '2026-12-22')).toISOString() }] });
   });
   const studio = await enterPlaza(page);
-  await expect(studio.getByText('Hubballi 3:00 pm, 24°C, rain')).toBeVisible({ timeout: limit(15000) });
+  await expect(studio.getByText('Hubballi–Dharwad 3:00 pm, 24°C, rain')).toBeVisible({ timeout: limit(15000) });
   await expect(studio.getByRole('link', { name: /^2 windows lit by this week’s GitHub activity/ })).toHaveAttribute('href', /^https:\/\/github\.com\//);
   await expect(studio.getByText('1 in the past day')).toBeVisible();
   expect(asked).toHaveLength(2);
@@ -122,7 +139,7 @@ test('the plaza says what its sky and windows stand for, and the visitor can cho
   await studio.getByText('Settings', { exact: true }).click();
   await expect(studio.getByRole('link', { name: /Open-Meteo/ })).toBeVisible();
   await studio.getByLabel('Sky outside').selectOption('dusk');
-  await expect(studio.getByText('Hubballi 3:00 pm')).toHaveCount(0);
+  await expect(studio.getByText('Hubballi–Dharwad 3:00 pm')).toHaveCount(0);
   await page.reload();
   await enterPlaza(page);
   await expect(studio.getByRole('navigation', { name: 'Plaza map' })).toBeVisible();
@@ -134,7 +151,8 @@ test('without an answer the plaza still opens, and claims nothing', async ({ pag
   await page.route(/api\.(open-meteo|github)\.com/, (route) => route.fulfill({ status: 403, json: {} }));
   await page.clock.setFixedTime(at('10:05'));
   const studio = await enterPlaza(page);
-  await expect(studio.locator('.city-note')).toHaveText('Hubballi 10:05 am', { timeout: limit(15000) });
+  await expect(studio.getByText('The Plaza, Hubballi–Dharwad.', { exact: true })).toBeAttached();
+  await expect(studio.locator('.city-note')).toHaveText('Hubballi–Dharwad 10:05 am', { timeout: limit(15000) });
 });
 
 test('the site may reach the two live sources, the relay and nothing else', () => {

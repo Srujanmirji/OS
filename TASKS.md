@@ -590,6 +590,10 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
   - OPEN: The hood mostly hides him unless the view is dragged. The wheels do not spin. A physical phone, Safari, Firefox, a screen reader and the frame rate were not tested.
 - [ ] Two passengers in the auto. The owner must first accept shared play and a relay update.
 - [x] The owner withdrew the city theme on 2026-12-26: the names and the Kannada font are gone from the site, and phases 3 and 4 are dropped. The red Institute, the stall, the auto and the live sky stay.
+- [x] The home pictures and the link preview no longer show the city names. They were taken again in today's plaza, so the stall shows beside the Institute.
+- [x] The site moved to `www.srujanmirji.in`. The relay accepts it since 2026-12-26 and no longer accepts the old address, which is gone.
+  - PASS: Two visitors met on the live site, and a foreign site was refused (403). 121 of 122 browser tests passed.
+  - OPEN: The test that parks the auto for reduced motion failed once in the full run, then passed 8 of 8 repeats. The cause is not known.
 - PASS — The owner confirmed the spelling of ಹುಬ್ಬಳ್ಳಿ and ಧಾರವಾಡ and approved the red Institute (2026-12-26).
 - PASS — Phase 1 (2026-12-26, Chrome on this PC's GPU): both names read at 1280 × 720 High and 390 × 844 Low, at dusk, noon and night. The plaza opens with the font blocked, using the device's own Kannada font.
 - PASS — Phase 1 cost on arrival, before and after: High 137 to 139 draws and 360,597 to 360,601 triangles; Low 49 to 50 draws and 102,195 to 102,197 triangles. The 2 triangles on Low are the names band.

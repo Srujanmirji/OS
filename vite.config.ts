@@ -20,7 +20,7 @@ const headers = Object.fromEntries(
 );
 
 /** Link previews need whole addresses. Vercel names the site's own domain; elsewhere this is the published one. */
-const site = `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL ?? 'srujan-os-beta.vercel.app'}`;
+const site = `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL ?? 'www.srujanmirji.in'}`;
 
 /** What a chat app or social site shows for a link to any page here. The picture is a capture of the first screen. */
 function linkPreview() {

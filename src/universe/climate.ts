@@ -1,5 +1,5 @@
 /** What the plaza borrows from Hubballi: where the sun is, and what the weather is doing. */
-export const HUBBALLI = { name: 'Hubballi–Dharwad', latitude: 15.36, longitude: 75.12, zone: 'Asia/Kolkata' } as const;
+export const HUBBALLI = { latitude: 15.36, longitude: 75.12, zone: 'Asia/Kolkata' } as const;
 
 export type Weather = { celsius: number; code: number; /** Share of the sky, 0 to 1. */ cloud: number };
 type Triple = readonly [number, number, number];

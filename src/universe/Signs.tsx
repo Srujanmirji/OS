@@ -4,7 +4,7 @@ import type { BufferGeometry } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Point } from '../world/room';
 import { buildings } from './buildings';
-import { makeCityNames, makeSign, NAME_BAND } from './sign';
+import { makeSign } from './sign';
 
 // Finger plates on the post, in the order of the buildings. The lowest hangs above the follow camera.
 const BOARD_HEIGHTS = [3.93, 3.52, 3.11, 2.7];
@@ -14,12 +14,10 @@ const GUTTER = 32;
 /** Every sign in the plaza as one shape with one picture, since phones have few draws to spend. */
 function makeSigns(post: Point) {
   const signs = buildings.map(({ title, label }) => makeSign(title, label).image as HTMLCanvasElement);
-  // ಹುಬ್ಬಳ್ಳಿ and ಧಾರವಾಡ go across the Institute, on the bare band above its columns.
-  const names = makeCityNames().image as HTMLCanvasElement;
   const { width, height } = signs[0]!;
   const sheet = document.createElement('canvas');
-  sheet.width = names.width;
-  sheet.height = names.height + (height + GUTTER) * signs.length / 2;
+  sheet.width = width * 2;
+  sheet.height = (height + GUTTER) * signs.length / 2;
   const context = sheet.getContext('2d');
   if (context) {
     context.fillStyle = '#14151c';
@@ -37,9 +35,9 @@ function makeSigns(post: Point) {
       return plane;
     };
   };
-  const parts: BufferGeometry[] = [place(names, 0, 0)(...NAME_BAND).translate(0, 6.43, -17.86)];
+  const parts: BufferGeometry[] = [];
   buildings.forEach(({ position, size, facing }, index) => {
-    const show = place(signs[index]!, index % 2 * width, names.height + GUTTER + (index >> 1) * (height + GUTTER));
+    const show = place(signs[index]!, index % 2 * width, (index >> 1) * (height + GUTTER));
     parts.push(show(3.2, 1).translate(0, 3.39, size[2] / 2 + 0.37).rotateY(facing).translate(...position));
     for (const turn of [0, Math.PI]) {
       parts.push(show(1.2, 0.375).rotateY(turn).translate(0.72, 0, turn ? -0.028 : 0.028)

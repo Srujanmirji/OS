@@ -40,4 +40,4 @@ These are drawn and painted by the repository's own scripts in `art/source/stree
 - `node art/source/street/seller/build.mjs`, then `node art/source/street/seller/check.mjs`
 - `node scripts/check-street.mjs`
 
-They need Google Chrome on the computer, and download nothing. The stall and the auto use no outside models, photos or scans. The board's letters are drawn with Noto Sans Kannada and Archivo, the fonts the site already ships. The seller is reshaped from the project's own avatar, so its CC0 sources in `studio-manifest.json` are his too; his clothes, kettle and glass are the scripts' own. The number plate is invented and there is no maker's badge.
+They need Google Chrome on the computer, and download nothing. The stall and the auto use no outside models, photos or scans. The board's letters are drawn with Noto Sans Kannada, kept in `art/source/street/fonts`, and Archivo, the site's own font. The seller is reshaped from the project's own avatar, so its CC0 sources in `studio-manifest.json` are his too; his clothes, kettle and glass are the scripts' own. The number plate is invented and there is no maker's badge.

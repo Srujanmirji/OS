@@ -589,10 +589,8 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
   - MEASURED: While driving, up to 145 draws and 471,000 triangles on High, and 53 draws and 107,000 triangles on an upright phone.
   - OPEN: The hood mostly hides him unless the view is dragged. The wheels do not spin. A physical phone, Safari, Firefox, a screen reader and the frame rate were not tested.
 - [ ] Two passengers in the auto. The owner must first accept shared play and a relay update.
-- [ ] Phase 3: Kannada shop boards and an indoor map of Hubballi–Dharwad.
-- [ ] Phase 4: Colour day and Deepavali on confirmed 2027 dates, ready by mid-March.
+- [x] The owner withdrew the city theme on 2026-12-26: the names and the Kannada font are gone from the site, and phases 3 and 4 are dropped. The red Institute, the stall, the auto and the live sky stay.
 - PASS — The owner confirmed the spelling of ಹುಬ್ಬಳ್ಳಿ and ಧಾರವಾಡ and approved the red Institute (2026-12-26).
-- OPEN — The owner confirms the Kannada of later phases and the colour day.
 - PASS — Phase 1 (2026-12-26, Chrome on this PC's GPU): both names read at 1280 × 720 High and 390 × 844 Low, at dusk, noon and night. The plaza opens with the font blocked, using the device's own Kannada font.
 - PASS — Phase 1 cost on arrival, before and after: High 137 to 139 draws and 360,597 to 360,601 triangles; Low 49 to 50 draws and 102,195 to 102,197 triangles. The 2 triangles on Low are the names band.
 - PASS — Phase 1 checks: typecheck, lint, build, every `scripts/check-*.mjs`, `check-kit.py`, and all 106 Playwright tests.

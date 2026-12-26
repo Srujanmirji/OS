@@ -6,13 +6,6 @@
   font-display: swap;
 }
 
-/* Only the letters of the two city names and the stall's board. More Kannada needs a new subset, made by Google Fonts from its `text` option. */
-@font-face {
-  font-family: "Noto Sans Kannada";
-  src: url("./fonts/noto-sans-kannada.woff2") format("woff2");
-  font-weight: 800;
-}
-
 /* The interface is the plaza's own signage: night plates, cream boards, one orange signal. */
 :root {
   color-scheme: dark;
@@ -1025,7 +1018,7 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
 .universe-said:empty { padding: 0; }
 .studio-credit { margin: 0; color: var(--soft); font-size: var(--small); }
 @media (max-width: 48rem) {
-  /* As wide as the help button allows, so it stays short and clear of the names on the Institute. */
+  /* As wide as the help button allows, so it stays short. */
   .city-note { inset: 4.75rem var(--space-sm) auto auto; max-inline-size: min(21rem, 100vw - 5.5rem); padding: 0.375rem 0.625rem; font-size: 0.8125rem; }
   .universe:has(.controls-hint[data-shown]) .city-note { visibility: hidden; }
 }

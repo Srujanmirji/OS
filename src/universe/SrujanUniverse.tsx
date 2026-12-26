@@ -25,12 +25,11 @@ import type { BuildingId, UniverseLink } from './buildings';
 
 const UniverseCanvas = lazy(async () => {
   // Signs are painted once, so their font has to be ready first. A failed font falls back to the system face.
-  const fonts = Promise.allSettled(['500 30px Archivo', '800 30px Archivo', '800 30px "Noto Sans Kannada"'].map((font) => document.fonts.load(font)));
+  const fonts = Promise.allSettled(['500 30px Archivo', '800 30px Archivo'].map((font) => document.fonts.load(font)));
   const [canvas] = await Promise.all([import('./UniverseCanvas'), fonts]);
   return canvas;
 });
-/** The label says in English what the Institute says in Kannada. */
-const PLAZA = { title: 'The Plaza', label: 'Hubballi–Dharwad' };
+const PLAZA = { title: 'The Plaza', label: 'Srujan Universe' };
 
 /** Fetches the plaza early. Any failure is reported when the plaza itself opens. */
 export function prepareUniverse(quality: Quality) {

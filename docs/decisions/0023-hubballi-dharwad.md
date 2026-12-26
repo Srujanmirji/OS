@@ -1,6 +1,8 @@
 # ADR 0023 — Hubballi–Dharwad: a place nobody else can copy
 
-**Status:** Proposed. First written on 2026-12-26 and revised the same day, after its positions, sightlines and dates were checked. Phase 1 is built, and the owner approved it on 2026-12-26 after seeing its pictures. Phase 2 is built as changed by [ADR 0024](0024-chaha-seat-and-auto.md), and the owner chose to keep the auto after seeing its pictures. The owner approved the word on the board the same day. Phases 3 and 4 are not started.
+**Status:** Withdrawn by the owner on 2026-12-26: this is Srujan's own universe, not a city. The names on the Institute and in the interface are removed, and phases 3 and 4 are dropped. The red Institute, the stall, the auto and the live sky stay. What follows is the history.
+
+Proposed. First written on 2026-12-26 and revised the same day, after its positions, sightlines and dates were checked. Phase 1 is built, and the owner approved it on 2026-12-26 after seeing its pictures. Phase 2 is built as changed by [ADR 0024](0024-chaha-seat-and-auto.md), and the owner chose to keep the auto after seeing its pictures. The owner approved the word on the board the same day. Phases 3 and 4 are not started.
 
 ## Goal
 

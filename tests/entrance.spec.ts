@@ -7,7 +7,7 @@ type Logged = { place: string; at: number };
 /** Opens the plaza in front of a door, and logs each change of place from then on. */
 async function standAt(page: Page, title: string) {
   await page.goto('/#studio');
-  await page.getByRole('button', { name: 'Enter Srujan Universe' }).click({ timeout: limit(20000) });
+  await page.getByRole('button', { name: 'Start exploring' }).click({ timeout: limit(20000) });
   const plaza = page.getByRole('region', { name: 'Plaza', exact: true });
   await plaza.getByRole('button', { name: `Travel to ${title}` }).click({ timeout: limit(40000) });
   const door = plaza.getByRole('button', { name: `Enter ${title}` });
@@ -192,7 +192,7 @@ for (const [way, skip] of [
 ] as const) {
   test(`${way} skips the walk to the computer, and he gets up from the chair afterwards`, async ({ page }) => {
     await page.goto('/#studio');
-    const enter = page.getByRole('button', { name: 'Enter Srujan Universe' });
+    const enter = page.getByRole('button', { name: 'Start exploring' });
     await enter.click({ timeout: limit(20000) });
     await expect(page.getByText('Moving to the chair…')).toBeVisible();
     await skip(page);
@@ -236,7 +236,7 @@ test('a slow connection still opens the plaza, with plain shapes until its art a
     await route.continue();
   });
   await page.goto('/#studio');
-  await page.getByRole('button', { name: 'Enter Srujan Universe' }).click({ timeout: limit(20000) });
+  await page.getByRole('button', { name: 'Start exploring' }).click({ timeout: limit(20000) });
   await page.getByRole('button', { name: 'Skip', exact: true }).click();
   const plaza = page.getByRole('region', { name: 'Plaza', exact: true });
   await expect(plaza.getByText('Loading the plaza…')).toBeVisible();

@@ -1,17 +1,10 @@
 import { PortfolioContent } from '../apps/PortfolioContent';
 import { ProjectDetail } from '../apps/ProjectDetail';
-import { StudioEntry } from '../experience/StudioEntry';
 import { portfolio } from '../content/portfolio';
 import { resolveRoute } from './routes';
 import type { Route } from './routes';
 import { Arrow } from './Arrow';
-import figureTall from './hero/figure-tall.webp';
-import figureWide from './hero/figure-wide.webp';
-import plazaTall from './hero/plaza-tall.webp';
-import plazaWide from './hero/plaza-wide.webp';
-
-/** Where the first screen changes from the upright picture to the wide one. Matches shell.css. */
-const WIDE = '(min-aspect-ratio: 1/1)';
+import { Landing } from './Landing';
 
 const destinations = [
   { href: '/about', label: 'About', page: 'about' },
@@ -49,20 +42,8 @@ function NotFound() {
   );
 }
 
-function Page({ route }: { route: Route }) {
+function Page({ route }: { route: Exclude<Route, { page: 'landing' }> }) {
   switch (route.page) {
-    case 'landing':
-      return (
-        <>
-          <h1 className="landing-name">{portfolio.name.split(/\s+/).map((part) => <span key={part}>{part} </span>)}</h1>
-          <div className="landing-description">
-            {portfolio.photo && <img className="landing-portrait" src={portfolio.photo} alt="" />}
-            {portfolio.role && <p className="nameplate">{portfolio.role}</p>}
-            {portfolio.bio && <p>{portfolio.bio}</p>}
-            <a className="landing-scroll" href="#studio">Scroll to know more about me <Arrow down /></a>
-          </div>
-        </>
-      );
     case 'about':
     case 'resume':
     case 'projects':
@@ -86,46 +67,21 @@ function pageTitle(route: Route): string {
 }
 
 export function PortfolioApp({ route = resolveRoute(window.location.pathname) }: { route?: Route }) {
-  const landing = route.page === 'landing';
+  if (route.page === 'landing') return <Landing />;
   return (
-    <>
-      <div className={landing ? 'site-frame landing-frame' : 'site-frame'}>
-        {landing && (
-          <>
-            <picture className="landing-scene">
-              <source media={WIDE} srcSet={plazaWide} />
-              <img src={plazaTall} alt="" fetchPriority="high" />
-            </picture>
-            {/* The same picture cut out around him, drawn over the name so that he stands in front of it. */}
-            <picture className="landing-scene landing-figure">
-              <source media={WIDE} srcSet={figureWide} />
-              <img src={figureTall} alt="" />
-            </picture>
-          </>
-        )}
-        {route.page !== 'landing' && <title>{`${pageTitle(route)} | SRUJAN OS`}</title>}
-        <a className="skip-link" href="#main-content">Skip to content</a>
-        <header className={landing ? 'site-header landing-header' : 'site-header'}>
-          {landing ? <a className="header-link" href="#quick-access">Skip to info</a> : (
-            <>
-              <a className="wordmark" href="/" aria-label="SRUJAN OS home">SRUJAN OS</a>
-              <a className="header-link" href="/resume" aria-current={route.page === 'resume' ? 'page' : undefined}>Resume</a>
-            </>
-          )}
-        </header>
-        <div className="portfolio-grid" data-page={route.page}>
-          <main id="main-content" tabIndex={-1}>
-            <Page route={route} />
-          </main>
-          {!landing && <QuickAccess route={route} />}
-        </div>
+    <div className="site-frame">
+      <title>{`${pageTitle(route)} | SRUJAN OS`}</title>
+      <a className="skip-link" href="#main-content">Skip to content</a>
+      <header className="site-header">
+        <a className="wordmark" href="/" aria-label="SRUJAN OS home">SRUJAN OS</a>
+        <a className="header-link" href="/resume" aria-current={route.page === 'resume' ? 'page' : undefined}>Resume</a>
+      </header>
+      <div className="portfolio-grid" data-page={route.page}>
+        <main id="main-content" tabIndex={-1}>
+          <Page route={route} />
+        </main>
+        <QuickAccess route={route} />
       </div>
-      {landing && (
-        <>
-          <StudioEntry />
-          <div className="site-frame"><QuickAccess route={route} /></div>
-        </>
-      )}
-    </>
+    </div>
   );
 }

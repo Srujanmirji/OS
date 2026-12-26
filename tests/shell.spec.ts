@@ -32,7 +32,7 @@ for (const width of [320, 375, 1280]) {
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
 
     const skip = page.getByRole('link', { name: 'Skip to content' });
-    const skipToInfo = page.getByRole('banner').getByRole('link', { name: 'Skip to info' });
+    const quickLink = page.getByRole('link', { name: 'Quick access' });
     await page.keyboard.press('Tab');
     await expect(skip).toBeFocused();
     await expect(skip).toHaveCSS('outline-style', 'solid');
@@ -40,19 +40,22 @@ for (const width of [320, 375, 1280]) {
     const header = await page.getByRole('banner').boundingBox();
     expect(skipLink && header && skipLink.y + skipLink.height <= header.y).toBe(true);
 
-    await page.keyboard.press('Tab');
-    await expect(skipToInfo).toBeFocused();
-    await expect(skipToInfo).toHaveCSS('outline-style', 'solid');
+    // Every stop on the way shows where it is: the home link, the pages or the menu, sound, and the way in.
+    for (let stop = 0; stop < 8 && !(await quickLink.evaluate((link) => link === document.activeElement)); stop++) {
+      await page.keyboard.press('Tab');
+      await expect(page.locator(':focus')).toHaveCSS('outline-style', 'solid');
+    }
+    await expect(quickLink).toBeFocused();
 
     await page.keyboard.press('Enter');
-    const quickAccess = page.getByRole('navigation', { name: 'Quick Access' });
+    const quickAccess = page.getByRole('navigation', { name: 'Explore my work' });
     await expect(quickAccess).toBeFocused();
     await expect(page.locator('#studio canvas')).toHaveCount(0);
     for (const name of ['About', 'Projects', 'Resume', 'Contact']) {
       await page.keyboard.press('Tab');
       const link = quickAccess.getByRole('link', { name });
       await expect(link).toBeFocused();
-      await expect(link).toHaveCSS('outline-style', 'solid');
+      await expect(link.locator('..')).toHaveCSS('outline-style', 'solid');
     }
 
     await page.keyboard.press('Shift+Tab');
@@ -62,5 +65,49 @@ for (const width of [320, 375, 1280]) {
     await expect(page.getByRole('link', { name: 'Download resume PDF' })).toHaveCount(0);
     await page.goBack();
     await expect(page.getByRole('heading', { level: 1, name: 'Srujan Mirji' })).toBeVisible();
+  });
+}
+
+test('the phone menu opens, closes with Escape and leads to every page', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto('/');
+  const menu = page.getByRole('banner').getByLabel('Menu').first();
+  await menu.press('Enter');
+  const pages = page.getByRole('navigation', { name: 'Menu' });
+  for (const name of ['About', 'Projects', 'Resume', 'Contact']) await expect(pages.getByRole('link', { name })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(pages).toBeHidden();
+  await expect(menu).toBeFocused();
+  await menu.click();
+  await pages.getByRole('link', { name: 'Contact' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Contact' })).toBeVisible();
+});
+
+test('sound set at the top of the page is the sound the studio uses', async ({ page }) => {
+  await page.goto('/');
+  const sound = page.getByRole('banner').getByRole('button', { name: 'Sound' });
+  await expect(sound).toHaveAttribute('aria-pressed', 'true');
+  await sound.click();
+  await expect(sound).toHaveAttribute('aria-pressed', 'false');
+  const studio = page.locator('#studio');
+  await studio.scrollIntoViewIfNeeded();
+  await studio.getByText('Settings', { exact: true }).click({ timeout: 25_000 });
+  await expect(studio.getByRole('button', { name: 'Sound', exact: true })).toHaveAttribute('aria-pressed', 'false');
+  await page.reload();
+  await expect(sound).toHaveAttribute('aria-pressed', 'false');
+});
+
+for (const [width, height] of [[390, 844], [320, 568], [820, 1180], [1280, 720]] as const) {
+  test(`reading the first screen or jumping to the cards downloads no 3D at ${width} by ${height}`, async ({ page }) => {
+    const heavy: string[] = [];
+    page.on('request', (request) => { const url = request.url(); if (/StudioCanvas.*\.js|\.glb/.test(url)) heavy.push(url); });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width, height });
+    await page.goto('/');
+    await page.waitForTimeout(1500);
+    expect(heavy).toEqual([]);
+    await page.getByRole('link', { name: 'Quick access' }).click();
+    await page.waitForTimeout(1500);
+    expect(heavy).toEqual([]);
   });
 }

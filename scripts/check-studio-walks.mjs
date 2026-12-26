@@ -38,7 +38,7 @@ function* standingSpots(world, step) {
   }
 }
 
-/** Every spot in the lounge must have a way back to the chair, or "Enter Srujan Universe" would refuse there. */
+/** Every spot in the lounge must have a way back to the chair, or "Start exploring" would refuse there. */
 function checkRoutes(world) {
   const body = new RAPIER.Capsule(CAPSULE_HALF_SEGMENT, CAPSULE_RADIUS);
   const isClear = (start, route) => {

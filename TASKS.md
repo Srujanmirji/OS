@@ -602,3 +602,8 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
 - OPEN — On a phone, the note covers both names while other people are in the plaza.
 - OPEN — Phase 1 was not tried on a real phone. Load time and memory were not measured again.
 - PASS — Plan baseline checks on `feat/hubballi-dharwad` (2026-12-26): `python scripts/check-kit.py` (16 skills, 19 docs), `node scripts/check-content.mjs`, `npm run typecheck`, and `npm run lint`.
+
+### Srujan Universe U23 home page redesign
+
+- [x] New first screen, studio card and work cards from the owner's picture (ADR 0027). Lora Bold added under its open licence.
+- [x] The home pictures and the link preview were taken again for the new layout.

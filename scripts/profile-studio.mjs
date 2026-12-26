@@ -51,7 +51,7 @@ try {
 
   await page.goto(url + '/#studio');
   const studio = page.getByRole('region', { name: 'Srujan Universe', exact: true });
-  await studio.getByRole('button', { name: 'Enter Srujan Universe' }).waitFor({ timeout: 15000 });
+  await studio.getByRole('button', { name: 'Start exploring' }).waitFor({ timeout: 15000 });
   await page.waitForFunction(() => performance.getEntriesByType('resource').filter((it) => it.name.endsWith('.glb')).length === 7);
   const load = await page.evaluate(() => {
     const assets = performance.getEntriesByType('resource').filter((item) => item.name.endsWith('.glb'));
@@ -75,7 +75,7 @@ try {
     await page.waitForTimeout(1500);
     if (moving) {
       const release = studio.getByRole('button', { name: 'Release movement' });
-      if (!(await release.isVisible())) await studio.getByRole('button', { name: 'Enter Srujan Universe' }).click();
+      if (!(await release.isVisible())) await studio.getByRole('button', { name: 'Start exploring' }).click();
     }
     const heapBefore = (await cdp.send('Runtime.getHeapUsage')).usedSize;
     const measurement = page.evaluate(async () => {

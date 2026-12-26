@@ -30,7 +30,7 @@ test('release CSP permits the lazy studio and retains protected routes and asset
 
   await page.goto('/#studio');
   const studio = page.getByRole('region', { name: 'Srujan Universe', exact: true });
-  await expect(studio.getByRole('button', { name: 'Enter Srujan Universe' })).toBeVisible({ timeout: limit(15000) });
+  await expect(studio.getByRole('button', { name: 'Start exploring' })).toBeVisible({ timeout: limit(15000) });
   // The room, the computer, the avatar, and the campus that is fetched ahead.
   await expect.poll(() => page.evaluate(() =>
     performance.getEntriesByType('resource').filter(({ name }) => name.endsWith('.glb')).length,

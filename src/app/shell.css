@@ -6,6 +6,13 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: Lora;
+  src: url("./fonts/lora-bold.ttf") format("truetype");
+  font-weight: 700;
+  font-display: swap;
+}
+
 /* The interface is the plaza's own signage: night plates, cream boards, one orange signal. */
 :root {
   color-scheme: dark;
@@ -17,6 +24,7 @@
   --dim: #cdbfa9;
   --lamp: #ffb35c;
   --signal: #ff6a00;
+  --signal-text: #ff8a33;
   --ink: #1a1712;
   --soft: #5b4a38;
   --rule: rgb(246 233 210 / 0.2);
@@ -55,8 +63,8 @@ a { color: inherit; text-underline-offset: 0.25em; text-decoration-thickness: 0.
 ::selection { color: var(--night); background: var(--lamp); }
 
 /* Sign lettering: the wide, heavy cut used for names and places. */
-h1, .wordmark, .studio-bar h2, .studio-entry-name, .universe-panel h4, .universe-map button > span,
-.project-link, .portfolio-section h2, .portfolio-section strong, #quick-access a {
+h1, .wordmark, .studio-bar h2, .universe-panel h4, .universe-map button > span,
+.project-link, .portfolio-section h2, .portfolio-section strong, .portfolio-grid #quick-access a {
   font-stretch: 125%;
   font-weight: 800;
   letter-spacing: -0.02em;
@@ -115,21 +123,21 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
 .arrow-down { rotate: 90deg; }
 
 /* The directory: a plain list on inner pages, a full sign after the studio. */
-#quick-access { scroll-margin-block-start: var(--space-md); }
+.portfolio-grid #quick-access { scroll-margin-block-start: var(--space-md); }
 
-#quick-access h2 {
+.portfolio-grid #quick-access h2 {
   margin: 0 0 var(--space-xs);
   color: var(--dim);
   font-size: var(--small);
   font-weight: 600;
 }
 
-#quick-access ul, .content-list { list-style: none; padding: 0; margin: 0; }
+.portfolio-grid #quick-access ul, .content-list { list-style: none; padding: 0; margin: 0; }
 
-#quick-access li { border-block-start: 2px solid var(--rule); }
-#quick-access li:last-child { border-block-end: 2px solid var(--rule); }
+.portfolio-grid #quick-access li { border-block-start: 2px solid var(--rule); }
+.portfolio-grid #quick-access li:last-child { border-block-end: 2px solid var(--rule); }
 
-#quick-access a {
+.portfolio-grid #quick-access a {
   min-block-size: 3.5rem;
   display: flex;
   justify-content: space-between;
@@ -139,24 +147,10 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
   text-decoration: none;
 }
 
-#quick-access .arrow { color: var(--signal); transition: translate 200ms cubic-bezier(0.16, 1, 0.3, 1); }
-#quick-access a:hover { color: var(--lamp); }
-#quick-access a:hover .arrow { translate: 0.375rem; }
-#quick-access a[aria-current] { color: var(--lamp); }
-
-.studio + .site-frame #quick-access {
-  display: grid;
-  align-content: center;
-  min-block-size: 100svh;
-  padding-block: var(--space-lg);
-  scroll-margin-block-start: 0;
-}
-
-.studio + .site-frame #quick-access a {
-  min-block-size: clamp(4.5rem, 14svh, 8rem);
-  font-size: clamp(2rem, 1rem + 5vw, 4.5rem);
-  line-height: 1;
-}
+.portfolio-grid #quick-access .arrow { color: var(--signal); transition: translate 200ms cubic-bezier(0.16, 1, 0.3, 1); }
+.portfolio-grid #quick-access a:hover { color: var(--lamp); }
+.portfolio-grid #quick-access a:hover .arrow { translate: 0.375rem; }
+.portfolio-grid #quick-access a[aria-current] { color: var(--lamp); }
 
 .skip-link {
   position: absolute;
@@ -181,91 +175,94 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
   .portfolio-grid { grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem); }
 }
 
-/*
- * First screen, set like a title card: the name stands in the evening sky and he stands in front of it.
- * Everything is measured in --u, one step of the picture as it is drawn, so the letters keep their place behind his head.
- */
-.landing-frame {
-  --u: max(100vw / 375, 100svh / 812);
-  --name: min(88 * var(--u), 23.4vw);
-  --name-start: 74 * var(--u);
-  --name-lines: 1.9;
-  --fade: 9rem;
+/* The home page: a dusk street, a room and a shelf of cards, in a serif that no other page uses. */
+.home-hero, .studio-entry-name, .home-work { --serif: Lora, Georgia, serif; }
+.home-hero h1, .studio-entry .studio-entry-name, .home-work h2 { font-family: var(--serif); font-stretch: normal; font-weight: 700; letter-spacing: -0.02em; }
+
+.home-hero {
   position: relative;
   isolation: isolate;
   overflow: clip;
   display: flex;
   flex-direction: column;
-  max-inline-size: none;
+  /* Never shorter than the screen: a glimpse of the studio starts its download. */
   min-block-size: 100svh;
   background: var(--night);
 }
+.home-hero .skip-link { z-index: 4; }
 
-.landing-header { position: relative; z-index: 3; justify-content: flex-end; border: 0; }
-.landing-frame .skip-link { z-index: 4; }
+.home-scene, .home-scene::after { position: absolute; inset: 0; pointer-events: none; }
+.home-scene { z-index: -2; }
+.home-scene img { display: block; inline-size: 100%; block-size: 100%; object-fit: cover; object-position: 40% 100%; }
+/* Shade under the name and along the foot, so words never sit on lit windows. */
+.home-scene::after { content: ""; background: linear-gradient(to top right, rgb(16 17 30 / 0.94) 22%, rgb(16 17 30 / 0.62) 44%, transparent 66%), linear-gradient(rgb(16 20 42 / 0.7), transparent 7rem); }
 
-.landing-scene { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
-.landing-scene img { display: block; inline-size: 100%; block-size: 100%; object-fit: cover; object-position: 50% 0; }
-.landing-figure { z-index: 1; }
-
-[data-page="landing"] {
-  flex: 1;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: end;
-  /* Room for the name, less the header above, so the text can never climb over it. */
-  padding-block: calc(var(--name-start) + var(--name) * var(--name-lines) - 5rem) var(--space-md);
-}
-
-.landing-name {
+.home-figure {
   position: absolute;
-  inset-block-start: calc(var(--name-start));
-  inset-inline: 0;
-  z-index: 0;
-  margin: 0;
-  padding-inline-start: 4.4vw;
-  font-size: calc(var(--name));
-  letter-spacing: -0.045em;
-  line-height: 0.86;
-  white-space: nowrap;
-}
-.landing-name span { display: block; }
-
-.landing-description { position: relative; z-index: 2; }
-.landing-description::before {
-  content: "";
-  position: absolute;
-  inset: calc(-1 * var(--fade)) calc(-1 * var(--edge)) calc(-1 * var(--space-md));
+  inset: auto auto 1.5% 74%;
   z-index: -1;
-  background: linear-gradient(to top, var(--dusk) calc(100% - var(--fade)), transparent);
+  block-size: min(74%, 122vw);
+  inline-size: auto;
+  translate: -50%;
+  pointer-events: none;
 }
 
-.landing-description p { max-inline-size: 28rem; text-wrap: pretty; font-size: 1.0625rem; }
-.landing-description .nameplate { margin: 0; font-size: clamp(1.25rem, 1rem + 1vw, 1.5rem); }
-.landing-description .nameplate + p { margin-block-start: var(--space-xs); }
-
-/* One move as the page opens: the shot settles and the name comes up behind him. */
-@media (prefers-reduced-motion: no-preference) {
-  .landing-scene img { transform-origin: 64% 30%; animation: landing-settle 1.6s cubic-bezier(0.16, 1, 0.3, 1) both; }
-  .landing-name { animation: landing-rise 1.1s 0.15s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.home-header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  margin-inline: var(--edge);
+  padding-block: var(--space-xs);
 }
-@keyframes landing-settle { from { transform: scale(1.06); } }
-@keyframes landing-rise { from { opacity: 0; transform: translateY(45%); } }
-
-.landing-portrait {
-  display: block;
-  inline-size: clamp(6rem, 22vw, 9rem);
-  aspect-ratio: 4 / 5;
-  margin-block-end: var(--space-md);
-  object-fit: cover;
-  border: 3px solid var(--board);
+.home-mark {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--tap);
+  margin-inline-end: auto;
+  font-weight: 600;
+  font-size: 1.0625rem;
+  letter-spacing: 0.2em;
+  text-decoration: none;
 }
+.home-mark span { margin-inline-end: 0.25em; color: var(--signal); font-size: 1.25em; font-weight: 800; letter-spacing: 0; }
+.home-links { display: none; }
+.home-links a { display: inline-flex; align-items: center; min-block-size: var(--tap); font-weight: 600; text-decoration: none; }
+.home-links a:hover, .home-menu nav a:hover { text-decoration: underline; text-decoration-color: var(--signal); text-decoration-thickness: 0.18em; }
+.home-tool {
+  display: grid;
+  place-items: center;
+  inline-size: var(--tap);
+  block-size: var(--tap);
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  list-style: none;
+  cursor: pointer;
+}
+.home-tool::-webkit-details-marker { display: none; }
+.home-tool:hover { color: var(--lamp); }
+.icon { inline-size: 1.5rem; block-size: 1.5rem; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.home-menu { position: relative; }
+.home-menu nav { position: absolute; inset: 100% 0 auto auto; z-index: 3; min-inline-size: 11rem; padding: var(--space-xs) 0; background: var(--plate); border: 1px solid var(--rule); border-radius: 0.5rem; }
+.home-menu nav a { display: flex; align-items: center; min-block-size: var(--tap); padding-inline: var(--space-sm); font-weight: 600; text-decoration: none; }
 
-.landing-scroll, .studio-enter, .universe-enter {
+.home-title { margin-block-start: auto; padding: var(--space-lg) var(--edge) var(--space-md); }
+.home-title h1 { margin: 0; font-size: clamp(3.25rem, 15vw, 5rem); line-height: 0.95; }
+.home-title h1 span { display: block; }
+.home-title p { margin: 0; max-inline-size: 12rem; }
+.home-title .home-role { margin-block-start: clamp(1.25rem, 2.4vw, 2.25rem); color: var(--signal-text); font-size: clamp(1.25rem, 1rem + 0.9vw, 1.625rem); font-weight: 700; line-height: 1.2; white-space: nowrap; }
+.home-title .home-lead { margin-block-start: 0.375rem; font-size: 1.0625rem; line-height: 1.4; }
+.home-actions { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-xs); margin-block-start: var(--space-sm); }
+.home-quick { display: inline-flex; align-items: center; min-block-size: var(--tap); font-weight: 600; text-underline-offset: 0.4em; }
+.home-quick:hover { text-decoration-color: var(--signal); text-decoration-thickness: 0.18em; }
+
+.home-enter, .studio-enter, .universe-enter {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 0.75rem;
-  min-block-size: 3.5rem;
+  min-block-size: 3.25rem;
   padding-inline: var(--space-md);
   color: var(--night);
   background: var(--signal);
@@ -275,41 +272,84 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
   cursor: pointer;
   transition: background-color 160ms ease-out;
 }
-
+.home-enter, .studio-enter { border-radius: 0.5rem; }
+.universe-enter { min-block-size: 3.5rem; }
 @media (hover: hover) {
-  .landing-scroll:hover, .studio-enter:hover, .universe-enter:hover { background: var(--board); }
+  .home-enter:hover, .studio-enter:hover, .universe-enter:hover { background: var(--board); }
 }
-.landing-scroll:focus-visible, .studio-enter:focus-visible, .universe-enter:focus-visible { outline-color: var(--board); }
-.landing-scroll { inline-size: 100%; margin-block-start: var(--space-md); }
+.home-enter:focus-visible, .studio-enter:focus-visible, .universe-enter:focus-visible { outline-color: var(--board); }
 
-@media (min-width: 48rem) {
-  .landing-scroll { inline-size: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  .home-scene img { transform-origin: 60% 60%; animation: home-settle 1.6s cubic-bezier(0.16, 1, 0.3, 1) both; }
+}
+@keyframes home-settle { from { transform: scale(1.05); } }
+
+/* The smallest phones: he steps aside for the words. */
+@media (max-width: 22.5rem) {
+  .home-figure { inset-inline-start: 82%; block-size: 66%; }
+  .home-title h1 { font-size: 2.875rem; }
+  .home-title .home-role { font-size: 1.125rem; }
+  .home-title p { max-inline-size: 10rem; }
+  .home-enter { padding-inline: var(--space-sm); }
 }
 
-/* Matches WIDE in PortfolioApp.tsx. */
+/* Matches WIDE in Landing.tsx. */
 @media (min-aspect-ratio: 1/1) {
-  .landing-frame {
-    --u: max(100vw / 1600, 100svh / 900);
-    --name: 14.1vw;
-    --name-start: 117 * var(--u);
-    --name-lines: 1.15;
-    --fade: 11rem;
-  }
-  .landing-name { padding: 0; text-align: center; line-height: 0.8; }
-  .landing-name span { display: inline; }
-  .landing-description { justify-self: start; }
-  .landing-description::before {
-    inset: calc(-1 * var(--fade)) -16rem calc(-1 * var(--space-lg)) calc(-1 * var(--edge));
-    background: radial-gradient(100% 100% at 0% 100%, var(--dusk) 30%, rgb(16 17 30 / 0.82) 58%, transparent);
-  }
-  [data-page="landing"] { padding-block-end: var(--space-lg); }
+  .home-hero { min-block-size: max(100svh, 22rem); }
+  .home-scene img { object-position: 60% 70%; }
+  .home-scene::after { background: linear-gradient(to right, rgb(16 17 30 / 0.9), rgb(16 17 30 / 0.66) 34%, transparent 56%), linear-gradient(rgb(16 20 42 / 0.75), transparent 8rem); }
+  .home-figure { inset: auto auto 2% 76%; block-size: calc(96% - 5rem); }
+  .home-title { margin-block: auto; padding-block: var(--space-md); }
+  .home-title h1 { font-size: clamp(3rem, min(8.4vw, 17svh), 9rem); }
+  .home-title p { max-inline-size: 26rem; }
+  .home-actions { flex-direction: row; align-items: center; gap: var(--space-md); margin-block-start: var(--space-md); }
+}
+@media (min-width: 48rem) {
+  .home-header { border-block-end: 1px solid var(--rule); }
+  .home-links { display: flex; gap: clamp(1rem, 3vw, 2.5rem); padding-inline-end: var(--space-md); border-inline-end: 1px solid var(--rule); }
+  .home-menu { display: none; }
 }
 
-/* Short screens bring the text close to the name, so its shade must stop sooner or it would dim the letters. */
-@media (max-height: 42rem) and (max-aspect-ratio: 1/1) { .landing-frame { --fade: 3.5rem; } }
-@media (max-height: 34rem) and (min-aspect-ratio: 1/1) {
-  .landing-frame { --fade: 2rem; }
-  .landing-description::before { background: linear-gradient(to right, var(--dusk) 45%, transparent); mask: linear-gradient(transparent, #000 var(--fade)); }
+/* A full screen, so a jump here leaves the studio out of view and does not download it. */
+.home-work { display: grid; align-content: center; min-block-size: 100svh; padding: clamp(2.5rem, 6vw, 5rem) var(--edge); scroll-margin-block-start: 0; }
+.home-work h2 { display: flex; align-items: center; gap: var(--space-sm); margin: 0; color: var(--board); font-size: clamp(1.625rem, 1.3rem + 1.4vw, 2.375rem); line-height: 1.1; }
+.home-work h2::before { content: ""; inline-size: 2.5rem; block-size: 3px; background: var(--signal); }
+.home-work > p { margin: var(--space-xs) 0 0; color: var(--dim); }
+.home-work ul { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; margin-block: var(--space-md) 0; }
+.home-work li {
+  position: relative;
+  isolation: isolate;
+  overflow: clip;
+  display: grid;
+  align-content: start;
+  gap: 0.25rem;
+  padding: var(--space-sm);
+  padding-block-end: 3rem;
+  background: var(--plate);
+  border: 1px solid var(--rule);
+  border-radius: 0.625rem;
+  transition: background-color 160ms ease-out, border-color 160ms ease-out;
+}
+.home-work li:hover { border-color: var(--signal); background: #262834; }
+.home-work li .icon { inline-size: 1.75rem; block-size: 1.75rem; margin-block-end: var(--space-xs); }
+.home-work li p { margin: 0; color: var(--dim); font-size: var(--small); line-height: 1.4; }
+.home-work li a { color: var(--board); text-decoration: none; font-size: 1.1875rem; font-weight: 700; font-stretch: normal; letter-spacing: -0.01em; }
+/* The whole card follows its one link. */
+.home-work li a::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.home-work li a:focus-visible { outline: none; }
+.home-work li:has(a:focus-visible) { outline: 3px solid var(--signal); outline-offset: 3px; }
+.home-work li > .arrow { color: var(--signal); transition: translate 200ms cubic-bezier(0.16, 1, 0.3, 1); position: absolute; inset: auto var(--space-sm) var(--space-sm) auto; }
+.home-work li:hover > .arrow { translate: 0.25rem; }
+.home-work li img { display: none; }
+
+@media (min-width: 60rem) {
+  .home-work { grid-template-columns: auto 1fr; align-items: center; column-gap: var(--space-lg); }
+  .home-work > p { justify-self: end; margin: 0; }
+  .home-work ul { grid-column: 1 / -1; grid-template-columns: 1fr 1.45fr 1fr 1fr; gap: var(--space-sm); }
+  .home-work li { grid-template-columns: auto minmax(0, 1fr); column-gap: var(--space-sm); min-block-size: clamp(8.5rem, 24svh, 14rem); padding: 1.25rem; }
+  .home-work li .icon { grid-row: span 2; }
+  .home-work li p { max-inline-size: 11rem; }
+  .home-work li img { display: block; position: absolute; inset: 0 0 0 auto; z-index: -1; inline-size: 50%; block-size: 100%; object-fit: cover; object-position: 62% 62%; mask: linear-gradient(to right, transparent, rgb(0 0 0 / 0.75) 70%); }
 }
 
 .studio {
@@ -335,6 +375,8 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
 }
 
 .studio[data-entry]::after { opacity: 1; }
+/* Before play, "Step inside." is the only title. */
+.studio[data-entry] .studio-bar h2 { visibility: hidden; }
 
 .studio-bar {
   position: absolute;
@@ -422,8 +464,21 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
   max-inline-size: min(30rem, 100% - 2 * var(--edge));
 }
 
+/* The sign over the monitor. StudioCanvas moves it with the camera. */
+.computer-sign { position: absolute; inset: 0 auto auto 0; z-index: 2; inline-size: 0; block-size: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 0.25rem; visibility: hidden; pointer-events: none; }
+.computer-sign > :first-child { display: inline-flex; align-items: center; gap: 0.5rem; min-block-size: var(--tap); padding-inline: 0.875rem; color: var(--board); background: var(--scrim); border: 1px solid var(--rule); border-radius: 0.5rem; font: 600 0.9375rem/1.2 var(--sans); white-space: nowrap; }
+.computer-sign > button { cursor: pointer; pointer-events: auto; }
+.computer-sign > button:hover, .computer-sign > [data-near] { border-color: var(--signal); }
+.computer-sign kbd { color: var(--signal-text); font: 800 0.9375rem/1 var(--sans); }
+.computer-sign .arrow { flex-shrink: 0; }
+@media (pointer: coarse) { .computer-sign kbd { display: none; } }
+
+@media (min-width: 48rem) {
+  .studio-entry { max-inline-size: 28rem; padding: 1.5rem 1.75rem; background: rgb(20 21 28 / 0.72); border: 1px solid var(--rule); border-radius: 0.75rem; }
+}
+
 .studio-entry p { margin: 0; font-size: 1.125rem; text-wrap: pretty; }
-.studio-entry .studio-entry-name { margin-block-end: var(--space-sm); font-size: var(--heading); line-height: 0.95; }
+.studio-entry .studio-entry-name { margin-block-end: var(--space-xs); font-size: clamp(2rem, 1.5rem + 2vw, 3rem); line-height: 1.05; }
 .studio-entry .studio-entry-wait { margin-block-start: var(--space-md); min-block-size: 3.5rem; align-content: center; color: var(--dim); font-size: 1rem; }
 
 .studio-entry-actions {
@@ -531,27 +586,14 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
   .studio-bar h2 { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; font-size: 1rem; font-stretch: 105%; white-space: nowrap; }
 }
 
-/* On a portrait phone the avatar stands on the right, so the words go over the wall and the buttons over the floor. */
+/* On a portrait phone the avatar stands on the right, so the words take a column on the left. */
 @media (max-width: 48rem) and (orientation: portrait) {
-  .studio::after {
-    background:
-      linear-gradient(var(--shade) 10rem, transparent 15rem),
-      linear-gradient(to top, var(--shade) 4rem, transparent 9rem);
-  }
-  .studio-entry { inset: 4.75rem var(--edge) var(--space-sm); display: flex; flex-direction: column; max-inline-size: none; pointer-events: none; }
-  .studio-entry .studio-entry-name { margin-block-end: var(--space-xs); }
+  .studio::after { background: linear-gradient(to top right, var(--shade) 32%, transparent 66%), linear-gradient(var(--shade), transparent 6rem); }
+  .studio-entry { inset-block-end: var(--space-md); max-inline-size: 11.5rem; }
   .studio-entry p { font-size: 1.0625rem; line-height: 1.4; }
-  .studio-entry-actions { margin-block-start: auto; column-gap: var(--space-sm); pointer-events: auto; }
-  .studio-entry-actions button { font-size: 1rem; }
+  .studio-entry-actions { flex-direction: column; align-items: flex-start; gap: var(--space-xs); }
+  .studio-entry-actions .studio-enter { padding-inline: var(--space-sm); font-size: 1rem; white-space: nowrap; }
   .studio-hud, .studio:not(:has(.universe)) .studio-stick { inset-block-end: var(--space-sm); }
-  .studio-entry-actions .studio-enter { padding-inline: var(--space-sm); }
-}
-
-/* A short phone has one row of floor below the avatar's shoes. */
-@media (max-width: 48rem) and (max-height: 43rem) and (orientation: portrait) {
-  .studio-entry-actions { flex-wrap: nowrap; }
-  .studio-entry-actions .studio-enter { min-block-size: var(--tap); padding-block: 0.25rem; font-size: 0.9375rem; line-height: 1.15; }
-  .studio-entry-actions .studio-walk { font-size: 0.9375rem; line-height: 1.15; text-align: start; }
 }
 
 /* Content: rows ruled like a directory, never cards. */
@@ -1024,7 +1066,6 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
 }
 
 /* ---- Guided tour: a caption plate at the foot of the film ---- */
-.studio-tour { margin-block-start: var(--space-xs); text-align: start; }
 .universe[data-touring] :is(.universe-prompt, .universe-map, .controls-hint, .studio-stick) { visibility: hidden; }
 .universe[data-touring] .place-card { opacity: 0; }
 
@@ -1058,9 +1099,6 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
 @keyframes tour-time { from { transform: scaleX(0); } }
 
 @media (max-width: 48rem) and (orientation: portrait) {
-  /* The buttons own the floor, so this goes with the words. */
-  .studio-tour { order: 0; align-self: start; pointer-events: auto; }
-  .studio-entry-actions { order: 1; }
   .tour-card { inset: auto 0 0; inline-size: 100%; padding: var(--space-sm) var(--space-sm) var(--space-md); }
   .tour-card h4 { font-size: 1.25rem; }
 }
@@ -1131,7 +1169,7 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .studio::after, .arrow, .project-tile .screen img, .landing-scroll, .studio-enter, .universe-enter, .universe-map button { transition: none; }
+  .studio::after, .arrow, .project-tile .screen img, .home-enter, .studio-enter, .universe-enter, .universe-map button { transition: none; }
 }
 
 /* A phone held upright shows about half of the plaza's width. */
@@ -1156,9 +1194,11 @@ button.text-action { padding: 0; color: inherit; background: none; border: 0; fo
 /* A phone held sideways has room beside the avatar but almost none above the controls. */
 @media (max-height: 30rem) {
   .studio-entry .studio-entry-name { font-size: 2rem; }
-  .studio-entry { inset-block-end: var(--space-sm); max-inline-size: min(22rem, 100% - 2 * var(--edge)); }
+  .studio-entry { inset-block-end: var(--space-sm); padding: 0.75rem 1rem; }
+  /* The card already covers the wall over the desk. */
+  .studio-entry ~ .computer-sign { display: none; }
   .studio-entry p { font-size: 1rem; }
-  .studio-entry-actions { margin-block-start: var(--space-sm); }
+  .studio-entry-actions { margin-block-start: var(--space-xs); row-gap: 0; }
   .universe-map button { min-block-size: var(--tap); }
   .universe-map small { display: none; }
   .controls-hint .world-hint { max-inline-size: 18rem; }

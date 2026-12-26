@@ -101,7 +101,7 @@ test('one click walks from the doorway to the plaza, and Escape on the way retur
   test.setTimeout(LONG_TEST);
   await page.goto('/#studio');
   const studio = page.getByRole('region', { name: 'Srujan Universe', exact: true });
-  const enter = studio.getByRole('button', { name: 'Enter Srujan Universe' });
+  const enter = studio.getByRole('button', { name: 'Start exploring' });
   await expect(enter).toBeVisible({ timeout: limit(15000) });
   await enter.press('Enter');
   await expect(studio.getByRole('status')).toContainText('Moving to the chair');
@@ -232,7 +232,7 @@ test('context loss during a handoff returns to the accessible fallback', async (
   });
   await expect(studio.getByRole('status')).toContainText('The 3D studio is unavailable');
   await studio.getByRole('status').getByRole('link', { name: 'Skip to info' }).click();
-  await expect(page.getByRole('navigation', { name: 'Quick Access' })).toBeFocused();
+  await expect(page.getByRole('navigation', { name: 'Explore my work' })).toBeFocused();
 });
 
 test('Escape cancels seating, startup, and the monitor transition in the live scene', async ({ page }) => {
@@ -615,7 +615,7 @@ test('the high quality plaza compiles its shaders and reflects again on a second
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/#studio');
   const studio = page.getByRole('region', { name: 'Srujan Universe', exact: true });
-  const enter = studio.getByRole('button', { name: 'Enter Srujan Universe' });
+  const enter = studio.getByRole('button', { name: 'Start exploring' });
   const plaza = studio.getByRole('region', { name: 'Plaza', exact: true });
 
   // The stone ahead of the avatar mirrors lit windows. About 15% of it is this bright, and under 1% without the mirror.

@@ -51,7 +51,7 @@ test('the Contact room copies on E, and closing its board neither replays the ti
     navigator.clipboard.writeText = (text) => { document.documentElement.dataset.copied = text; return Promise.resolve(); };
   });
   await page.goto('/#studio');
-  await page.getByRole('button', { name: 'Enter Srujan Universe' }).click({ timeout: 20000 });
+  await page.getByRole('button', { name: 'Start exploring' }).click({ timeout: 20000 });
   const plaza = page.getByRole('region', { name: 'Plaza', exact: true });
   await plaza.getByRole('button', { name: 'Travel to Contact' }).click({ timeout: 40000 });
   await plaza.getByRole('button', { name: 'Enter Contact' }).click();

@@ -52,7 +52,7 @@ export const movementOf = (page: Page) => plazaOf(page).getByRole('group', { nam
 
 export async function enterPlaza({ page, heard }: Visitor) {
   await page.goto('/#studio');
-  await page.getByRole('button', { name: 'Enter Srujan Universe' }).click({ timeout: limit(15000) });
+  await page.getByRole('button', { name: 'Start exploring' }).click({ timeout: limit(15000) });
   await expect(movementOf(page)).toBeFocused({ timeout: limit(20000) });
   await expect(plazaOf(page).getByRole('button', { name: '60-second tour' })).toBeVisible({ timeout: limit(20000) });
   await expect.poll(() => heard.length, { timeout: limit(10000) }).toBeGreaterThan(0);

@@ -387,6 +387,10 @@ test.describe('plaza touch travel', () => {
     await canvas.scrollIntoViewIfNeeded();
     const initialView = await canvas.boundingBox();
     if (!initialView) throw new Error('The reopened plaza does not have a canvas.');
+    // The stall stands before the Institute's wall, at the left edge of a phone. A tap on it goes nowhere.
+    await page.touchscreen.tap(initialView.x + 14, Math.round(initialView.y + initialView.height * 0.415));
+    await page.waitForTimeout(limit(400));
+    await expect(plaza.getByRole('button', { name: 'Travel to Institute' })).not.toHaveAttribute('aria-current');
     await page.touchscreen.tap(
       Math.round(initialView.x + initialView.width / 2),
       Math.round(initialView.y + initialView.height * 0.4),

@@ -1,6 +1,6 @@
 # ADR 0023 — Hubballi–Dharwad: a place nobody else can copy
 
-**Status:** Proposed. First written on 2026-12-26 and revised the same day, after its positions, sightlines and dates were checked. Phase 1 is built, and the owner approved it on 2026-12-26 after seeing its pictures. Phases 2 to 4 are not started.
+**Status:** Proposed. First written on 2026-12-26 and revised the same day, after its positions, sightlines and dates were checked. Phase 1 is built, and the owner approved it on 2026-12-26 after seeing its pictures. Phase 2 is built as changed by [ADR 0024](0024-chaha-seat-and-auto.md), and waits for the owner to see its pictures. Phases 3 and 4 are not started.
 
 ## Goal
 
@@ -9,7 +9,7 @@ The plaza should be unmistakably Hubballi–Dharwad from the first picture, on a
 ## Rules for every phase
 
 1. **One phase at a time** (`AGENTS.md`). A phase starts when the one before it has passed its checks and the owner has seen it.
-2. **Measure first.** High was last recorded at 361,057 triangles and 131 draws a frame (`TASKS.md`, campus v2), over the 300,000 triangles in `docs/12-PERFORMANCE.md`. Record draws and triangles on High and Low before the first edit. Low may not end above its own baseline. High may grow only by what a phase allows, and `TASKS.md` says by how much.
+2. **Measure first.** High was last recorded at 361,057 triangles and 131 draws a frame (`TASKS.md`, campus v2), over the 300,000 triangles in `docs/12-PERFORMANCE.md`. Record draws and triangles on High and Low before the first edit. Low may not end above its own baseline, except for the 54 draws and 105,200 triangles the owner allowed Phase 2 on 2026-12-26. High may grow only by what a phase allows, and `TASKS.md` says by how much.
 3. **The campus file is full.** `campus-v2.glb` has about 17 KB left of 3.5 MB, and Blender is not on this PC. New things are drawn in the browser, from simple shapes merged into one mesh, as `mergePainted` does in `PlazaLife.tsx`.
 4. **New props stay out of the wet mirror and cast no live shadow.** They get a painted ground shade. Only the stall's bulb and the diyas may be mirrored.
 5. **`Always dusk` never shows a festival.** Tests run in that mode.
@@ -41,15 +41,17 @@ The plaza should be unmistakably Hubballi–Dharwad from the first picture, on a
 - The red is lighter than `#b4472e`, which turned almost black at dusk. `src/universe/laterite.ts` holds the value. It paints vertices by their distance from the Institute instead of a box.
 - The arrival card and the screen-reader arrival message say Hubballi–Dharwad, so the names are also in English text.
 - Landing pictures: the old camera was recovered by matching the old pictures, today's plaza was rendered from there, and the unchanged `figure-*` cut-outs were laid over it.
-- Font: Noto Sans Kannada, weight 800, from Google Fonts with only the letters of the two names (5,456 bytes, SIL OFL 1.1). Phase 3 needs a new subset.
+- Font: Noto Sans Kannada, weight 800, from Google Fonts with only the letters of the two names (5,456 bytes, SIL OFL 1.1). Phase 2 replaced it with one that also has the letters of ಚಹಾ (6,140 bytes). Phase 3 needs a new subset.
 
 ## Phase 2 — A chaha stall and one parked auto
+
+**Built differently from the list below:** the auto stands at (4.8, 0, −14), turned −35°, on the other side of the path, because the stall hid it at (−8.5, −17). *Chaha* stands beside ಚಹಾ on the board, not below it, so both can be larger on a low board. Walking behind the stall made the camera jump 1.06 m in one frame, so outdoors it now also looks towards where he walks and closes in early.
 
 - **Stall:** centre **(−5.5, 0, −14)**, 2.4 m wide, 1.8 m deep, at most 2.5 m high, facing the plaza. Its right edge is at x = −4.3, clear of the Institute's sign, door and columns. A computer sees all of it on arrival and a phone about half. Counter, sloped awning, kettle, glasses, one warm bulb that follows `air.lamps`, and slow steam. The board says **ಚಹಾ**, with *Chaha* below it, the local word. Nobody stands behind the counter.
 - **Auto:** one, parked, centre **(−8.5, 0, −17)**, turned about 35°. Black, with a thin yellow band low down, as in the one photo found of autos at Hubballi station. An invented number, no maker's badge, no engine sound.
 - **Colliders:** one box each, in `GroundColliders`. The stall's covers its whole awning, so the camera never passes through the cloth. `campus-colliders.json` is not touched.
 - **Sound:** a quiet `'kettle'` hum near the stall. `mixer.ts` needs its own branch for it, or it is silent.
-- **Room for it:** try up to 3 draws and 3,000 triangles for both on High, and settle the limit against the baseline. On Low the stall takes the patrol drone's place, if the owner agrees.
+- **Room for it:** try up to 3 draws and 3,000 triangles for both on High, and settle the limit against the baseline. On Low the stall takes the patrol drone's place, if the owner agrees. **Measured since:** that saves nothing on arrival, because the drone is not in the phone's view. [ADR 0024](0024-chaha-seat-and-auto.md) proposes a new limit instead, and a better place for the auto.
 
 **Passes when**
 - He can walk to the Institute by keys and by touch, cannot walk through either, and the camera does not jump beside them.
@@ -104,7 +106,7 @@ Sightlines were measured on `campus-v2.glb`, counting leaves as solid.
 1. The red Institute, which changes the first screen and the link picture. **Approved 2026-12-26.**
 2. The Kannada, word by word. **ಹುಬ್ಬಳ್ಳಿ and ಧಾರವಾಡ confirmed 2026-12-26.** The words of later phases are still open.
 3. The colour day in Hubballi, and in Dharwad.
-4. The stall in place of the drone on phones.
+4. A slightly higher limit for phones, instead of the stall in place of the drone ([ADR 0024](0024-chaha-seat-and-auto.md)).
 5. A few of their own photos of a chaha stall, an auto and a shop street, for reference only.
 
 ## Checks before each phase is called done

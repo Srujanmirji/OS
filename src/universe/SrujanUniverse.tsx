@@ -531,6 +531,7 @@ export function SrujanUniverse({ isLive, meetsVisitors, aura, startsTour, holdsT
               : arrival === 'plaza' ? `${PLAZA.title}, ${PLAZA.label}.`
                 : near === arrival && (cameOut ? `${PLAZA.title}. You are at the ${buildingById[arrival].title} door.` : `Arrived at ${buildingById[arrival].title}.`))}
           </p>
+          {status === 'ready' && !inside && <p className="visually-hidden">A chaha stall selling tea and a parked auto-rickshaw stand on either side of the path to the Institute.</p>}
           {status === 'ready' && email && <EmailPrompt ref={setPrimary} email={email} />}
           {status === 'ready' && profile && (
             <a ref={setPrimary} className="universe-enter" href={profile.href} target="_blank" rel="noopener noreferrer" onPointerDown={keepWalking}>

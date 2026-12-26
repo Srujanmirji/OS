@@ -4,6 +4,7 @@ import type { Browser, Page } from '@playwright/test';
 import deployment from '../vercel.json' with { type: 'json' };
 import { AURAS, hear, isWelcome, join, leave, newNote, PULSE_GAP, readStand, RING_GAP, TOGETHER } from '../relay/room';
 import type { Peer, Stand } from '../relay/room';
+import { street } from '../src/universe/street';
 import { DELAY, follow, whereAt } from '../src/presence/track';
 import type { Track } from '../src/presence/track';
 import { QUALITY_STORAGE_KEY } from '../src/preferences/quality';
@@ -195,6 +196,36 @@ test('two visitors meet in the plaza, and one can choose to be alone', async ({ 
   expect(relay.inside.size, 'the choice is kept').toBe(1);
   expect(errors).toEqual([]);
   await Promise.all([first.context().close(), second.context().close()]);
+});
+
+test('the stall and the auto stop him where they stand', async ({ browser, baseURL }) => {
+  test.setTimeout(limit(60_000));
+  const relay = makeRelay();
+  const [page, other] = [await relay.open(browser, baseURL!), await relay.open(browser, baseURL!)];
+  await enterPlaza(other);
+  await enterPlaza(page);
+  await expect.poll(() => relay.inside.size).toBe(2);
+  const [X, Z] = [1, 2];
+  const at = (axis: number) => relay.heard.at(-1)![axis] as number;
+  await page.keyboard.down('KeyW');
+  await expect.poll(() => at(Z), { timeout: limit(15000), intervals: [50] }).toBeLessThan(-13.2);
+  await page.keyboard.up('KeyW');
+  // From the middle of the path straight at each of them, for longer than it takes to walk through. He may slide along a side.
+  for (const [key, side] of [['KeyA', -1], ['KeyD', 1]] as const) {
+    await page.keyboard.down(key);
+    await expect.poll(() => at(X) * side, { timeout: limit(15000) }).toBeGreaterThan(2.6);
+    await page.waitForTimeout(limit(3000));
+    await page.keyboard.up(key);
+  }
+  for (const { position: [x, , z], half, yaw } of street) {
+    const gaps = relay.heard.map((stand) => {
+      const [dx, dz] = [stand[X]! - x, stand[Z]! - z];
+      return Math.max(Math.abs(dx * Math.cos(yaw) - dz * Math.sin(yaw)) - half[0], Math.abs(dx * Math.sin(yaw) + dz * Math.cos(yaw)) - half[2]);
+    });
+    expect(Math.min(...gaps), 'he walked up to it').toBeLessThan(0.6);
+    expect(Math.min(...gaps), 'and not into it').toBeGreaterThan(0.1);
+  }
+  await Promise.all([page.context().close(), other.context().close()]);
 });
 
 test('a relay that is older than the page hears only what it knows', async ({ page }) => {

@@ -1,10 +1,10 @@
 import type { BuildingId } from '../universe/buildings';
-import { answer, bell, footstep, glide, latch, makeEcho, makeNoise, makeRotor, makeStepper, makeWeather, thunder } from './synths';
+import { answer, bell, footstep, glide, latch, makeEcho, makeKettle, makeNoise, makePatter, makeRotor, makeStepper, makeWeather, thunder } from './synths';
 import type { Ground, Kit } from './synths';
 
 export type Place = 'studio' | 'plaza' | BuildingId;
 export type Spot = { x: number; y: number; z: number };
-export type HumKind = 'rotor' | 'stepper';
+export type HumKind = 'rotor' | 'stepper' | 'kettle';
 export type DoorSound = 'open' | 'slide' | 'shut';
 /** What the sky does. `wet` is how much water lies on the plaza. */
 export type Weather = { rain: number; wet: number };
@@ -26,7 +26,7 @@ const LEVEL = 0.85;
 
 /** The whole desk: what is heard, where from, and how loud. It works the same on a live and on an offline context. */
 export function createMixer(context: BaseAudioContext, random: () => number = Math.random) {
-  const kit: Kit = { context, noise: makeNoise(context), random };
+  const kit: Kit = { context, noise: makeNoise(context), patter: makePatter(context), random };
   const now = () => context.currentTime;
   const gain = (level: number) => {
     const node = context.createGain();
@@ -137,11 +137,11 @@ export function createMixer(context: BaseAudioContext, random: () => number = Ma
     /** All around, because the whole plaza answers. */
     answer(hasBirds: boolean, at = now()) { answer(kit, near, at, hasBirds); },
     hum(kind: HumKind, spot: Spot) {
-      const panner = placed(spot, kind === 'rotor' ? 2.6 : 0.8);
+      const panner = placed(spot, { rotor: 2.6, stepper: 0.8, kettle: 1.2 }[kind]);
       const fade = gain(0);
       fade.gain.setTargetAtTime(1, now(), FADE);
       fade.connect(panner);
-      const machine = kind === 'rotor' ? makeRotor(kit, fade) : null;
+      const machine = kind === 'rotor' ? makeRotor(kit, fade) : kind === 'kettle' ? makeKettle(kit, fade) : null;
       const motor = kind === 'stepper' ? makeStepper(kit, fade) : null;
       return {
         move({ x, y, z }: Spot, effort: number) {

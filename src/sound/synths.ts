@@ -50,7 +50,7 @@ export const makeEcho = (context: BaseAudioContext, seconds: number, damping: nu
   }
 });
 
-export type Kit = { context: BaseAudioContext; noise: AudioBuffer; random: () => number };
+export type Kit = { context: BaseAudioContext; noise: AudioBuffer; patter: AudioBuffer; random: () => number };
 
 type Shape = { at: number; level: number; attack: number; decay: number };
 
@@ -183,11 +183,11 @@ function gained(context: BaseAudioContext, level: number) {
 }
 
 /** Rain on stone, from a drizzle to a downpour, and wind that comes in gusts. */
-export function makeWeather({ context, noise }: Kit, out: AudioNode) {
+export function makeWeather({ context, noise, patter: drip }: Kit, out: AudioNode) {
   const [hissing, drops, wind] = [gained(context, 0), gained(context, 0), gained(context, 0)];
   const sheet = loop(context, noise);
   sheet.connect(filtered(context, 'highpass', 900)).connect(filtered(context, 'lowpass', 6500)).connect(hissing).connect(out);
-  const patter = loop(context, makePatter(context));
+  const patter = loop(context, drip);
   patter.connect(drops).connect(out);
 
   const air = loop(context, noise, 0.5);
@@ -231,6 +231,15 @@ export function makeRotor({ context, noise }: Kit, out: AudioNode): Loop {
   const wash = loop(context, noise);
   wash.connect(filtered(context, 'bandpass', 1500, 0.6)).connect(gained(context, 0.1)).connect(out);
   return { stop() { for (const source of [...blades, wash]) source.stop(); } };
+}
+
+/** Milk tea on a low boil: bubbles against the metal, and a thin breath of steam. */
+export function makeKettle({ context, noise, patter }: Kit, out: AudioNode): Loop {
+  const bubbles = loop(context, patter, 0.6);
+  bubbles.connect(filtered(context, 'lowpass', 900)).connect(gained(context, 0.3)).connect(out);
+  const steam = loop(context, noise);
+  steam.connect(filtered(context, 'bandpass', 3600, 0.7)).connect(gained(context, 0.035)).connect(out);
+  return { stop() { for (const source of [bubbles, steam]) source.stop(); } };
 }
 
 /** Its pitch is the speed of the head, as on a real stepper motor. A small fan runs all the time. */

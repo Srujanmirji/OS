@@ -2,7 +2,7 @@ import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
 import { CapsuleCollider, CuboidCollider, Physics, RigidBody, useBeforePhysicsStep, useRapier } from '@react-three/rapier';
 import type { RapierCollider, RapierRigidBody } from '@react-three/rapier';
 import { Suspense, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Box3, CanvasTexture, Raycaster, Vector2, Vector3 } from 'three';
+import { Box3, CanvasTexture, Matrix4, Ray, Raycaster, Vector2, Vector3 } from 'three';
 import type { Group, PerspectiveCamera } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -48,6 +48,8 @@ import { PlazaLife } from './PlazaLife';
 import { Ears } from '../sound/Ears';
 import { soundscape } from '../sound/soundscape';
 import { makeCityNames, makeSign, NAME_BAND } from './sign';
+import { street } from './street';
+import { StreetLife } from './StreetLife';
 
 /** Buildings he has been in since the page opened. */
 const visited = new Set<BuildingId>();
@@ -311,7 +313,7 @@ function GroundColliders() {
       {lamps.map(([x, z]) => (
         <CuboidCollider key={`lamp ${x},${z}`} args={[0.09, SLIM_HALF_HEIGHT, 0.09]} position={[x, SLIM_HALF_HEIGHT, z]} />
       ))}
-      {obstacles.map(({ position, half, yaw }, index) => (
+      {[...obstacles, ...street].map(({ position, half, yaw }, index) => (
         <CuboidCollider key={`obstacle ${index}`} args={half} position={position} rotation={[0, yaw, 0]} />
       ))}
     </RigidBody>
@@ -351,6 +353,7 @@ function BuildingPicker({ link }: { link: UniverseLink }) {
     const raycaster = new Raycaster();
     const point = new Vector2();
     const intersection = new Vector3();
+    const ray = new Ray();
     const targets = buildings.map((building) => {
       const [width, height, depth] = building.size;
       const [x, y, z] = building.position;
@@ -363,6 +366,12 @@ function BuildingPicker({ link }: { link: UniverseLink }) {
         ),
       };
     });
+
+    // Each box in its own frame, where its sides line up with the axes.
+    const blockers = street.map(({ position, half, yaw }) => ({
+      toBox: new Matrix4().makeRotationY(yaw).setPosition(...position).invert(),
+      bounds: new Box3(new Vector3(...half).negate(), new Vector3(...half)),
+    }));
 
     link.pick = (x, y) => {
       const bounds = gl.domElement.getBoundingClientRect();
@@ -378,6 +387,10 @@ function BuildingPicker({ link }: { link: UniverseLink }) {
         if (next >= distance) continue;
         nearest = target.id;
         distance = next;
+      }
+      for (const { toBox, bounds: box } of blockers) {
+        const hit = ray.copy(raycaster.ray).applyMatrix4(toBox).intersectBox(box, intersection);
+        if (hit && ray.origin.distanceToSquared(hit) < distance) return null;
       }
       return nearest;
     };
@@ -642,7 +655,9 @@ function Player({ input, link, crowd, softShadow, reducedMotion }: {
     const clear = clearance(view.swing);
     view.boom = snapCamera.current || reduced ? clear
       // Once it has moved aside there is always a wall next to it, which is no reason to creep closer.
-      : stepBoom(view.boom, clear, swing ? clear : Math.min(clearance(0.3), clearance(-0.3)), dt);
+      : stepBoom(view.boom, clear, swing ? clear : Math.min(clearance(0.3), clearance(-0.3)), dt,
+        // Walking sideways behind something outdoors, start closing in before its edge arrives.
+        swing || room.current ? clear : clearance(0.3 * (vx * cos - vz * sin) / PLAZA_SPEED));
     view.direction.applyAxisAngle(UP, view.swing);
     const lift = boomLift(view.boom);
     camera.position.copy(view.target).addScaledVector(view.direction, view.boom);
@@ -847,6 +862,7 @@ export default function UniverseCanvas({ input, link, city, crowd, others, insid
           <RoomFloor high={high} />
           <group visible={!inside}>
             <Signpost />
+            <StreetLife />
             {buildings.map((building) => <BuildingCollider key={building.id} building={building} />)}
             {buildings.map((building) => <BuildingSign key={building.id} building={building} />)}
             <StudioAsset fallback={<GreyboxCampus />} onFailure={onArtFailure}>

@@ -6,7 +6,7 @@
   font-display: swap;
 }
 
-/* Only the letters of the two city names. More Kannada needs a new subset, made by Google Fonts from its `text` option. */
+/* Only the letters of the two city names and the stall's board. More Kannada needs a new subset, made by Google Fonts from its `text` option. */
 @font-face {
   font-family: "Noto Sans Kannada";
   src: url("./fonts/noto-sans-kannada.woff2") format("woff2");

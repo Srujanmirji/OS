@@ -152,6 +152,7 @@ test('without an answer the plaza still opens, and claims nothing', async ({ pag
   await page.clock.setFixedTime(at('10:05'));
   const studio = await enterPlaza(page);
   await expect(studio.getByText('The Plaza, Hubballi–Dharwad.', { exact: true })).toBeAttached();
+  await expect(studio.getByText('A chaha stall selling tea and a parked auto-rickshaw')).toBeAttached();
   await expect(studio.locator('.city-note')).toHaveText('Hubballi–Dharwad 10:05 am', { timeout: limit(15000) });
 });
 

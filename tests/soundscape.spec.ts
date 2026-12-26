@@ -17,7 +17,7 @@ if (software) {
 
 type Heard = { peak: number; rms: number; left: number; right: number; bright: number; tail: number };
 type Scene = { place: Place | null; seconds: number; rain?: number; wet?: number; steps?: number[]; doors?: ['open' | 'slide' | 'shut', number][]; thunder?: number; bell?: [note: number, x: number]; answer?: number;
-  hum?: ['rotor' | 'stepper', number, number, number, number]; from?: number; until?: number };
+  hum?: ['rotor' | 'stepper' | 'kettle', number, number, number, number]; from?: number; until?: number };
 
 /** Renders the real mixer faster than time, without speakers, and measures the samples. */
 async function render(page: Page, scene: Scene): Promise<Heard> {
@@ -99,12 +99,17 @@ test.describe('the mixer, rendered offline', () => {
     expect(workshop.rms).toBeGreaterThan(plain.rms * 1.1);
   });
 
-  test('the drone and the printer are heard from where they are', async ({ page }) => {
+  test('the drone, the kettle and the printer are heard from where they are', async ({ page }) => {
     const drone = (x: number, z: number) => render(page, { place: 'studio', seconds: 2, hum: ['rotor', x, 3, z, 1] });
     const [left, right, far] = [await drone(-6, 0), await drone(6, 0), await drone(30, 0)];
     expect(left.left).toBeGreaterThan(left.right * 1.4);
     expect(right.right).toBeGreaterThan(right.left * 1.4);
     expect(far.rms).toBeLessThan(right.rms * 0.45);
+    const kettle = (x: number) => render(page, { place: 'studio', seconds: 2, hum: ['kettle', x, 0, 0, 1] });
+    const [near, away] = [await kettle(-1), await kettle(-14)];
+    expect(near.rms).toBeGreaterThan(0.002);
+    expect(near.left).toBeGreaterThan(near.right * 1.4);
+    expect(away.rms).toBeLessThan(near.rms * 0.2);
     const printer = (effort: number) => render(page, { place: 'studio', seconds: 2, hum: ['stepper', 0, 0, -1, effort] });
     expect((await printer(1)).rms).toBeGreaterThan((await printer(0)).rms * 1.5);
   });

@@ -174,6 +174,9 @@ for (let tick = 0; tick < 120; tick += 1) spring = stepSpring(spring, 1, 0.2, DT
 assert.ok(Math.abs(spring.value - 1) < 1e-3);
 assert.equal(stepBoom(4, 1.2, 4, DT), 1.2, 'The camera may never pass a wall.');
 assert.ok(stepBoom(1, 5, 5, DT) < 1.3, 'The camera must ease back out.');
+let boom = 5;
+for (let tick = 0; tick < 24; tick += 1) boom = stepBoom(boom, 5, 5, DT, 2.6);
+assert.ok(boom - stepBoom(boom, 2.6, 2.6, DT) < 0.1, 'A wall he walks behind must not snap the camera in.');
 assert.ok(boomLift(0.2) === 1 && boomLift(3) === 0);
 assert.ok(Math.abs(headAim(3.1, 0).yaw) < 1e-6 && headAim(1.5, 2).yaw < 1.06);
 // A player backed against a long wall, 0.3 m behind: the view slides along it until there is room.

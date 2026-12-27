@@ -43,7 +43,7 @@ function Page({ route }: { route: Exclude<Route, { page: 'landing' }> }) {
     case 'resume':
     case 'projects':
     case 'contact':
-      return <><h1>{pageTitle(route)}</h1><PortfolioContent app={route.page} /></>;
+      return <><h1>{places.find(({ page }) => page === route.page)?.label}</h1><PortfolioContent app={route.page} /></>;
     case 'project': {
       const project = portfolio.projects.find(({ slug }) => slug === route.slug);
       return project ? <ProjectDetail project={project} /> : <NotFound />;
@@ -53,19 +53,10 @@ function Page({ route }: { route: Exclude<Route, { page: 'landing' }> }) {
   }
 }
 
-function pageTitle(route: Route): string {
-  if (route.page === 'project') {
-    return portfolio.projects.find(({ slug }) => slug === route.slug)?.title ?? 'Page unavailable';
-  }
-
-  return places.find(({ page }) => page === route.page)?.label ?? 'Page unavailable';
-}
-
 export function PortfolioApp({ route = resolveRoute(window.location.pathname) }: { route?: Route }) {
   if (route.page === 'landing') return <Landing />;
   return (
     <div className="inner-page">
-      <title>{`${pageTitle(route)} | SRUJAN OS`}</title>
       <img className="page-scene" src={plazaWide} alt="" />
       <a className="skip-link" href="#main-content">Skip to content</a>
       <SiteHeader current={route.page} />

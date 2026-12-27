@@ -5,6 +5,7 @@ import company from '../art/exports/rooms/company/manifest.json' with { type: 'j
 import contact from '../art/exports/rooms/contact/manifest.json' with { type: 'json' };
 import institute from '../art/exports/rooms/institute/manifest.json' with { type: 'json' };
 import workshop from '../art/exports/rooms/workshop/manifest.json' with { type: 'json' };
+import { pages } from '../src/content/pages';
 import { portfolio } from '../src/content/portfolio';
 import { QUALITY_STORAGE_KEY } from '../src/preferences/quality';
 import { ROOM_FLOOR } from '../src/universe/interiors';
@@ -132,4 +133,20 @@ test('a shared link has a title, a description and a picture that exists', async
   const picture = await request.get(image.pathname);
   expect(picture.headers()['content-type']).toBe('image/jpeg');
   expect((await picture.body()).byteLength).toBeLessThan(300_000);
+});
+
+test('every page answers with its own title and description, and the sitemap lists them all', async ({ request }) => {
+  const heads = await Promise.all(pages.map(async ({ path, title }) => {
+    const html = await (await request.get(path)).text();
+    expect(html.match(/<title>/g), path).toHaveLength(1);
+    expect(html).toContain(`<title>${title}</title>`);
+    expect(html).toMatch(new RegExp(`rel="canonical" href="https://[^/"]+${path}"`));
+    return /name="description" content="([^"]+)"/.exec(html)?.[1];
+  }));
+  expect(new Set(heads).size).toBe(pages.length);
+
+  const sitemap = await (await request.get('/sitemap.xml')).text();
+  expect([...sitemap.matchAll(/<loc>https:\/\/[^/]+(\/[^<]*)<\/loc>/g)].map(([, path]) => path)).toEqual(pages.map(({ path }) => path));
+  expect(await (await request.get('/robots.txt')).text()).toContain('/sitemap.xml');
+  expect(await (await request.get('/404.html')).text()).toContain('noindex');
 });

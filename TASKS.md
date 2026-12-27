@@ -614,3 +614,10 @@ All tasks initially pending. Mark checked only with evidence. Phase gates in doc
   - PASS: Typecheck, lint, build, the kit check and 9 asset and content checks. No sideways scroll at 320, 375, 844 and 1280 px, visible focus at every Tab stop, and measured text contrast of at least 4.8:1 (2026-12-27).
   - OPEN: The full browser run passed 127 of 128. `tests/chaha.spec.ts:140` stopped short on a walk, then passed 10 of 10 on its own. The cause is not known.
   - OPEN: Not tried on a real phone.
+
+### Srujan Universe U24 found on Google
+
+- [x] Every page has its own title, description, address tag and link preview text in the HTML. `sitemap.xml`, `robots.txt` and `404.html` are built (`src/content/pages.ts`, `vite.config.ts`).
+  - PASS: All 130 browser tests, typecheck, lint, build, the kit check and 9 asset and content checks (2026-12-27). The old title code was removed after that run; the 20 page tests passed again.
+  - OPEN: Vercel routing is not checked yet. The local tests do not use `cleanUrls`. Open every kind of address on the preview before merging, `/projects` above all.
+  - OPEN: The owner adds the site to Google Search Console and submits the sitemap.

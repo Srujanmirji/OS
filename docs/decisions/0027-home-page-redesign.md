@@ -1,6 +1,6 @@
 # ADR 0027: Home page redesign
 
-Date: 2026-12-27. Status: home page live since 2026-12-26 (PR 31). The other pages are built, not live yet.
+Date: 2026-12-27. Status: home page live since 2026-12-26 (PR 31). The other pages are live since 2026-12-27 (PR 32).
 
 The owner sent a picture and asked for the home page to look like it. It replaces the landing layout and wording in ADR 0010.
 
